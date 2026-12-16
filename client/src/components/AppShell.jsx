@@ -105,14 +105,7 @@ export default function AppShell() {
   const loadShellSummary = useCallback(async () => {
     if (!user) return;
     try {
-      const [dashRes, ordRes] = await Promise.allSettled([
-        api.get('/api/dashboard/overview?period=all'),
-        api.get('/api/orders'),
-      ]);
-
-      const dash = dashRes.status === 'fulfilled' ? dashRes.value.data : null;
-      const ord = ordRes.status === 'fulfilled' ? ordRes.value.data : null;
-
+      const { data: dash } = await api.get('/api/dashboard/overview?period=all');
       const products = dash?.calculatorDefaults?.products || [];
       const totalVariants = products.reduce(
         (sum, prod) => sum + (prod.variants?.length || 0),
@@ -122,13 +115,11 @@ export default function AppShell() {
       setShellData((prev) => ({
         ...prev,
         skuCount: totalVariants,
-        inTransitCount: ord?.summary?.inTransitCount ?? prev.inTransitCount,
         lowStockProducts: dash?.alerts?.lowStockProducts || [],
         lowStockPackaging: dash?.alerts?.lowStockPackaging || [],
         unsettledDeliveredCount: dash?.alerts?.unsettledDeliveredCount || 0,
         pendingReceivable: dash?.alerts?.pendingReceivable || 0,
         products,
-        orders: ord?.orders || [],
       }));
     } catch {
       // Non-fatal
@@ -136,21 +127,36 @@ export default function AppShell() {
   }, [user]);
 
   useEffect(() => {
-    loadShellSummary();
-  }, [loadShellSummary, location.pathname]);
+    const timer = setTimeout(() => {
+      loadShellSummary();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [loadShellSummary]);
 
-  // Fetch expenses list on demand when opening Command Palette
+  // Refresh alerts when notification popover opens
+  useEffect(() => {
+    if (alertsOpen) {
+      loadShellSummary();
+    }
+  }, [alertsOpen, loadShellSummary]);
+
+  // Fetch orders & expenses on demand when opening Command Palette
   useEffect(() => {
     if (!commandOpen) return;
     let active = true;
-    api
-      .get('/api/expenses')
-      .then(({ data }) => {
-        if (active) {
-          setShellData((prev) => ({ ...prev, expenses: data.expenses || [] }));
-        }
-      })
-      .catch(() => {});
+    Promise.allSettled([api.get('/api/orders'), api.get('/api/expenses')]).then(
+      ([ordRes, expRes]) => {
+        if (!active) return;
+        const ord = ordRes.status === 'fulfilled' ? ordRes.value.data : null;
+        const exp = expRes.status === 'fulfilled' ? expRes.value.data : null;
+        setShellData((prev) => ({
+          ...prev,
+          inTransitCount: ord?.summary?.inTransitCount ?? prev.inTransitCount,
+          orders: ord?.orders ?? prev.orders,
+          expenses: exp?.expenses ?? prev.expenses,
+        }));
+      }
+    );
     return () => {
       active = false;
     };
