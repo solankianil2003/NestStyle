@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  BookOpen,
   Boxes,
   Calculator,
   ChevronDown,
@@ -44,6 +45,12 @@ const QUICK_TOOLS = [
     label: 'CSV Reports',
     hash: '#exports',
     icon: FileSpreadsheet,
+  },
+  {
+    id: 'guide',
+    label: 'Seller Guide',
+    to: '/guide',
+    icon: BookOpen,
   },
 ];
 
@@ -100,7 +107,11 @@ export default function AppShell() {
   const gstTrimmed = (user?.gstNumber || '').trim();
 
   const currentNav = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
-  const pageTitle = currentNav ? currentNav.label : 'Dashboard';
+  const pageTitle = currentNav
+    ? currentNav.label
+    : location.pathname.startsWith('/guide')
+      ? 'Seller Guide'
+      : 'Dashboard';
 
   const loadShellSummary = useCallback(async () => {
     if (!user) return;
@@ -255,14 +266,14 @@ export default function AppShell() {
     }
 
     for (const tool of QUICK_TOOLS) {
-      if (!q || tool.label.toLowerCase().includes(q) || 'dashboard'.includes(q)) {
+      if (!q || tool.label.toLowerCase().includes(q) || 'dashboard guide help'.includes(q)) {
         list.push({
           id: `tool-${tool.id}`,
           group: 'Quick Tools',
           title: tool.label,
-          subtitle: `Jump to /dashboard${tool.hash}`,
+          subtitle: tool.to ? `Go to ${tool.to}` : `Jump to /dashboard${tool.hash}`,
           icon: tool.icon,
-          action: () => handleQuickToolClick(tool.hash),
+          action: () => (tool.to ? navigate(tool.to) : handleQuickToolClick(tool.hash)),
         });
       }
     }
@@ -473,30 +484,44 @@ export default function AppShell() {
             )}
             {QUICK_TOOLS.map((tool) => {
               const Icon = tool.icon;
-              const isToolActive =
-                location.pathname === '/dashboard' && location.hash === tool.hash;
+              const isToolActive = tool.to
+                ? location.pathname.startsWith(tool.to)
+                : location.pathname === '/dashboard' && location.hash === tool.hash;
               return (
                 <button
                   key={tool.id}
                   type="button"
                   title={sidebarCollapsed ? tool.label : undefined}
-                  onClick={() => handleQuickToolClick(tool.hash)}
+                  onClick={() => (tool.to ? navigate(tool.to) : handleQuickToolClick(tool.hash))}
                   className={`group flex w-full items-center rounded-xl py-2.5 text-[13px] font-medium transition-all border ${
                     sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
                   } ${
                     isToolActive
-                      ? 'bg-indigo-500/15 text-white border-indigo-500/30'
+                      ? tool.to
+                        ? 'bg-[#f43397]/15 text-white border-[#f43397]/35'
+                        : 'bg-indigo-500/15 text-white border-indigo-500/30'
                       : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       isToolActive
-                        ? 'text-indigo-400'
+                        ? tool.to
+                          ? 'text-[#f43397]'
+                          : 'text-indigo-400'
                         : 'text-slate-500 group-hover:text-slate-300'
                     }`}
                   />
-                  {!sidebarCollapsed && <span className="truncate">{tool.label}</span>}
+                  {!sidebarCollapsed && (
+                    <>
+                      <span className="truncate">{tool.label}</span>
+                      {tool.to && (
+                        <span className="ml-auto rounded-full border border-[#f43397]/30 bg-[#f43397]/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#ffd5e9]">
+                          Help
+                        </span>
+                      )}
+                    </>
+                  )}
                 </button>
               );
             })}
@@ -631,7 +656,14 @@ export default function AppShell() {
                     <button
                       key={tool.id}
                       type="button"
-                      onClick={() => handleQuickToolClick(tool.hash)}
+                      onClick={() => {
+                        setMobileDrawerOpen(false);
+                        if (tool.to) {
+                          navigate(tool.to);
+                        } else {
+                          handleQuickToolClick(tool.hash);
+                        }
+                      }}
                       className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-white/[0.04] hover:text-white"
                     >
                       <Icon className="h-4 w-4 shrink-0 text-slate-500" />
@@ -731,6 +763,15 @@ export default function AppShell() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
               DB Synced
             </span>
+
+            {/* Quick Seller Guide Link */}
+            <Link
+              to="/guide"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#f43397]/30 bg-[#f43397]/15 px-3 py-1.5 text-xs font-semibold text-[#ffd5e9] hover:bg-[#f43397]/25 transition-colors"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#f43397]" />
+              Guide
+            </Link>
 
             {/* Notification Bell Popover */}
             <div className="relative" ref={alertsRef}>

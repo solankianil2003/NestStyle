@@ -5,6 +5,14 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --color-brand: #f43397;
+    --color-brand-strong: #d6157a;
+    --color-brand-tint: #ffe8f3;
+    --color-brand-blush: #ffd5e9;
+    --color-accent: #3c29b7;
+    --color-accent-soft: #7871ff;
+    --color-plum: #7d005f;
+    --color-navy: #130b2c;
   }
 
   html,

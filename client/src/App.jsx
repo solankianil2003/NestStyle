@@ -12,6 +12,7 @@ const InventoryPage = lazy(() => import('./pages/InventoryPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
 
 function PageLoader() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
                   <Route path="/orders" element={<OrdersPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/guide" element={<GuidePage />} />
                 </Route>
               </Route>
 
