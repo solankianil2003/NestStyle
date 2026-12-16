@@ -1,0 +1,28 @@
+import { Navigate, Outlet } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+
+function FullScreenSpinner() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#090B10]">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+        <p className="text-sm font-medium text-slate-400">Loading NextStyle workspace...</p>
+      </div>
+    </div>
+  );
+}
+
+export function ProtectedRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <FullScreenSpinner />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
+
+export function PublicOnlyRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <FullScreenSpinner />;
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
+}

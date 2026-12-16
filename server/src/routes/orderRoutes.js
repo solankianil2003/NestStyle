@@ -1,0 +1,1201 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const Order = require('../models/Order');
+const Product = require('../models/Product');
+const PackagingItem = require('../models/PackagingItem');
+const PackingRecipe = require('../models/PackingRecipe');
+const StockMovement = require('../models/StockMovement');
+const ReturnHold = require('../models/ReturnHold');
+const { protect } = require('../middleware/auth');
+
+const router = express.Router();
+router.use(protect);
+
+const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const PREFIX_MAP = {
+  Meesho: 'MEE',
+  Flipkart: 'FLK',
+  Amazon: 'AMZ',
+  'Offline/Other': 'OFF',
+};
+
+async function generateBatchRef(userId, platform, dateInput, mode = 'dispatch') {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  const safeDate = Number.isNaN(d.getTime()) ? new Date() : d;
+  const ymd = safeDate.toISOString().slice(0, 10).replace(/-/g, '');
+  const platPrefix = PREFIX_MAP[platform] || 'ORD';
+  const basePrefix = mode === 'return' ? `RET-${platPrefix}-${ymd}` : `${platPrefix}-${ymd}`;
+  const count = await Order.countDocuments({
+    user: userId,
+    orderNumber: new RegExp(`^${escapeRegex(basePrefix)}-`),
+  });
+  let seq = count + 1;
+  let candidate = `${basePrefix}-${String(seq).padStart(2, '0')}`;
+  while (await Order.exists({ user: userId, orderNumber: candidate })) {
+    seq += 1;
+    candidate = `${basePrefix}-${String(seq).padStart(2, '0')}`;
+  }
+  return candidate;
+}
+
+/**
+ * Verify stock sufficiency and deduct both garment variants and packaging items.
+ */
+async function verifyAndDeductStock(userId, order, options = {}) {
+  // 1. Load products and verify variant stock
+  const productIds = [...new Set(order.items.map((it) => String(it.product)))];
+  const productDocs = await Product.find({ _id: { $in: productIds }, user: userId });
+  const productMap = new Map(productDocs.map((p) => [String(p._id), p]));
+
+  const variantTotals = new Map();
+  for (const it of order.items) {
+    const key = `${it.product}:${it.variantId}`;
+    variantTotals.set(key, (variantTotals.get(key) || 0) + Number(it.quantity));
+  }
+
+  for (const [key, qtyNeeded] of variantTotals.entries()) {
+    const [prodId, varId] = key.split(':');
+    const prod = productMap.get(prodId);
+    if (!prod) {
+      const err = new Error('Referenced product was not found.');
+      err.status = 400;
+      throw err;
+    }
+    const variant = prod.variants.id(varId);
+    if (!variant) {
+      const err = new Error('Referenced SKU variant was not found.');
+      err.status = 400;
+      throw err;
+    }
+    if ((Number(variant.stock) || 0) < qtyNeeded) {
+      const err = new Error(
+        `Insufficient stock for SKU ${variant.sku} (need ${qtyNeeded}, available ${variant.stock}).`
+      );
+      err.status = 400;
+      throw err;
+    }
+  }
+
+  // 2. Load packaging items and verify stock
+  const pkgIds = [...new Set((order.consumedPackaging || []).map((p) => String(p.packagingItem)))];
+  const pkgDocs =
+    pkgIds.length > 0 ? await PackagingItem.find({ _id: { $in: pkgIds }, user: userId }) : [];
+  const pkgMap = new Map(pkgDocs.map((p) => [String(p._id), p]));
+
+  const pkgTotals = new Map();
+  for (const row of order.consumedPackaging || []) {
+    const qty = Number(row.quantity) || 0;
+    if (qty <= 0) continue;
+    const key = String(row.packagingItem);
+    pkgTotals.set(key, round2((pkgTotals.get(key) || 0) + qty));
+  }
+
+  for (const [pkgId, qtyNeeded] of pkgTotals.entries()) {
+    const pkg = pkgMap.get(pkgId);
+    if (!pkg) {
+      const err = new Error('Referenced packaging item was not found.');
+      err.status = 400;
+      throw err;
+    }
+    if ((Number(pkg.currentStock) || 0) < qtyNeeded) {
+      const err = new Error(
+        `Insufficient packaging stock for "${pkg.name}" (need ${qtyNeeded} ${pkg.unit}, available ${pkg.currentStock} ${pkg.unit}).`
+      );
+      err.status = 400;
+      throw err;
+    }
+  }
+
+  // 3. Apply deductions & prepare StockMovement audit entries
+  const movements = [];
+  const defaultNote = `Order #${order.orderNumber} (${order.platform})`;
+
+  for (const it of order.items) {
+    const prod = productMap.get(String(it.product));
+    const variant = prod.variants.id(it.variantId);
+    variant.stock = round2((Number(variant.stock) || 0) - Number(it.quantity));
+    movements.push({
+      user: userId,
+      productId: prod._id,
+      activityDate: order.orderDate || new Date(),
+      itemType: 'ProductVariant',
+      itemName: `${prod.title} (${variant.color} / ${variant.size})`,
+      skuOrCategory: variant.sku,
+      changeType: 'Order Dispatch',
+      delta: -Number(it.quantity),
+      balanceAfter: variant.stock,
+      unitCost: Number(it.unitCostAtSale) || 0,
+      sizeBreakdown: `${variant.size}: -${Number(it.quantity)}`,
+      note: options.dailyDispatch
+        ? `Daily Dispatch (${order.platform} • ${Number(it.quantity)} pcs)`
+        : defaultNote,
+    });
+  }
+
+  for (const row of order.consumedPackaging || []) {
+    const qty = Number(row.quantity) || 0;
+    if (qty <= 0) continue;
+    const pkg = pkgMap.get(String(row.packagingItem));
+    pkg.currentStock = round2((Number(pkg.currentStock) || 0) - qty);
+    movements.push({
+      user: userId,
+      itemType: 'PackagingItem',
+      itemName: pkg.name,
+      skuOrCategory: `${pkg.category} (${pkg.platform})`,
+      changeType: 'Order Dispatch',
+      delta: -qty,
+      balanceAfter: pkg.currentStock,
+      unitCost: Number(row.unitCostAtSale) || 0,
+      note: options.dailyDispatch
+        ? `Daily Dispatch (${order.platform} • ${options.totalUnits || qty} pcs)`
+        : defaultNote,
+    });
+  }
+
+  await Promise.all([
+    ...Array.from(productMap.values()).map((p) => p.save()),
+    ...Array.from(pkgMap.values()).map((p) => p.save()),
+  ]);
+
+  if (movements.length > 0) {
+    await StockMovement.insertMany(movements);
+  }
+}
+
+/**
+ * Restore garment variant stock (e.g. on resellable Return or Cancellation/Delete).
+ */
+async function restoreGarmentStock(userId, items, changeType, note) {
+  const productIds = [...new Set(items.map((it) => String(it.product)))];
+  const productDocs = await Product.find({ _id: { $in: productIds }, user: userId });
+  const productMap = new Map(productDocs.map((p) => [String(p._id), p]));
+  const movements = [];
+
+  for (const it of items) {
+    const prod = productMap.get(String(it.product));
+    if (!prod) continue;
+    const variant = prod.variants.id(it.variantId);
+    if (!variant) continue;
+
+    variant.stock = round2((Number(variant.stock) || 0) + Number(it.quantity));
+    movements.push({
+      user: userId,
+      itemType: 'ProductVariant',
+      itemName: `${prod.title} (${variant.color} / ${variant.size})`,
+      skuOrCategory: variant.sku,
+      changeType,
+      delta: Number(it.quantity),
+      balanceAfter: variant.stock,
+      unitCost: Number(it.unitCostAtSale) || 0,
+      note,
+    });
+  }
+
+  await Promise.all(Array.from(productMap.values()).map((p) => p.save()));
+  if (movements.length > 0) {
+    await StockMovement.insertMany(movements);
+  }
+}
+
+/**
+ * Restore packaging consumables stock (ONLY on Cancelled or Deleted before return).
+ */
+async function restorePackagingStock(userId, consumedPackaging, note) {
+  const pkgIds = [...new Set((consumedPackaging || []).map((p) => String(p.packagingItem)))];
+  if (pkgIds.length === 0) return;
+
+  const pkgDocs = await PackagingItem.find({ _id: { $in: pkgIds }, user: userId });
+  const pkgMap = new Map(pkgDocs.map((p) => [String(p._id), p]));
+  const movements = [];
+
+  for (const row of consumedPackaging || []) {
+    const qty = Number(row.quantity) || 0;
+    if (qty <= 0) continue;
+    const pkg = pkgMap.get(String(row.packagingItem));
+    if (!pkg) continue;
+
+    pkg.currentStock = round2((Number(pkg.currentStock) || 0) + qty);
+    movements.push({
+      user: userId,
+      itemType: 'PackagingItem',
+      itemName: pkg.name,
+      skuOrCategory: `${pkg.category} (${pkg.platform})`,
+      changeType: 'Manual Adjustment',
+      delta: qty,
+      balanceAfter: pkg.currentStock,
+      unitCost: Number(row.unitCostAtSale) || 0,
+      note,
+    });
+  }
+
+  await Promise.all(Array.from(pkgMap.values()).map((p) => p.save()));
+  if (movements.length > 0) {
+    await StockMovement.insertMany(movements);
+  }
+}
+
+/**
+ * GET /api/orders
+ */
+router.get('/', async (req, res, next) => {
+  try {
+    const query = { user: req.user._id };
+
+    if (req.query.platform && req.query.platform !== 'All') {
+      query.platform = req.query.platform;
+    }
+    if (req.query.status && req.query.status !== 'All') {
+      query.status = req.query.status;
+    }
+    if (req.query.from || req.query.to) {
+      query.orderDate = {};
+      if (req.query.from) query.orderDate.$gte = new Date(req.query.from);
+      if (req.query.to) {
+        const end = new Date(req.query.to);
+        end.setHours(23, 59, 59, 999);
+        query.orderDate.$lte = end;
+      }
+    }
+    if (req.query.search && String(req.query.search).trim()) {
+      const rx = new RegExp(escapeRegex(String(req.query.search).trim()), 'i');
+      query.$or = [
+        { orderNumber: rx },
+        { customerName: rx },
+        { customerCity: rx },
+        { 'items.sku': rx },
+        { 'items.productTitle': rx },
+      ];
+    }
+
+    const orders = await Order.find(query).sort({ orderDate: -1, createdAt: -1 });
+
+    const summary = orders.reduce(
+      (acc, o) => {
+        acc.totalOrders += 1;
+        acc.platformBreakdown[o.platform] = (acc.platformBreakdown[o.platform] || 0) + 1;
+
+        const profit = Number(o.financials?.netProfit) || 0;
+        const expected = Number(o.financials?.expectedSettlement) || 0;
+
+        if (o.status === 'Pending' || o.status === 'Packed/Dispatched') {
+          acc.inTransitCount += 1;
+        }
+        if (o.status === 'Delivered') {
+          acc.deliveredCount += 1;
+          acc.deliveredNetProfit = round2(acc.deliveredNetProfit + profit);
+        }
+        if (o.status === 'RTO (Courier Return)' || o.status === 'Customer Return') {
+          acc.returnCount += 1;
+          acc.totalReturnLoss = round2(acc.totalReturnLoss + Math.abs(Math.min(0, profit)));
+        }
+        if (o.status !== 'Cancelled') {
+          acc.totalExpectedSettlement = round2(acc.totalExpectedSettlement + expected);
+          acc.totalNetProfit = round2(acc.totalNetProfit + profit);
+        }
+        return acc;
+      },
+      {
+        totalOrders: 0,
+        inTransitCount: 0,
+        deliveredCount: 0,
+        returnCount: 0,
+        returnRatePct: 0,
+        totalExpectedSettlement: 0,
+        deliveredNetProfit: 0,
+        totalNetProfit: 0,
+        totalReturnLoss: 0,
+        platformBreakdown: {
+          Meesho: 0,
+          Flipkart: 0,
+          Amazon: 0,
+          'Offline/Other': 0,
+        },
+      }
+    );
+
+    if (summary.totalOrders > 0) {
+      summary.returnRatePct = round2((summary.returnCount / summary.totalOrders) * 100);
+    }
+
+    return res.json({ orders, summary });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/orders/daily-dispatch
+ * Bulk / Product-Wise Daily Orders Dispatch (no AWB / Sub-Order ID / customer details required)
+ */
+router.post('/daily-dispatch', async (req, res, next) => {
+  try {
+    const platform = req.body.platform;
+    const rawItems = req.body.items;
+
+    if (!['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(platform)) {
+      return res.status(400).json({ error: 'Valid marketplace platform is required.' });
+    }
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return res.status(400).json({ error: 'Add at least one product SKU to dispatch.' });
+    }
+
+    const prodIds = [
+      ...new Set(
+        rawItems
+          .map((i) => i.productId || i.product)
+          .filter(mongoose.isValidObjectId)
+      ),
+    ];
+    const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+    const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+
+    const resolvedItems = [];
+    let totalUnits = 0;
+    let productCostTotal = 0;
+    let expectedSettlement = 0;
+    let gstAmount = 0;
+
+    for (const row of rawItems) {
+      const pid = row.productId || row.product;
+      const prod = prodMap.get(String(pid));
+      if (!prod) {
+        return res.status(400).json({ error: 'One of the selected products was not found.' });
+      }
+      const variant = prod.variants.id(row.variantId);
+      if (!variant) {
+        return res.status(400).json({ error: 'Selected SKU variant was not found.' });
+      }
+      const qty = Number(row.quantity);
+      if (!Number.isFinite(qty) || qty < 1) {
+        return res.status(400).json({ error: 'Dispatch quantity must be at least 1.' });
+      }
+
+      const unitCostAtSale = Number(variant.costPrice) || 0;
+      const payoutPerUnit = Math.max(0, Number(row.expectedPayoutPerUnit) || 0);
+      const itemGstPct =
+        row.gstPct !== undefined && row.gstPct !== ''
+          ? Math.max(0, Number(row.gstPct) || 0)
+          : Number(prod.gstPct ?? 5);
+
+      const lineSettlement = round2(qty * payoutPerUnit);
+      const lineGst =
+        itemGstPct > 0 && lineSettlement > 0
+          ? round2((lineSettlement * itemGstPct) / (100 + itemGstPct))
+          : 0;
+
+      totalUnits += qty;
+      productCostTotal = round2(productCostTotal + qty * unitCostAtSale);
+      expectedSettlement = round2(expectedSettlement + lineSettlement);
+      gstAmount = round2(gstAmount + lineGst);
+
+      resolvedItems.push({
+        product: prod._id,
+        variantId: variant._id,
+        sku: variant.sku,
+        productTitle: prod.title,
+        color: variant.color,
+        size: variant.size,
+        quantity: qty,
+        unitCostAtSale,
+      });
+    }
+
+    // Resolve Packing Recipe (skip if explicitly 'none')
+    let resolvedRecipeId = null;
+    const consumedPackaging = [];
+    let packagingCostTotal = 0;
+
+    if (req.body.packingRecipeId !== 'none') {
+      let recipe = null;
+      if (mongoose.isValidObjectId(req.body.packingRecipeId)) {
+        recipe = await PackingRecipe.findOne({
+          _id: req.body.packingRecipeId,
+          user: req.user._id,
+        }).populate('items.packagingItem');
+      } else if (!req.body.packingRecipeId) {
+        recipe = await PackingRecipe.findOne({
+          user: req.user._id,
+          platform,
+          isDefaultForPlatform: true,
+        }).populate('items.packagingItem');
+        if (!recipe) {
+          recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
+            .sort({ createdAt: -1 })
+            .populate('items.packagingItem');
+        }
+      }
+
+      if (recipe) {
+        resolvedRecipeId = recipe._id;
+        for (const entry of recipe.items || []) {
+          const pkg = entry.packagingItem;
+          if (!pkg) continue;
+          const perOrderQty = Number(entry.quantityPerOrder) || 0;
+          if (perOrderQty <= 0) continue;
+          const totalPkgQty = round2(totalUnits * perOrderQty);
+          const unitCost = Number(pkg.costPerUnit) || 0;
+          packagingCostTotal = round2(packagingCostTotal + totalPkgQty * unitCost);
+          consumedPackaging.push({
+            packagingItem: pkg._id,
+            name: pkg.name,
+            quantity: totalPkgQty,
+            unitCostAtSale: unitCost,
+          });
+        }
+      }
+    }
+
+    const orderDate = req.body.orderDate ? new Date(req.body.orderDate) : new Date();
+    const batchRef = await generateBatchRef(req.user._id, platform, orderDate, 'dispatch');
+    const netProfit = round2(
+      expectedSettlement - gstAmount - productCostTotal - packagingCostTotal
+    );
+
+    const orderDraft = {
+      user: req.user._id,
+      orderNumber: batchRef,
+      entryMode: 'daily-dispatch',
+      platform,
+      orderDate,
+      items: resolvedItems,
+      packingRecipe: resolvedRecipeId,
+      consumedPackaging,
+      financials: {
+        sellingPrice: expectedSettlement,
+        expectedSettlement,
+        actualSettlement: 0,
+        gstAmount,
+        productCostTotal,
+        packagingCostTotal,
+        returnPenaltyFee: 0,
+        netProfit,
+      },
+      status: 'Packed/Dispatched',
+      stockDeducted: false,
+      returnRestocked: false,
+      notes: String(req.body.notes || '').trim(),
+    };
+
+    await verifyAndDeductStock(req.user._id, orderDraft, {
+      dailyDispatch: true,
+      totalUnits,
+    });
+    orderDraft.stockDeducted = true;
+
+    const createdOrder = await Order.create(orderDraft);
+    return res.status(201).json({ order: createdOrder, totalUnits });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/orders/daily-return
+ * Daily Returns & RTO Entry -> NEVER auto-restocks; creates ReturnHold QC queue items (delta: 0).
+ */
+router.post('/daily-return', async (req, res, next) => {
+  try {
+    const platform = req.body.platform;
+    const rawType = String(req.body.returnType || 'RTO').trim();
+    const rawItems = req.body.items;
+
+    if (!['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(platform)) {
+      return res.status(400).json({ error: 'Valid marketplace platform is required.' });
+    }
+
+    let normalizedStatus = null;
+    let holdReturnType = null;
+    if (rawType === 'RTO' || rawType === 'RTO (Courier Return)') {
+      normalizedStatus = 'RTO (Courier Return)';
+      holdReturnType = 'RTO';
+    } else if (rawType === 'Customer Return') {
+      normalizedStatus = 'Customer Return';
+      holdReturnType = 'Customer Return';
+    } else {
+      return res.status(400).json({ error: 'returnType must be "RTO" or "Customer Return".' });
+    }
+
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return res.status(400).json({ error: 'Add at least one returned product SKU.' });
+    }
+
+    const penaltyFeePerUnit = Math.max(0, Number(req.body.penaltyFeePerUnit) || 0);
+
+    const prodIds = [
+      ...new Set(
+        rawItems
+          .map((i) => i.productId || i.product)
+          .filter(mongoose.isValidObjectId)
+      ),
+    ];
+    const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+    const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+
+    const resolvedItems = [];
+    const holdDrafts = [];
+    const qcMovements = [];
+    let totalReturnedUnits = 0;
+    let totalPendingQcQty = 0;
+    let totalWashQty = 0;
+    let totalDamagedQty = 0;
+    let productCostTotal = 0;
+    let garmentLoss = 0;
+
+    const returnDate = req.body.returnDate ? new Date(req.body.returnDate) : new Date();
+    const batchRef = await generateBatchRef(req.user._id, platform, returnDate, 'return');
+
+    for (const row of rawItems) {
+      const pid = row.productId || row.product;
+      const prod = prodMap.get(String(pid));
+      if (!prod) {
+        return res.status(400).json({ error: 'One of the selected products was not found.' });
+      }
+      const variant = prod.variants.id(row.variantId);
+      if (!variant) {
+        return res.status(400).json({ error: 'Selected SKU variant was not found.' });
+      }
+
+      const qty = Number(row.qty ?? row.totalReturnedQty);
+      if (!Number.isFinite(qty) || qty < 1) {
+        return res.status(400).json({ error: 'Returned quantity must be at least 1.' });
+      }
+
+      const unitCost = Number(variant.costPrice) || 0;
+      totalReturnedUnits += qty;
+      productCostTotal = round2(productCostTotal + qty * unitCost);
+
+      resolvedItems.push({
+        product: prod._id,
+        variantId: variant._id,
+        sku: variant.sku,
+        productTitle: prod.title,
+        color: row.color || variant.color,
+        size: row.size || variant.size,
+        quantity: qty,
+        unitCostAtSale: unitCost,
+      });
+
+      const validCond = ['Pending QC', 'Needs Wash', 'Damaged'].includes(row.initialCondition)
+        ? row.initialCondition
+        : '';
+
+      if (!validCond && row.damagedQty !== undefined && Number(row.damagedQty) > 0) {
+        const damagedQty = Math.max(0, Number(row.damagedQty) || 0);
+        if (damagedQty > qty) {
+          return res.status(400).json({
+            error: `Damaged qty (${damagedQty}) cannot exceed total returned qty (${qty}) for ${variant.sku}.`,
+          });
+        }
+        const pendingQty = qty - damagedQty;
+        if (pendingQty > 0) {
+          totalPendingQcQty += pendingQty;
+          holdDrafts.push({
+            user: req.user._id,
+            product: prod._id,
+            variantId: variant._id,
+            orderNumber: batchRef,
+            platform,
+            returnType: holdReturnType,
+            returnDate,
+            sku: variant.sku,
+            productTitle: prod.title,
+            color: row.color || variant.color,
+            size: row.size || variant.size,
+            qty: pendingQty,
+            remainingQty: pendingQty,
+            unitCost,
+            returnPenaltyFee: round2(penaltyFeePerUnit * pendingQty),
+            status: 'Pending QC',
+            notes: String(req.body.notes || '').trim(),
+          });
+        }
+        if (damagedQty > 0) {
+          totalDamagedQty += damagedQty;
+          garmentLoss = round2(garmentLoss + damagedQty * unitCost);
+          holdDrafts.push({
+            user: req.user._id,
+            product: prod._id,
+            variantId: variant._id,
+            orderNumber: batchRef,
+            platform,
+            returnType: holdReturnType,
+            returnDate,
+            sku: variant.sku,
+            productTitle: prod.title,
+            color: row.color || variant.color,
+            size: row.size || variant.size,
+            qty: damagedQty,
+            remainingQty: 0,
+            unitCost,
+            returnPenaltyFee: round2(penaltyFeePerUnit * damagedQty),
+            status: 'Damaged',
+            resolvedAt: returnDate,
+            notes: String(req.body.notes || '').trim(),
+          });
+        }
+      } else {
+        const cond = validCond || 'Pending QC';
+        if (cond === 'Damaged') {
+          totalDamagedQty += qty;
+          garmentLoss = round2(garmentLoss + qty * unitCost);
+        } else if (cond === 'Needs Wash') {
+          totalWashQty += qty;
+        } else {
+          totalPendingQcQty += qty;
+        }
+
+        holdDrafts.push({
+          user: req.user._id,
+          product: prod._id,
+          variantId: variant._id,
+          orderNumber: batchRef,
+          platform,
+          returnType: holdReturnType,
+          returnDate,
+          sku: variant.sku,
+          productTitle: prod.title,
+          color: row.color || variant.color,
+          size: row.size || variant.size,
+          qty,
+          remainingQty: cond === 'Damaged' ? 0 : qty,
+          unitCost,
+          returnPenaltyFee: round2(penaltyFeePerUnit * qty),
+          status: cond,
+          resolvedAt: cond === 'Damaged' ? returnDate : null,
+          notes: String(req.body.notes || '').trim(),
+        });
+      }
+
+      qcMovements.push({
+        user: req.user._id,
+        productId: prod._id,
+        activityDate: returnDate,
+        itemType: 'ProductVariant',
+        itemName: `${prod.title} (${variant.color} / ${variant.size})`,
+        skuOrCategory: variant.sku,
+        changeType: 'Return QC Hold',
+        delta: 0,
+        balanceAfter: Number(variant.stock) || 0,
+        unitCost,
+        sizeBreakdown: `${variant.size}: ${qty} pcs`,
+        note: `${normalizedStatus} (${platform}) — held in QC queue #${batchRef}`,
+      });
+    }
+
+    // Calculate sunk packaging cost from platform's default PackingRecipe
+    let recipe = await PackingRecipe.findOne({
+      user: req.user._id,
+      platform,
+      isDefaultForPlatform: true,
+    }).populate('items.packagingItem');
+    if (!recipe) {
+      recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
+        .sort({ createdAt: -1 })
+        .populate('items.packagingItem');
+    }
+
+    const consumedPackaging = [];
+    let sunkPackagingCost = 0;
+
+    if (recipe) {
+      for (const entry of recipe.items || []) {
+        const pkg = entry.packagingItem;
+        if (!pkg) continue;
+        const perOrderQty = Number(entry.quantityPerOrder) || 0;
+        if (perOrderQty <= 0) continue;
+        const totalPkgQty = round2(totalReturnedUnits * perOrderQty);
+        const unitCost = Number(pkg.costPerUnit) || 0;
+        sunkPackagingCost = round2(sunkPackagingCost + totalPkgQty * unitCost);
+        consumedPackaging.push({
+          packagingItem: pkg._id,
+          name: pkg.name,
+          quantity: totalPkgQty,
+          unitCostAtSale: unitCost,
+        });
+      }
+    }
+
+    const totalPenalty = round2(penaltyFeePerUnit * totalReturnedUnits);
+    const netProfit = round2(-(garmentLoss + sunkPackagingCost + totalPenalty));
+
+    const createdReturnOrder = await Order.create({
+      user: req.user._id,
+      orderNumber: batchRef,
+      entryMode: 'daily-return',
+      platform,
+      orderDate: returnDate,
+      items: resolvedItems,
+      packingRecipe: recipe?._id || null,
+      consumedPackaging,
+      financials: {
+        sellingPrice: 0,
+        expectedSettlement: 0,
+        actualSettlement: 0,
+        gstAmount: 0,
+        productCostTotal,
+        packagingCostTotal: sunkPackagingCost,
+        returnPenaltyFee: totalPenalty,
+        netProfit,
+      },
+      status: normalizedStatus,
+      stockDeducted: true,
+      returnRestocked: false,
+      returnBreakdown: {
+        totalReturnedQty: totalReturnedUnits,
+        goodQty: 0,
+        damagedQty: totalDamagedQty,
+      },
+      notes: String(req.body.notes || '').trim(),
+    });
+
+    const createdHolds = await ReturnHold.insertMany(
+      holdDrafts.map((h) => ({ ...h, order: createdReturnOrder._id }))
+    );
+    if (qcMovements.length > 0) {
+      await StockMovement.insertMany(qcMovements);
+    }
+
+    return res.status(201).json({
+      order: createdReturnOrder,
+      holds: createdHolds,
+      summary: {
+        totalReturnedQty: totalReturnedUnits,
+        pendingQcQty: totalPendingQcQty,
+        washHoldQty: totalWashQty,
+        goodQty: 0,
+        damagedQty: totalDamagedQty,
+        garmentLoss,
+        sunkPackagingCost,
+        totalPenalty,
+        totalLoss: Math.abs(netProfit),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/orders
+ */
+router.post('/', async (req, res, next) => {
+  try {
+    const platform = req.body.platform;
+    const rawItems = req.body.items;
+
+    if (!['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(platform)) {
+      return res.status(400).json({ error: 'Valid marketplace platform is required.' });
+    }
+    const orderNumber =
+      String(req.body.orderNumber || '').trim() ||
+      (await generateBatchRef(req.user._id, platform, req.body.orderDate, 'dispatch'));
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return res.status(400).json({ error: 'Select at least one SKU item for this order.' });
+    }
+
+    // Resolve Product Variants & Cost Snapshots
+    const prodIds = [...new Set(rawItems.map((i) => i.product).filter(mongoose.isValidObjectId))];
+    const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+    const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+
+    const resolvedItems = [];
+    let productCostTotal = 0;
+
+    for (const row of rawItems) {
+      const prod = prodMap.get(String(row.product));
+      if (!prod) {
+        return res.status(400).json({ error: 'One of the selected products was not found.' });
+      }
+      const variant = prod.variants.id(row.variantId);
+      if (!variant) {
+        return res.status(400).json({ error: 'Selected color/size variant was not found.' });
+      }
+      const qty = Number(row.quantity);
+      if (!Number.isFinite(qty) || qty < 1) {
+        return res.status(400).json({ error: 'Order item quantity must be at least 1.' });
+      }
+      const unitCostAtSale = Number(variant.costPrice) || 0;
+      productCostTotal = round2(productCostTotal + qty * unitCostAtSale);
+
+      resolvedItems.push({
+        product: prod._id,
+        variantId: variant._id,
+        sku: variant.sku,
+        productTitle: prod.title,
+        color: variant.color,
+        size: variant.size,
+        quantity: qty,
+        unitCostAtSale,
+      });
+    }
+
+    // Resolve Packaging Recipe OR customPackaging overrides
+    let resolvedRecipeId = null;
+    const consumedPackaging = [];
+    let packagingCostTotal = 0;
+
+    if (Array.isArray(req.body.customPackaging)) {
+      const pkgIds = req.body.customPackaging
+        .map((c) => c.packagingItem?._id || c.packagingItem)
+        .filter(mongoose.isValidObjectId);
+      const pkgDocs =
+        pkgIds.length > 0
+          ? await PackagingItem.find({ _id: { $in: pkgIds }, user: req.user._id })
+          : [];
+      const pkgMap = new Map(pkgDocs.map((p) => [String(p._id), p]));
+
+      for (const row of req.body.customPackaging) {
+        const qty = Number(row.quantity) || 0;
+        if (qty <= 0) continue;
+        const pkg = pkgMap.get(String(row.packagingItem?._id || row.packagingItem));
+        if (!pkg) {
+          return res.status(400).json({ error: 'One of the selected packaging items was not found.' });
+        }
+        const unitCost = Number(pkg.costPerUnit) || 0;
+        packagingCostTotal = round2(packagingCostTotal + qty * unitCost);
+        consumedPackaging.push({
+          packagingItem: pkg._id,
+          name: pkg.name,
+          quantity: qty,
+          unitCostAtSale: unitCost,
+        });
+      }
+      if (mongoose.isValidObjectId(req.body.packingRecipeId)) {
+        resolvedRecipeId = req.body.packingRecipeId;
+      }
+    } else {
+      let recipe = null;
+      if (mongoose.isValidObjectId(req.body.packingRecipeId)) {
+        recipe = await PackingRecipe.findOne({
+          _id: req.body.packingRecipeId,
+          user: req.user._id,
+        }).populate('items.packagingItem');
+      } else {
+        recipe = await PackingRecipe.findOne({
+          user: req.user._id,
+          platform,
+          isDefaultForPlatform: true,
+        }).populate('items.packagingItem');
+        if (!recipe) {
+          recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
+            .sort({ createdAt: -1 })
+            .populate('items.packagingItem');
+        }
+      }
+
+      if (recipe) {
+        resolvedRecipeId = recipe._id;
+        for (const entry of recipe.items || []) {
+          const pkg = entry.packagingItem;
+          if (!pkg) continue;
+          const qty = Number(entry.quantityPerOrder) || 0;
+          if (qty <= 0) continue;
+          const unitCost = Number(pkg.costPerUnit) || 0;
+          packagingCostTotal = round2(packagingCostTotal + qty * unitCost);
+          consumedPackaging.push({
+            packagingItem: pkg._id,
+            name: pkg.name,
+            quantity: qty,
+            unitCostAtSale: unitCost,
+          });
+        }
+      }
+    }
+
+    const initialStatus = ['Pending', 'Packed/Dispatched', 'Delivered'].includes(req.body.status)
+      ? req.body.status
+      : 'Packed/Dispatched';
+
+    const sellingPrice = Math.max(0, Number(req.body.sellingPrice) || 0);
+    const expectedSettlement = Number(req.body.expectedSettlement) || 0;
+    const gstAmount = Math.max(0, Number(req.body.gstAmount) || 0);
+    const netProfit = round2(
+      expectedSettlement - gstAmount - productCostTotal - packagingCostTotal
+    );
+
+    const orderDraft = {
+      user: req.user._id,
+      orderNumber,
+      platform,
+      orderDate: req.body.orderDate ? new Date(req.body.orderDate) : new Date(),
+      customerName: String(req.body.customerName || '').trim(),
+      customerCity: String(req.body.customerCity || '').trim(),
+      customerState: String(req.body.customerState || '').trim(),
+      items: resolvedItems,
+      packingRecipe: resolvedRecipeId,
+      consumedPackaging,
+      financials: {
+        sellingPrice,
+        expectedSettlement,
+        actualSettlement: initialStatus === 'Delivered' ? expectedSettlement : 0,
+        gstAmount,
+        productCostTotal,
+        packagingCostTotal,
+        returnPenaltyFee: 0,
+        netProfit,
+      },
+      status: initialStatus,
+      stockDeducted: false,
+      returnRestocked: false,
+      notes: String(req.body.notes || '').trim(),
+    };
+
+    if (initialStatus === 'Packed/Dispatched' || initialStatus === 'Delivered') {
+      await verifyAndDeductStock(req.user._id, orderDraft);
+      orderDraft.stockDeducted = true;
+    }
+
+    const createdOrder = await Order.create(orderDraft);
+    return res.status(201).json({ order: createdOrder });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PATCH /api/orders/:id/status
+ * Smart Indian E-Commerce Status & Return Transition Engine
+ */
+router.patch('/:id/status', async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid order ID.' });
+    }
+
+    const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const nextStatus = req.body.status;
+    if (
+      ![
+        'Pending',
+        'Packed/Dispatched',
+        'Delivered',
+        'RTO (Courier Return)',
+        'Customer Return',
+        'Cancelled',
+      ].includes(nextStatus)
+    ) {
+      return res.status(400).json({ error: 'Invalid order status.' });
+    }
+
+    const fin = order.financials;
+    const restockGarment = req.body.restockGarment !== false;
+    const returnPenaltyFee = Math.max(0, Number(req.body.returnPenaltyFee) || 0);
+
+    if (req.body.notes !== undefined) {
+      order.notes = String(req.body.notes || '').trim();
+    }
+
+    // Case 1: Pending -> Packed/Dispatched or Delivered (deduct stock if not yet deducted)
+    if (
+      (nextStatus === 'Packed/Dispatched' || nextStatus === 'Delivered') &&
+      !order.stockDeducted
+    ) {
+      await verifyAndDeductStock(req.user._id, order);
+      order.stockDeducted = true;
+      order.status = nextStatus;
+
+      if (nextStatus === 'Delivered' && req.body.actualSettlement !== undefined) {
+        fin.actualSettlement = Number(req.body.actualSettlement) || 0;
+      }
+      const payout =
+        fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
+      fin.netProfit = round2(
+        payout - (fin.gstAmount || 0) - (fin.productCostTotal || 0) - (fin.packagingCostTotal || 0)
+      );
+    }
+    // Case 2: Transition to Delivered when already stockDeducted
+    else if (nextStatus === 'Delivered') {
+      order.status = 'Delivered';
+      if (req.body.actualSettlement !== undefined && req.body.actualSettlement !== '') {
+        fin.actualSettlement = Number(req.body.actualSettlement) || 0;
+      }
+      const payout =
+        fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
+      fin.netProfit = round2(
+        payout - (fin.gstAmount || 0) - (fin.productCostTotal || 0) - (fin.packagingCostTotal || 0)
+      );
+    }
+    // Case 3: Transition to RTO or Customer Return -> NEVER auto-restock; place in ReturnHold QC queue
+    else if (nextStatus === 'RTO (Courier Return)' || nextStatus === 'Customer Return') {
+      const wasAlreadyReturned =
+        order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
+      order.status = nextStatus;
+      fin.returnPenaltyFee = returnPenaltyFee;
+
+      const initialCond = ['Pending QC', 'Needs Wash', 'Damaged'].includes(
+        req.body.initialCondition
+      )
+        ? req.body.initialCondition
+        : restockGarment === false
+          ? 'Damaged'
+          : 'Pending QC';
+
+      order.returnRestocked = false;
+      const totalReturnQty = (order.items || []).reduce(
+        (s, it) => s + (Number(it.quantity) || 0),
+        0
+      );
+      order.returnBreakdown = {
+        totalReturnedQty: totalReturnQty,
+        goodQty: 0,
+        damagedQty: initialCond === 'Damaged' ? totalReturnQty : 0,
+      };
+
+      if (initialCond === 'Damaged') {
+        fin.netProfit = round2(
+          -((fin.productCostTotal || 0) + (fin.packagingCostTotal || 0) + returnPenaltyFee)
+        );
+      } else {
+        fin.netProfit = round2(-((fin.packagingCostTotal || 0) + returnPenaltyFee));
+      }
+
+      if (!wasAlreadyReturned && order.items?.length) {
+        const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
+        const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+        const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+        const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
+
+        const holdsToInsert = [];
+        const qcMovs = [];
+        for (const it of order.items) {
+          const prod = prodMap.get(String(it.product));
+          const variant = prod?.variants.id(it.variantId);
+          const q = Number(it.quantity) || 0;
+          holdsToInsert.push({
+            user: req.user._id,
+            product: it.product,
+            variantId: it.variantId,
+            order: order._id,
+            orderNumber: order.orderNumber,
+            platform: order.platform,
+            returnType: retType,
+            returnDate: new Date(),
+            sku: it.sku,
+            productTitle: it.productTitle,
+            color: it.color,
+            size: it.size,
+            qty: q,
+            remainingQty: initialCond === 'Damaged' ? 0 : q,
+            unitCost: Number(it.unitCostAtSale) || 0,
+            returnPenaltyFee: 0,
+            status: initialCond,
+            resolvedAt: initialCond === 'Damaged' ? new Date() : null,
+            notes: order.notes || '',
+          });
+          qcMovs.push({
+            user: req.user._id,
+            productId: it.product,
+            activityDate: new Date(),
+            itemType: 'ProductVariant',
+            itemName: `${it.productTitle} (${it.color} / ${it.size})`,
+            skuOrCategory: it.sku,
+            changeType: 'Return QC Hold',
+            delta: 0,
+            balanceAfter: Number(variant?.stock) || 0,
+            unitCost: Number(it.unitCostAtSale) || 0,
+            sizeBreakdown: `${it.size}: ${q} pcs`,
+            note: `${nextStatus} — Order #${order.orderNumber} (${initialCond})`,
+          });
+        }
+        await ReturnHold.insertMany(holdsToInsert);
+        await StockMovement.insertMany(qcMovs);
+      }
+    }
+    // Case 4: Transition to Cancelled
+    else if (nextStatus === 'Cancelled') {
+      if (order.stockDeducted && !order.returnRestocked) {
+        await restoreGarmentStock(
+          req.user._id,
+          order.items,
+          'Manual Adjustment',
+          `Cancelled Order #${order.orderNumber} (${order.platform})`
+        );
+        await restorePackagingStock(
+          req.user._id,
+          order.consumedPackaging,
+          `Cancelled Order #${order.orderNumber} (${order.platform})`
+        );
+        order.stockDeducted = false;
+      }
+      order.status = 'Cancelled';
+      fin.netProfit = 0;
+    } else {
+      order.status = nextStatus;
+    }
+
+    await order.save();
+    return res.json({ order });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * DELETE /api/orders/:id
+ */
+router.delete('/:id', async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid order ID.' });
+    }
+
+    const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const isReturnOrder =
+      order.entryMode === 'daily-return' ||
+      order.status === 'RTO (Courier Return)' ||
+      order.status === 'Customer Return';
+
+    if (isReturnOrder) {
+      await ReturnHold.deleteMany({ order: order._id, user: req.user._id });
+      const goodQtyTotal = Number(order.returnBreakdown?.goodQty) || 0;
+      if (order.returnRestocked && goodQtyTotal > 0 && order.items?.length) {
+        const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
+        const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+        const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+        let remainingUndo = goodQtyTotal;
+        for (const it of order.items) {
+          if (remainingUndo <= 0) break;
+          const prod = prodMap.get(String(it.product));
+          const variant = prod?.variants.id(it.variantId);
+          if (!variant) continue;
+          const take = Math.min(remainingUndo, Number(it.quantity) || 0);
+          variant.stock = Math.max(0, round2((Number(variant.stock) || 0) - take));
+          remainingUndo -= take;
+        }
+        await Promise.all(Array.from(prodMap.values()).map((p) => p.save()));
+      }
+    } else if (order.stockDeducted && !order.returnRestocked) {
+      await restoreGarmentStock(
+        req.user._id,
+        order.items,
+        'Manual Adjustment',
+        `Deleted Order #${order.orderNumber} (${order.platform})`
+      );
+      await restorePackagingStock(
+        req.user._id,
+        order.consumedPackaging,
+        `Deleted Order #${order.orderNumber} (${order.platform})`
+      );
+    }
+
+    await Order.deleteOne({ _id: order._id });
+    return res.json({ ok: true, id: String(order._id) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+module.exports = router;
