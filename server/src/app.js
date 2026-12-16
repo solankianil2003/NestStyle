@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
 const packagingRoutes = require('./routes/packagingRoutes');
@@ -21,6 +22,18 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
+
+// Ensure MongoDB is connected on Vercel serverless cold starts
+app.use(async (req, res, next) => {
+  try {
+    if (mongoose.connection.readyState !== 1 && process.env.MONGO_URI) {
+      await connectDB();
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
 
 app.get('/api/health', (req, res) => {
   res.json({
