@@ -184,6 +184,20 @@ router.post('/demo', async (req, res, next) => {
           targetMarginPct: 20,
         },
       });
+    }
+
+    const existingDemoHolds = await ReturnHold.countDocuments({ user: user._id });
+    if (existingDemoHolds === 0) {
+      await Promise.all([
+        Product.deleteMany({ user: user._id }),
+        PackagingItem.deleteMany({ user: user._id }),
+        PackingRecipe.deleteMany({ user: user._id }),
+        Order.deleteMany({ user: user._id }),
+        Expense.deleteMany({ user: user._id }),
+        Settlement.deleteMany({ user: user._id }),
+        StockMovement.deleteMany({ user: user._id }),
+        ReturnHold.deleteMany({ user: user._id }),
+      ]);
 
       const trackPant = await Product.create({
         user: user._id,
@@ -478,7 +492,7 @@ router.post('/demo', async (req, res, next) => {
           platform: 'Meesho',
           returnType: 'Customer Return',
           returnDate: d3,
-          designTitle: trackPant.title,
+          productTitle: trackPant.title,
           sku: vL.sku,
           color: vL.color,
           size: vL.size,
@@ -496,7 +510,7 @@ router.post('/demo', async (req, res, next) => {
           platform: 'Flipkart',
           returnType: 'RTO',
           returnDate: today,
-          designTitle: trackPant.title,
+          productTitle: trackPant.title,
           sku: vXL.sku,
           color: vXL.color,
           size: vXL.size,
