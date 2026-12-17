@@ -19,6 +19,7 @@ import {
   Shirt,
   Sparkles,
 } from 'lucide-react';
+import brand from '../config/brand';
 
 const FLOW_STEPS = {
   hinglish: [
@@ -142,7 +143,7 @@ const GUIDE_SECTIONS = {
       icon: Package,
       points: [
         'Click "One-Click Starter Kit" in Packaging & Consumables to pre-load common marketplace packing supplies.',
-        'Click "+ Bundle" to enter bundle qty & cost — SellerDesk computes weighted cost per piece automatically.',
+        `Click "+ Bundle" to enter bundle qty & cost — ${brand.appName} computes weighted cost per piece automatically.`,
         'Save Platform Packing Recipes so dispatching orders deducts exact consumables automatically.',
       ],
     },
@@ -281,7 +282,7 @@ export default function GuidePage() {
           <div className="space-y-2.5 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
               <BookOpen className="h-3.5 w-3.5" />
-              SellerDesk Easy Walkthrough
+              {brand.appName} Easy Walkthrough
             </span>
             <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white">
               {lang === 'hinglish'

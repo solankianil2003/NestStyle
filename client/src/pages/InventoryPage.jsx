@@ -1110,79 +1110,148 @@ export default function InventoryPage() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-3 overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-100 text-xs">
-                    <thead>
-                      <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                        <th className="py-2.5 pr-3">Item &amp; Category</th>
-                        <th className="px-3 py-2.5">Platform</th>
-                        <th className="px-3 py-2.5 text-right">Cost / Unit</th>
-                        <th className="px-3 py-2.5 text-right">Stock Level</th>
-                        <th className="pl-3 py-2.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 tabular-nums">
-                      {filteredPackaging.map((item) => (
-                        <tr key={item._id} className="hover:bg-slate-50/70">
-                          <td className="py-3 pr-3">
-                            <p className="font-semibold text-slate-900">{item.name}</p>
-                            <p className="text-[11px] text-slate-500">{item.category}</p>
-                          </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
-                            <PlatformBadge platform={item.platform} />
-                          </td>
-                          <td className="px-3 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                            ₹{Number(item.costPerUnit || 0).toFixed(2)} / {item.unit}
-                          </td>
-                          <td className="px-3 py-3 text-right whitespace-nowrap">
-                            <StockHealthIndicator
-                              stock={item.currentStock}
-                              threshold={item.lowStockThreshold}
-                              unit={item.unit}
-                            />
-                          </td>
-                          <td className="pl-3 py-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
-                              >
-                                <PackagePlus className="h-3 w-3 text-emerald-600" /> + Bundle
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
-                              >
-                                <Minus className="h-3 w-3" /> Wastage
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingPackaging(item);
-                                  setPackagingModalOpen(true);
-                                }}
-                                title="Edit Item"
-                                className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100"
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeletePackaging(item)}
-                                title="Delete Item"
-                                className="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-600 hover:bg-rose-100"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
+                <>
+                  <div className="mt-3 hidden md:block overflow-x-auto">
+                    <table className="min-w-full divide-y divide-slate-100 text-xs">
+                      <thead>
+                        <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                          <th className="py-2.5 pr-3">Item &amp; Category</th>
+                          <th className="px-3 py-2.5">Platform</th>
+                          <th className="px-3 py-2.5 text-right">Cost / Unit</th>
+                          <th className="px-3 py-2.5 text-right">Stock Level</th>
+                          <th className="pl-3 py-2.5 text-right">Actions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 tabular-nums">
+                        {filteredPackaging.map((item) => (
+                          <tr key={item._id} className="hover:bg-slate-50/70">
+                            <td className="py-3 pr-3">
+                              <p className="font-semibold text-slate-900">{item.name}</p>
+                              <p className="text-[11px] text-slate-500">{item.category}</p>
+                            </td>
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <PlatformBadge platform={item.platform} />
+                            </td>
+                            <td className="px-3 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
+                              ₹{Number(item.costPerUnit || 0).toFixed(2)} / {item.unit}
+                            </td>
+                            <td className="px-3 py-3 text-right whitespace-nowrap">
+                              <StockHealthIndicator
+                                stock={item.currentStock}
+                                threshold={item.lowStockThreshold}
+                                unit={item.unit}
+                              />
+                            </td>
+                            <td className="pl-3 py-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+                                >
+                                  <PackagePlus className="h-3 w-3 text-emerald-600" /> + Bundle
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                >
+                                  <Minus className="h-3 w-3" /> Wastage
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingPackaging(item);
+                                    setPackagingModalOpen(true);
+                                  }}
+                                  title="Edit Item"
+                                  className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePackaging(item)}
+                                  title="Delete Item"
+                                  className="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-600 hover:bg-rose-100"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Packaging Cards */}
+                  <div className="mt-3 space-y-2.5 md:hidden tabular-nums">
+                    {filteredPackaging.map((item) => (
+                      <div
+                        key={item._id}
+                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900">{item.name}</p>
+                            <p className="text-[11px] text-slate-500">{item.category}</p>
+                          </div>
+                          <PlatformBadge platform={item.platform} />
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <span className="font-semibold text-slate-900">
+                            ₹{Number(item.costPerUnit || 0).toFixed(2)} / {item.unit}
+                          </span>
+                          <StockHealthIndicator
+                            stock={item.currentStock}
+                            threshold={item.lowStockThreshold}
+                            unit={item.unit}
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
+                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+                          >
+                            <PackagePlus className="h-3.5 w-3.5 text-emerald-600" /> + Bundle
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
+                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                          >
+                            <Minus className="h-3.5 w-3.5" /> Wastage
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPackaging(item);
+                              setPackagingModalOpen(true);
+                            }}
+                            title="Edit Item"
+                            aria-label={`Edit ${item.name}`}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePackaging(item)}
+                            title="Delete Item"
+                            aria-label={`Delete ${item.name}`}
+                            className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -1404,35 +1473,67 @@ export default function InventoryPage() {
               No stock movements logged yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100 text-xs">
-                <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                  <tr>
-                    <th className="px-5 py-3">Date</th>
-                    <th className="px-4 py-3">Item / Design</th>
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3">Note</th>
-                    <th className="px-4 py-3 text-right">Change</th>
-                    <th className="px-5 py-3 text-right">Balance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 tabular-nums">
-                  {filteredMovements.map((m) => (
-                    <tr key={m._id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3 text-slate-500 whitespace-nowrap">
-                        {fmtDate(m.activityDate || m.createdAt)}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{m.itemName}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          {m.changeType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-500">
-                        {m.sizeBreakdown || m.note || '—'}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-bold whitespace-nowrap ${
+            <>
+              <div className="hidden md:block overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-100 text-xs">
+                  <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3">Date</th>
+                      <th className="px-4 py-3">Item / Design</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Note</th>
+                      <th className="px-4 py-3 text-right">Change</th>
+                      <th className="px-5 py-3 text-right">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {filteredMovements.map((m) => (
+                      <tr key={m._id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3 text-slate-500 whitespace-nowrap">
+                          {fmtDate(m.activityDate || m.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{m.itemName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                            {m.changeType}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {m.sizeBreakdown || m.note || '—'}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right font-bold whitespace-nowrap ${
+                            m.delta > 0
+                              ? 'text-emerald-600'
+                              : m.delta < 0
+                                ? 'text-rose-600'
+                                : 'text-amber-600'
+                          }`}
+                        >
+                          {m.delta > 0 ? `+${m.delta}` : m.delta}
+                        </td>
+                        <td className="px-5 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
+                          {m.balanceAfter}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Stock History Cards */}
+              <div className="divide-y divide-slate-100 md:hidden tabular-nums">
+                {filteredMovements.map((m) => (
+                  <div key={m._id} className="p-4 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900">{m.itemName}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {fmtDate(m.activityDate || m.createdAt)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-bold ${
                           m.delta > 0
                             ? 'text-emerald-600'
                             : m.delta < 0
@@ -1441,15 +1542,23 @@ export default function InventoryPage() {
                         }`}
                       >
                         {m.delta > 0 ? `+${m.delta}` : m.delta}
-                      </td>
-                      <td className="px-5 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                        {m.balanceAfter}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {m.changeType}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-700">
+                        Balance: {m.balanceAfter}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {m.sizeBreakdown || m.note || '—'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </section>
       )}

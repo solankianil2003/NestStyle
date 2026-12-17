@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Building2,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   Save,
   Sliders,
@@ -9,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import { extractApiError } from '../lib/api';
+import api, { extractApiError } from '../lib/api';
+import brand from '../config/brand';
 import PlatformBadge from '../components/ui/PlatformBadge';
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -63,8 +68,8 @@ export default function SettingsPage() {
 
   const [form, setForm] = useState({
     name: '',
-    businessName: 'NextStyle',
-    brandName: 'NestStyle',
+    businessName: brand.defaultBusinessName,
+    brandName: brand.defaultBrandName,
     gstNumber: '',
     packagingCostPerOrder: 7.5,
     returnBufferPct: 12,
@@ -73,12 +78,21 @@ export default function SettingsPage() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false });
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+
   useEffect(() => {
     if (!user) return;
     setForm({
       name: user.name || '',
-      businessName: user.businessName || 'NextStyle',
-      brandName: user.brandName || 'NestStyle',
+      businessName: user.businessName || brand.defaultBusinessName,
+      brandName: user.brandName || brand.defaultBrandName,
       gstNumber: user.gstNumber || '',
       packagingCostPerOrder: user.defaultBufferSettings?.packagingCostPerOrder ?? 12,
       returnBufferPct: user.defaultBufferSettings?.returnBufferPct ?? 15,
@@ -100,7 +114,7 @@ export default function SettingsPage() {
     if (!form.brandName.trim()) next.brandName = 'Brand name is required.';
     const gst = form.gstNumber.trim().toUpperCase();
     if (gst && !GSTIN_REGEX.test(gst)) {
-      next.gstNumber = 'Invalid GSTIN format (15 characters expected, e.g. 24AAACC1206D1ZM).';
+      next.gstNumber = `Invalid GSTIN format (15 characters expected, e.g. ${brand.sampleGstin}).`;
     }
     if (Number(form.packagingCostPerOrder) < 0) {
       next.packagingCostPerOrder = 'Packaging buffer cannot be negative.';
@@ -140,6 +154,44 @@ export default function SettingsPage() {
     }
   };
 
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwError('');
+
+    if (user?.isDemo) {
+      setPwError('Password changes are disabled on the shared demo account.');
+      return;
+    }
+    if (!pwForm.currentPassword) {
+      setPwError('Please enter your current password.');
+      return;
+    }
+    if (pwForm.newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters long.');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwError('New password and confirmation do not match.');
+      return;
+    }
+
+    setPwSaving(true);
+    try {
+      await api.put('/api/auth/change-password', {
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      showSuccess('Password updated successfully.');
+    } catch (err) {
+      const msg = extractApiError(err, 'Unable to update password.');
+      setPwError(msg);
+      showError(msg);
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
   const normalizedGst = form.gstNumber.trim().toUpperCase();
   const isValidGst = Boolean(normalizedGst && GSTIN_REGEX.test(normalizedGst));
   const gstStateCode = isValidGst ? normalizedGst.slice(0, 2) : '';
@@ -163,8 +215,8 @@ export default function SettingsPage() {
   const gstOutput = round2(recommendedPrice * gstShareOfListing);
   const netProfitPerOrder = round2(recommendedPrice - gstOutput - baseUnitCost);
 
-  const displayBusiness = form.businessName.trim() || 'NextStyle';
-  const displayBrand = form.brandName.trim() || 'NestStyle';
+  const displayBusiness = form.businessName.trim() || brand.defaultBusinessName;
+  const displayBrand = form.brandName.trim() || brand.defaultBrandName;
   const brandInitial = displayBrand.charAt(0).toUpperCase() || 'N';
 
   const inputCls =
@@ -185,7 +237,8 @@ export default function SettingsPage() {
       {/* 2-Column Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column (8 Cols) */}
-        <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-8">
+        <div className="space-y-6 lg:col-span-8">
+          <form onSubmit={handleSubmit} className="space-y-6">
           {/* Card 1: Business & Brand Identity */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
@@ -217,7 +270,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.name}
                   onChange={(e) => handleChange('name', e.target.value)}
-                  placeholder="Anil Solanki"
+                  placeholder={brand.sampleOwnerName}
                   className={`${inputCls} ${
                     errors.name ? 'border-rose-400 focus:border-rose-500' : ''
                   }`}
@@ -257,7 +310,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.businessName}
                   onChange={(e) => handleChange('businessName', e.target.value)}
-                  placeholder="NextStyle"
+                  placeholder={brand.defaultBusinessName}
                   className={`${inputCls} ${
                     errors.businessName ? 'border-rose-400 focus:border-rose-500' : ''
                   }`}
@@ -276,7 +329,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.brandName}
                   onChange={(e) => handleChange('brandName', e.target.value)}
-                  placeholder="NestStyle"
+                  placeholder={brand.defaultBrandName}
                   className={`${inputCls} ${
                     errors.brandName ? 'border-rose-400 focus:border-rose-500' : ''
                   }`}
@@ -297,7 +350,7 @@ export default function SettingsPage() {
                     maxLength={15}
                     value={form.gstNumber}
                     onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
-                    placeholder="e.g. 24AAACC1206D1ZM"
+                    placeholder={`e.g. ${brand.sampleGstin}`}
                     className={`block w-full rounded-xl border bg-white py-2.5 pl-3.5 text-sm font-mono uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                       isValidGst ? 'pr-44' : 'pr-3.5'
                     } ${
@@ -437,6 +490,158 @@ export default function SettingsPage() {
             </div>
           </section>
         </form>
+
+          {/* Card 3: Account Security / Change Password */}
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                  <KeyRound className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Account Security &amp; Password
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Change your workspace login password (minimum 8 characters)
+                  </p>
+                </div>
+              </div>
+
+              {user?.isDemo ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Demo Sandbox Locked
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  bcrypt Protected
+                </span>
+              )}
+            </div>
+
+            {user?.isDemo && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+                Password updates are disabled on the shared demo account. Register your own free
+                seller account to manage security credentials.
+              </div>
+            )}
+
+            {pwError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+                {pwError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="pw-current" className="block text-xs font-semibold text-slate-700">
+                  Current Password
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="pw-current"
+                    type={showPw.current ? 'text' : 'password'}
+                    disabled={Boolean(user?.isDemo)}
+                    value={pwForm.currentPassword}
+                    onChange={(e) =>
+                      setPwForm((prev) => ({ ...prev, currentPassword: e.target.value }))
+                    }
+                    placeholder="Current password"
+                    className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(user?.isDemo)}
+                    onClick={() => setShowPw((p) => ({ ...p, current: !p.current }))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
+                    aria-label={showPw.current ? 'Hide current password' : 'Show current password'}
+                  >
+                    {showPw.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pw-new" className="block text-xs font-semibold text-slate-700">
+                  New Password
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="pw-new"
+                    type={showPw.next ? 'text' : 'password'}
+                    disabled={Boolean(user?.isDemo)}
+                    value={pwForm.newPassword}
+                    onChange={(e) =>
+                      setPwForm((prev) => ({ ...prev, newPassword: e.target.value }))
+                    }
+                    placeholder="Min 8 characters"
+                    className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(user?.isDemo)}
+                    onClick={() => setShowPw((p) => ({ ...p, next: !p.next }))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
+                    aria-label={showPw.next ? 'Hide new password' : 'Show new password'}
+                  >
+                    {showPw.next ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pw-confirm" className="block text-xs font-semibold text-slate-700">
+                  Confirm New Password
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="pw-confirm"
+                    type={showPw.confirm ? 'text' : 'password'}
+                    disabled={Boolean(user?.isDemo)}
+                    value={pwForm.confirmPassword}
+                    onChange={(e) =>
+                      setPwForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
+                    }
+                    placeholder="Repeat new password"
+                    className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(user?.isDemo)}
+                    onClick={() => setShowPw((p) => ({ ...p, confirm: !p.confirm }))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
+                    aria-label={showPw.confirm ? 'Hide confirmed password' : 'Show confirmed password'}
+                  >
+                    {showPw.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-5">
+              <span className="text-xs text-slate-500">
+                Use a mix of letters and numbers for stronger workspace security.
+              </span>
+              <button
+                type="submit"
+                disabled={pwSaving || Boolean(user?.isDemo)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+              >
+                {pwSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <KeyRound className="h-4 w-4" />
+                )}
+                {pwSaving ? 'Updating...' : 'Update Password'}
+              </button>
+            </div>
+          </form>
+        </div>
 
         {/* Right Column (4 Cols): Live Preview + Simulation */}
         <aside className="space-y-6 lg:col-span-4">

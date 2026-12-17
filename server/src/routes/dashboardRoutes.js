@@ -7,6 +7,7 @@ const Expense = require('../models/Expense');
 const Settlement = require('../models/Settlement');
 const StockMovement = require('../models/StockMovement');
 const ReturnHold = require('../models/ReturnHold');
+const brand = require('../config/brand');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
@@ -25,7 +26,11 @@ function getPeriodStartDate(period) {
 }
 
 function escapeCsv(val) {
-  const s = String(val ?? '');
+  let s = String(val ?? '');
+  const isNegativeNumber = /^-\d+(\.\d+)?$/.test(s);
+  if (!isNegativeNumber && /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }
@@ -320,13 +325,13 @@ router.get('/overview', async (req, res, next) => {
           _id: p._id,
           title: p.title,
           gstPct: p.gstPct,
+          extraTagPackingCost: Number(p.extraTagPackingCost) || 0,
           variants: (p.variants || []).map((v) => ({
             _id: v._id,
             sku: v.sku,
             color: v.color,
             size: v.size,
             costPrice: v.costPrice,
-            targetSellingPrice: v.targetSellingPrice,
           })),
         })),
       },
@@ -408,7 +413,7 @@ router.get('/export/:type', async (req, res, next) => {
         'Color',
         'Size',
         'Cost Price',
-        'Target Selling Price',
+        'Extra Tag/Pack Cost',
         'Stock',
         'Low Stock Alert',
         'Stock Value',
@@ -426,7 +431,7 @@ router.get('/export/:type', async (req, res, next) => {
             v.color,
             v.size,
             v.costPrice,
-            v.targetSellingPrice,
+            Number(p.extraTagPackingCost) || 0,
             v.stock,
             v.lowStockThreshold,
             round2((Number(v.stock) || 0) * (Number(v.costPrice) || 0)),
@@ -522,7 +527,7 @@ router.get('/export/:type', async (req, res, next) => {
     const csv = csvLines.join('\r\n');
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="nextstyle-${type}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${brand.csvPrefix}-${type}.csv"`);
     return res.send(csv);
   } catch (err) {
     return next(err);

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const brand = require('../config/brand');
 
 const userSchema = new mongoose.Schema({
   name: {
@@ -23,13 +24,13 @@ const userSchema = new mongoose.Schema({
   },
   businessName: {
     type: String,
-    default: 'NextStyle',
+    default: () => brand.defaultBusinessName,
     trim: true,
     maxlength: 100,
   },
   brandName: {
     type: String,
-    default: 'NestStyle',
+    default: () => brand.defaultBrandName,
     trim: true,
     maxlength: 100,
   },
@@ -44,6 +45,10 @@ const userSchema = new mongoose.Schema({
     packagingCostPerOrder: { type: Number, default: 12, min: 0 },
     returnBufferPct: { type: Number, default: 15, min: 0, max: 100 },
     targetMarginPct: { type: Number, default: 20, min: 0, max: 100 },
+  },
+  isDemo: {
+    type: Boolean,
+    default: false,
   },
   createdAt: {
     type: Date,
@@ -66,14 +71,15 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     id: String(this._id),
     name: this.name,
     email: this.email,
-    businessName: this.businessName || 'NextStyle',
-    brandName: this.brandName || 'NestStyle',
+    businessName: this.businessName || brand.defaultBusinessName,
+    brandName: this.brandName || brand.defaultBrandName,
     gstNumber: this.gstNumber || '',
     defaultBufferSettings: {
       packagingCostPerOrder: this.defaultBufferSettings?.packagingCostPerOrder ?? 12,
       returnBufferPct: this.defaultBufferSettings?.returnBufferPct ?? 15,
       targetMarginPct: this.defaultBufferSettings?.targetMarginPct ?? 20,
     },
+    isDemo: Boolean(this.isDemo),
     createdAt: this.createdAt,
   };
 };

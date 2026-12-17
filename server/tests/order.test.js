@@ -1,10 +1,8 @@
-require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const mongoose = require('mongoose');
+const { connectTestDB, disconnectTestDB } = require('./helpers/testDb');
 const app = require('../src/app');
-const { connectDB } = require('../src/config/db');
 const User = require('../src/models/User');
 const Product = require('../src/models/Product');
 const PackagingItem = require('../src/models/PackagingItem');
@@ -14,13 +12,13 @@ const Order = require('../src/models/Order');
 const ReturnHold = require('../src/models/ReturnHold');
 
 test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock, damaged Customer Return, and Cancel', async () => {
-  await connectDB();
+  await connectTestDB();
   const srv = http.createServer(app);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const { port } = srv.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const testEmail = `ord_${Date.now()}@nextstyle.in`;
+  const testEmail = `ord_${Date.now()}@example.com`;
   let userId = null;
 
   try {
@@ -48,7 +46,7 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        title: "NestStyle Track Pant",
+        title: "UrbanFit Track Pant",
         variants: [
           { sku: 'NS-TP-BLK-L', color: 'Black', size: 'L', costPrice: 170, stock: 20 },
         ],
@@ -76,7 +74,7 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        name: 'NestStyle Hang Tag',
+        name: 'Brand Hang Tag',
         category: 'Tags & Labels',
         platform: 'All',
         currentStock: 10,
@@ -263,7 +261,7 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        title: 'NestStyle Track Pant Grey',
+        title: 'UrbanFit Track Pant Grey',
         variants: [
           { sku: 'NS-TP-GRY-XL', color: 'Grey', size: 'XL', costPrice: 170, stock: 15 },
         ],
@@ -422,6 +420,6 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
       ]);
     }
     await new Promise((resolve) => srv.close(resolve));
-    await mongoose.disconnect();
+    await disconnectTestDB();
   }
 });

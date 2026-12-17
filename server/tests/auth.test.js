@@ -1,20 +1,19 @@
-require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const mongoose = require('mongoose');
+const { connectTestDB, disconnectTestDB } = require('./helpers/testDb');
 const app = require('../src/app');
-const { connectDB } = require('../src/config/db');
+const brand = require('../src/config/brand');
 const User = require('../src/models/User');
 
-test('Auth API: register, duplicate rejection, login, me, and profile update', async () => {
-  await connectDB();
+test('Auth API: register, duplicate rejection, login, me, change-password, and profile update', async () => {
+  await connectTestDB();
   const srv = http.createServer(app);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const { port } = srv.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const testEmail = `test_${Date.now()}@nextstyle.in`;
+  const testEmail = `test_${Date.now()}@${brand.sampleEmailDomain}`;
   let createdId = null;
 
   try {
@@ -30,7 +29,7 @@ test('Auth API: register, duplicate rejection, login, me, and profile update', a
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Anil Solanki',
+        name: brand.demoName,
         email: testEmail,
         password: 'password123',
       }),
@@ -38,8 +37,8 @@ test('Auth API: register, duplicate rejection, login, me, and profile update', a
     assert.equal(regRes.status, 201);
     const regData = await regRes.json();
     assert.ok(regData.token);
-    assert.equal(regData.user.businessName, 'NextStyle');
-    assert.equal(regData.user.brandName, 'NestStyle');
+    assert.equal(regData.user.businessName, brand.defaultBusinessName);
+    assert.equal(regData.user.brandName, brand.defaultBrandName);
     assert.equal(regData.user.password, undefined);
     createdId = regData.user.id;
 
@@ -92,10 +91,10 @@ test('Auth API: register, duplicate rejection, login, me, and profile update', a
         Authorization: `Bearer ${loginData.token}`,
       },
       body: JSON.stringify({
-        name: 'Anil S.',
-        businessName: 'NextStyle Apparels LLP',
-        brandName: 'NestStyle Active',
-        gstNumber: '24AAACC1206D1ZM',
+        name: 'Rahul V.',
+        businessName: 'UrbanApparels LLP',
+        brandName: 'UrbanFit Active',
+        gstNumber: '24ABCDE1234F1Z5',
         defaultBufferSettings: {
           packagingCostPerOrder: 14,
           returnBufferPct: 18,
@@ -105,17 +104,51 @@ test('Auth API: register, duplicate rejection, login, me, and profile update', a
     });
     assert.equal(putRes.status, 200);
     const putData = await putRes.json();
-    assert.equal(putData.user.businessName, 'NextStyle Apparels LLP');
-    assert.equal(putData.user.brandName, 'NestStyle Active');
-    assert.equal(putData.user.gstNumber, '24AAACC1206D1ZM');
+    assert.equal(putData.user.businessName, 'UrbanApparels LLP');
+    assert.equal(putData.user.brandName, 'UrbanFit Active');
+    assert.equal(putData.user.gstNumber, '24ABCDE1234F1Z5');
     assert.equal(putData.user.defaultBufferSettings.packagingCostPerOrder, 14);
     assert.equal(putData.user.defaultBufferSettings.returnBufferPct, 18);
     assert.equal(putData.user.defaultBufferSettings.targetMarginPct, 24);
+
+    // 8. PUT /api/auth/change-password validates current password and updates
+    const badPwRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+      body: JSON.stringify({
+        currentPassword: 'wrongpassword',
+        newPassword: 'newpassword123',
+      }),
+    });
+    assert.equal(badPwRes.status, 400);
+
+    const okPwRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+      body: JSON.stringify({
+        currentPassword: 'password123',
+        newPassword: 'newpassword123',
+      }),
+    });
+    assert.equal(okPwRes.status, 200);
+
+    const reLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: testEmail, password: 'newpassword123' }),
+    });
+    assert.equal(reLoginRes.status, 200);
   } finally {
     if (createdId) {
       await User.deleteOne({ _id: createdId });
     }
     await new Promise((resolve) => srv.close(resolve));
-    await mongoose.disconnect();
+    await disconnectTestDB();
   }
 });

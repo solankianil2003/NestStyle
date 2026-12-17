@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Landmark, Loader2, X } from 'lucide-react';
 import api, { extractApiError } from '../../lib/api';
 
@@ -25,10 +25,12 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const userChangedPlatformRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    userChangedPlatformRef.current = false;
     const targetPlat = initialPreselect?.platform || 'Meesho';
     setPlatform(targetPlat);
     setSettlementDate(new Date().toISOString().slice(0, 10));
@@ -44,6 +46,11 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
 
   useEffect(() => {
     if (!isOpen) return;
+    const targetOpenPlat = initialPreselect?.platform || 'Meesho';
+    if (!userChangedPlatformRef.current && platform !== targetOpenPlat) {
+      return undefined;
+    }
+
     let active = true;
     setLoadingOrders(true);
     api
@@ -51,9 +58,6 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
       .then(({ data }) => {
         if (!active) return;
         setUnsettledOrders(data.orders || []);
-        if (!initialPreselect || initialPreselect.platform !== platform) {
-          setSelectedMap({});
-        }
       })
       .catch(() => {
         if (active) setUnsettledOrders([]);
@@ -194,7 +198,11 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               <label className="block text-xs font-semibold text-slate-700">Platform *</label>
               <select
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
+                onChange={(e) => {
+                  userChangedPlatformRef.current = true;
+                  setPlatform(e.target.value);
+                  setSelectedMap({});
+                }}
                 className={inputCls}
               >
                 {PLATFORMS.map((p) => (

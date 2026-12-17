@@ -339,136 +339,255 @@ export default function ReturnQCPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-100 text-xs">
-              <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                <tr>
-                  <th className="px-5 py-3">Date &amp; Type</th>
-                  <th className="px-4 py-3">Platform</th>
-                  <th className="px-4 py-3">Design / Color &amp; Size</th>
-                  <th className="px-4 py-3">Qty</th>
-                  <th className="px-4 py-3">Reason / Note</th>
-                  <th className="px-5 py-3 text-right">QC Decision</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
-                {visibleItems.map((h) => {
-                  const dot = getColorDot(h.color);
-                  const qtyShown = h.status === 'Pending QC' || h.status === 'Needs Wash' ? h.remainingQty : h.qty;
-                  return (
-                    <tr key={h._id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        <p className="font-semibold text-slate-900">{fmtDate(h.returnDate)}</p>
-                        <span
-                          className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
-                            h.returnType === 'RTO'
-                              ? 'border-sky-200 bg-sky-50 text-sky-700'
-                              : 'border-amber-200 bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {h.returnType}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <PlatformBadge platform={h.platform} />
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-slate-900">
-                          {h.designTitle || h.productTitle}
-                        </p>
-                        <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-100 text-xs">
+                <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3">Date &amp; Type</th>
+                    <th className="px-4 py-3">Platform</th>
+                    <th className="px-4 py-3">Design / Color &amp; Size</th>
+                    <th className="px-4 py-3">Qty</th>
+                    <th className="px-4 py-3">Reason / Note</th>
+                    <th className="px-5 py-3 text-right">QC Decision</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {visibleItems.map((h) => {
+                    const dot = getColorDot(h.color);
+                    const qtyShown = h.status === 'Pending QC' || h.status === 'Needs Wash' ? h.remainingQty : h.qty;
+                    return (
+                      <tr key={h._id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3.5 whitespace-nowrap">
+                          <p className="font-semibold text-slate-900">{fmtDate(h.returnDate)}</p>
                           <span
-                            className={`h-2 w-2 rounded-full border ${dot.border}`}
-                            style={{ backgroundColor: dot.hex }}
-                          />
-                          {h.color} • {h.size}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 font-bold text-slate-900 whitespace-nowrap">
-                        {qtyShown} {qtyShown === 1 ? 'pc' : 'pcs'}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-slate-500 max-w-xs">
-                        {h.notes || (h.returnType === 'RTO' ? 'Courier return package' : 'Customer return check')}
-                      </td>
-
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        {h.status === 'Pending QC' && (
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            <button
-                              type="button"
-                              disabled={Boolean(resolvingKey)}
-                              onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
-                              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              Add to Stock
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(resolvingKey)}
-                              onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
-                              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
-                            >
-                              Move to Wash
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(resolvingKey)}
-                              onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                            >
-                              Damaged
-                            </button>
-                          </div>
-                        )}
-
-                        {h.status === 'Needs Wash' && (
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            <button
-                              type="button"
-                              disabled={Boolean(resolvingKey)}
-                              onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              <Check className="h-3 w-3" /> Washed &amp; Add to Stock
-                            </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(resolvingKey)}
-                              onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                            >
-                              Damaged
-                            </button>
-                          </div>
-                        )}
-
-                        {(h.status === 'Restocked' || h.status === 'Damaged') && (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                              h.status === 'Restocked'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-rose-200 bg-rose-50 text-rose-700'
+                            className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                              h.returnType === 'RTO'
+                                ? 'border-sky-200 bg-sky-50 text-sky-700'
+                                : 'border-amber-200 bg-amber-50 text-amber-700'
                             }`}
                           >
-                            {h.status === 'Restocked' ? (
-                              <Check className="h-3 w-3" />
-                            ) : (
-                              <X className="h-3 w-3" />
-                            )}
-                            {h.status}
+                            {h.returnType}
                           </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <PlatformBadge platform={h.platform} />
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <p className="font-semibold text-slate-900">
+                            {h.designTitle || h.productTitle}
+                          </p>
+                          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                            <span
+                              className={`h-2 w-2 rounded-full border ${dot.border}`}
+                              style={{ backgroundColor: dot.hex }}
+                            />
+                            {h.color} • {h.size}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 font-bold text-slate-900 whitespace-nowrap">
+                          {qtyShown} {qtyShown === 1 ? 'pc' : 'pcs'}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-slate-500 max-w-xs">
+                          {h.notes || (h.returnType === 'RTO' ? 'Courier return package' : 'Customer return check')}
+                        </td>
+
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                          {h.status === 'Pending QC' && (
+                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
+                                className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                              >
+                                Add to Stock
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
+                                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+                              >
+                                Move to Wash
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                Damaged
+                              </button>
+                            </div>
+                          )}
+
+                          {h.status === 'Needs Wash' && (
+                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                              >
+                                <Check className="h-3 w-3" /> Washed &amp; Add to Stock
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(resolvingKey)}
+                                onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                Damaged
+                              </button>
+                            </div>
+                          )}
+
+                          {(h.status === 'Restocked' || h.status === 'Damaged') && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                h.status === 'Restocked'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {h.status === 'Restocked' ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                <X className="h-3 w-3" />
+                              )}
+                              {h.status}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card Layout */}
+            <div className="divide-y divide-slate-100 md:hidden tabular-nums">
+              {visibleItems.map((h) => {
+                const dot = getColorDot(h.color);
+                const qtyShown = h.status === 'Pending QC' || h.status === 'Needs Wash' ? h.remainingQty : h.qty;
+                return (
+                  <div key={h._id} className="p-4 space-y-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <PlatformBadge platform={h.platform} />
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                              h.returnType === 'RTO'
+                                ? 'border-sky-200 bg-sky-50 text-sky-700'
+                                : 'border-amber-200 bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {h.returnType}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {fmtDate(h.returnDate)}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-slate-900">
+                          {h.designTitle || h.productTitle}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900">
+                        {qtyShown} {qtyShown === 1 ? 'pc' : 'pcs'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                        <span
+                          className={`h-2 w-2 rounded-full border ${dot.border}`}
+                          style={{ backgroundColor: dot.hex }}
+                        />
+                        {h.color} • {h.size}
+                      </div>
+                      {(h.status === 'Restocked' || h.status === 'Damaged') && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            h.status === 'Restocked'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border-rose-200 bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {h.status === 'Restocked' ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <X className="h-3 w-3" />
+                          )}
+                          {h.status}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      {h.notes || (h.returnType === 'RTO' ? 'Courier return package' : 'Customer return check')}
+                    </p>
+
+                    {h.status === 'Pending QC' && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
+                        <button
+                          type="button"
+                          disabled={Boolean(resolvingKey)}
+                          onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
+                          className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                        >
+                          Add to Stock
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(resolvingKey)}
+                          onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
+                          className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          Move to Wash
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(resolvingKey)}
+                          onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                          className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          Damaged
+                        </button>
+                      </div>
+                    )}
+
+                    {h.status === 'Needs Wash' && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={Boolean(resolvingKey)}
+                          onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Washed &amp; Add to Stock
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(resolvingKey)}
+                          onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                          className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          Damaged
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

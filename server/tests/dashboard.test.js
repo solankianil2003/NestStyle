@@ -1,10 +1,8 @@
-require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const mongoose = require('mongoose');
+const { connectTestDB, disconnectTestDB } = require('./helpers/testDb');
 const app = require('../src/app');
-const { connectDB } = require('../src/config/db');
 const User = require('../src/models/User');
 const Product = require('../src/models/Product');
 const PackagingItem = require('../src/models/PackagingItem');
@@ -15,13 +13,13 @@ const Expense = require('../src/models/Expense');
 const Settlement = require('../src/models/Settlement');
 
 test('Phase 5 Dashboard API: Profit math without COGS double-counting, low-stock alerts, and CSV exports', async () => {
-  await connectDB();
+  await connectTestDB();
   const srv = http.createServer(app);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const { port } = srv.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const testEmail = `dash_${Date.now()}@nextstyle.in`;
+  const testEmail = `dash_${Date.now()}@example.com`;
   let userId = null;
 
   try {
@@ -48,7 +46,7 @@ test('Phase 5 Dashboard API: Profit math without COGS double-counting, low-stock
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        title: 'NestStyle Track Pant, Black Edition',
+        title: 'UrbanFit Track Pant, Black Edition',
         variants: [
           {
             sku: 'NS-DASH-BLK-L',
@@ -197,7 +195,7 @@ test('Phase 5 Dashboard API: Profit math without COGS double-counting, low-stock
       if (exportType === 'orders') assert.ok(body.includes('MSH-DASH-01'));
       if (exportType === 'inventory') {
         // Properly quoted comma in product title
-        assert.ok(body.includes('"NestStyle Track Pant, Black Edition"'));
+        assert.ok(body.includes('"UrbanFit Track Pant, Black Edition"'));
       }
       if (exportType === 'packaging') assert.ok(body.includes('Meesho Bag (10x12)'));
       if (exportType === 'expenses') assert.ok(body.includes('Saroli Lot Purchase'));
@@ -217,6 +215,6 @@ test('Phase 5 Dashboard API: Profit math without COGS double-counting, low-stock
       ]);
     }
     await new Promise((resolve) => srv.close(resolve));
-    await mongoose.disconnect();
+    await disconnectTestDB();
   }
 });

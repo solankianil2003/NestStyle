@@ -800,7 +800,7 @@ export default function ExpensesPage() {
                   </p>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="hidden md:block overflow-x-auto">
                   <table className="min-w-full divide-y divide-slate-100 text-xs">
                     <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
                       <tr>
@@ -860,6 +860,50 @@ export default function ExpensesPage() {
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile Bank Payouts Cards */}
+                <div className="divide-y divide-slate-100 md:hidden tabular-nums">
+                  {filteredSettlements.map((s) => {
+                    const dedTotal =
+                      (Number(s.tdsDeducted) || 0) + (Number(s.adsOrPenaltyDeduction) || 0);
+                    return (
+                      <div key={s._id} className="p-4 space-y-2.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-slate-900">{fmtDate(s.settlementDate)}</p>
+                            <p className="font-mono text-[11px] text-slate-400">
+                              UTR: {s.settlementRef}
+                            </p>
+                          </div>
+                          <PlatformBadge platform={s.platform} />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                            {s.linkedOrders?.length || 0}{' '}
+                            {(s.linkedOrders?.length || 0) === 1 ? 'order' : 'orders'}
+                          </span>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-emerald-600">
+                              {fmtINR(s.totalAmount)}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              TDS &amp; Ded: −{fmtINR(dedTotal)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSettlement(s)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700 transition-colors"
+                        >
+                          Revert Payout
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

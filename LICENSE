@@ -1,0 +1,17 @@
+Commercial Single-Site Software License
+
+Copyright (c) 2026 Anil Solanki
+
+1. Grant of License
+Subject to your compliance with the terms of this License, the Author grants you a non-exclusive, non-transferable, perpetual license to install, customize, and run this software ("SellerDesk") for your own personal or single-company commercial business operations (one production deployment / workspace).
+
+2. Permitted Uses
+- Modify source code, styling, and white-label configuration (`client/src/config/brand.js` and `server/src/config/brand.js`) for your own brand or internal business use.
+- Host and deploy one production instance of the software for your organization's operations.
+
+3. Restrictions
+- You may NOT resell, redistribute, sublicense, publish, share publicly, or bundle this source code (in original or modified form) as a standalone product, starter kit, template, or competing SaaS offering without prior written permission from the Author.
+- You may NOT remove or obscure this copyright notice in source distributions.
+
+4. Disclaimer of Warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

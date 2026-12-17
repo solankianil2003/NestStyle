@@ -452,7 +452,7 @@ export default function ProductModal({
                       />
                       <input
                         type="text"
-                        list="nextstyle-color-presets"
+                        list="sellerdesk-color-presets"
                         value={row.color}
                         onChange={(e) => handleColorNameChange(idx, e.target.value)}
                         placeholder="Color"
@@ -496,7 +496,7 @@ export default function ProductModal({
                   </div>
                 );
               })}
-              <datalist id="nextstyle-color-presets">
+              <datalist id="sellerdesk-color-presets">
                 {PRESET_COLORS.map((c) => (
                   <option key={c} value={c} />
                 ))}

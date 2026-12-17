@@ -45,15 +45,15 @@ const STARTER_KIT_ITEMS = [
     notes: 'Folded garment protection pouch before outer polybag',
   },
   {
-    name: 'NestStyle Woven Neck Label',
+    name: 'Brand Woven Neck Label',
     category: 'Tags & Labels',
     platform: 'All',
     unit: 'pcs',
     lowStockThreshold: 200,
-    notes: 'Stitched NestStyle brand neck label',
+    notes: 'Stitched brand neck label',
   },
   {
-    name: 'NestStyle Hang Tag',
+    name: 'Brand Hang Tag',
     category: 'Tags & Labels',
     platform: 'All',
     unit: 'pcs',
@@ -66,7 +66,7 @@ const STARTER_KIT_ITEMS = [
     platform: 'All',
     unit: 'pcs',
     lowStockThreshold: 500,
-    notes: 'Fastener pins for attaching NestStyle hang tags',
+    notes: 'Fastener pins for attaching brand hang tags',
   },
   {
     name: 'Size Stickers (S / M / L / XL / XXL)',
@@ -77,7 +77,7 @@ const STARTER_KIT_ITEMS = [
     notes: 'Outer garment cover size indicator sticker',
   },
   {
-    name: 'NestStyle Thank You & Review Card',
+    name: 'Brand Thank You & Review Card',
     category: 'Inserts & Cards',
     platform: 'All',
     unit: 'pcs',

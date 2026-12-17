@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const brand = require('../config/brand');
 
 const variantSchema = new mongoose.Schema({
   sku: {
@@ -53,7 +54,7 @@ const productSchema = new mongoose.Schema(
     },
     brand: {
       type: String,
-      default: 'NestStyle',
+      default: () => brand.defaultBrandName,
       trim: true,
       maxlength: 80,
     },

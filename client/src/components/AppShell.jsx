@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../lib/api';
+import brand from '../config/brand';
 import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
@@ -77,7 +78,7 @@ export default function AppShell() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('nextstyle_sidebar_collapsed') === 'true';
+      return localStorage.getItem(brand.sidebarStorageKey) === 'true';
     } catch {
       return false;
     }
@@ -107,8 +108,8 @@ export default function AppShell() {
   const alertsRef = useRef(null);
   const commandInputRef = useRef(null);
 
-  const businessName = user?.businessName || 'NextStyle';
-  const brandName = user?.brandName || 'NestStyle';
+  const businessName = user?.businessName || brand.defaultBusinessName;
+  const brandName = user?.brandName || brand.defaultBrandName;
   const ownerInitials = getInitials(user?.name);
   const gstTrimmed = (user?.gstNumber || '').trim();
 
@@ -187,7 +188,7 @@ export default function AppShell() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('nextstyle_sidebar_collapsed', String(sidebarCollapsed));
+      localStorage.setItem(brand.sidebarStorageKey, String(sidebarCollapsed));
     } catch {
       // ignore
     }
@@ -399,7 +400,7 @@ export default function AppShell() {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-white tracking-tight">
-                    SellerDesk
+                    {brand.appName}
                   </p>
                   <p className="truncate text-[11px] font-medium text-slate-400">
                     {brandName} • {businessName}
@@ -590,7 +591,7 @@ export default function AppShell() {
                   {brandName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-white">SellerDesk</p>
+                  <p className="truncate text-sm font-bold text-white">{brand.appName}</p>
                   <p className="truncate text-xs text-slate-400">
                     {brandName} • {businessName}
                   </p>

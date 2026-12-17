@@ -1,6 +1,7 @@
 import axios from 'axios';
+import brand from '../config/brand';
 
-const TOKEN_STORAGE_KEY = 'nextstyle_auth_token';
+const TOKEN_STORAGE_KEY = brand.tokenStorageKey;
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY) || '';

@@ -1,10 +1,8 @@
-require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const mongoose = require('mongoose');
+const { connectTestDB, disconnectTestDB } = require('./helpers/testDb');
 const app = require('../src/app');
-const { connectDB } = require('../src/config/db');
 const User = require('../src/models/User');
 const Product = require('../src/models/Product');
 const Order = require('../src/models/Order');
@@ -13,13 +11,13 @@ const Expense = require('../src/models/Expense');
 const Settlement = require('../src/models/Settlement');
 
 test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconciliation/Revert', async () => {
-  await connectDB();
+  await connectTestDB();
   const srv = http.createServer(app);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const { port } = srv.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const testEmail = `fin_${Date.now()}@nextstyle.in`;
+  const testEmail = `fin_${Date.now()}@example.com`;
   let userId = null;
 
   try {
@@ -96,7 +94,7 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        title: 'NestStyle Track Pant',
+        title: 'UrbanFit Track Pant',
         variants: [
           { sku: 'NS-FIN-BLK-L', color: 'Black', size: 'L', costPrice: 170, stock: 10 },
         ],
@@ -201,6 +199,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
       ]);
     }
     await new Promise((resolve) => srv.close(resolve));
-    await mongoose.disconnect();
+    await disconnectTestDB();
   }
 });

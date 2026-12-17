@@ -4,6 +4,7 @@ const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
 const Order = require('../models/Order');
 const ReturnHold = require('../models/ReturnHold');
+const brand = require('../config/brand');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
@@ -480,7 +481,8 @@ router.post('/', async (req, res, next) => {
       seenSkus.add(v.sku);
     }
 
-    const defaultBrand = String(req.user?.brandName || 'NestStyle').trim() || 'NestStyle';
+    const defaultBrand =
+      String(req.user?.brandName || brand.defaultBrandName).trim() || brand.defaultBrandName;
     const purchaseDate = req.body.purchaseDate ? new Date(req.body.purchaseDate) : new Date();
     const supplierName = String(req.body.supplierName || '').trim();
 
@@ -669,7 +671,9 @@ router.put('/:id', async (req, res, next) => {
       if (!title) return res.status(400).json({ error: 'Product title cannot be empty.' });
       product.title = title;
     }
-    if (req.body.brand !== undefined) product.brand = String(req.body.brand || 'NestStyle').trim();
+    if (req.body.brand !== undefined) {
+      product.brand = String(req.body.brand || brand.defaultBrandName).trim();
+    }
     if (req.body.category !== undefined) {
       product.category = String(req.body.category || 'Track Pants').trim();
     }

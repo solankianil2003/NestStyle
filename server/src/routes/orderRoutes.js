@@ -44,7 +44,49 @@ async function generateBatchRef(userId, platform, dateInput, mode = 'dispatch') 
 }
 
 /**
+ * Compensating rollback for stock deductions and StockMovement audit logs.
+ */
+async function rollbackStockDeduction(userId, receipt) {
+  if (!receipt) return;
+  const { productDeductions = [], pkgDeductions = [], movementIds = [] } = receipt;
+
+  if (productDeductions.length > 0) {
+    const prodIds = [...new Set(productDeductions.map((d) => String(d.productId)))];
+    const prodDocs = await Product.find({ _id: { $in: prodIds }, user: userId });
+    const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+
+    for (const d of productDeductions) {
+      const prod = prodMap.get(String(d.productId));
+      const variant = prod?.variants.id(d.variantId);
+      if (variant) {
+        variant.stock = round2((Number(variant.stock) || 0) + Number(d.qty));
+      }
+    }
+    await Promise.all(Array.from(prodMap.values()).map((p) => p.save()));
+  }
+
+  if (pkgDeductions.length > 0) {
+    const pkgIds = [...new Set(pkgDeductions.map((d) => String(d.packagingItemId)))];
+    const pkgDocs = await PackagingItem.find({ _id: { $in: pkgIds }, user: userId });
+    const pkgMap = new Map(pkgDocs.map((p) => [String(p._id), p]));
+
+    for (const d of pkgDeductions) {
+      const pkg = pkgMap.get(String(d.packagingItemId));
+      if (pkg) {
+        pkg.currentStock = round2((Number(pkg.currentStock) || 0) + Number(d.qty));
+      }
+    }
+    await Promise.all(Array.from(pkgMap.values()).map((p) => p.save()));
+  }
+
+  if (movementIds.length > 0) {
+    await StockMovement.deleteMany({ user: userId, _id: { $in: movementIds } });
+  }
+}
+
+/**
  * Verify stock sufficiency and deduct both garment variants and packaging items.
+ * Returns a compensating rollback receipt so callers can revert if Order.create fails.
  */
 async function verifyAndDeductStock(userId, order, options = {}) {
   // 1. Load products and verify variant stock
@@ -157,14 +199,51 @@ async function verifyAndDeductStock(userId, order, options = {}) {
     });
   }
 
-  await Promise.all([
-    ...Array.from(productMap.values()).map((p) => p.save()),
-    ...Array.from(pkgMap.values()).map((p) => p.save()),
-  ]);
-
-  if (movements.length > 0) {
-    await StockMovement.insertMany(movements);
+  const productDeductionsByProd = new Map();
+  for (const [key, qty] of variantTotals.entries()) {
+    const [productId, variantId] = key.split(':');
+    if (!productDeductionsByProd.has(productId)) {
+      productDeductionsByProd.set(productId, []);
+    }
+    productDeductionsByProd.get(productId).push({ productId, variantId, qty });
   }
+
+  const appliedProductDeductions = [];
+  const appliedPkgDeductions = [];
+  let movementIds = [];
+
+  try {
+    for (const [prodId, prod] of productMap.entries()) {
+      await prod.save();
+      appliedProductDeductions.push(...(productDeductionsByProd.get(prodId) || []));
+    }
+
+    for (const [pkgId, pkg] of pkgMap.entries()) {
+      await pkg.save();
+      const qty = pkgTotals.get(pkgId) || 0;
+      if (qty > 0) {
+        appliedPkgDeductions.push({ packagingItemId: pkgId, qty });
+      }
+    }
+
+    if (movements.length > 0) {
+      const inserted = await StockMovement.insertMany(movements);
+      movementIds = inserted.map((m) => m._id);
+    }
+  } catch (persistErr) {
+    await rollbackStockDeduction(userId, {
+      productDeductions: appliedProductDeductions,
+      pkgDeductions: appliedPkgDeductions,
+      movementIds,
+    }).catch(() => {});
+    throw persistErr;
+  }
+
+  return {
+    productDeductions: appliedProductDeductions,
+    pkgDeductions: appliedPkgDeductions,
+    movementIds,
+  };
 }
 
 /**
@@ -481,14 +560,22 @@ router.post('/daily-dispatch', async (req, res, next) => {
       notes: String(req.body.notes || '').trim(),
     };
 
-    await verifyAndDeductStock(req.user._id, orderDraft, {
-      dailyDispatch: true,
-      totalUnits,
-    });
-    orderDraft.stockDeducted = true;
+    let deductionReceipt = null;
+    try {
+      deductionReceipt = await verifyAndDeductStock(req.user._id, orderDraft, {
+        dailyDispatch: true,
+        totalUnits,
+      });
+      orderDraft.stockDeducted = true;
 
-    const createdOrder = await Order.create(orderDraft);
-    return res.status(201).json({ order: createdOrder, totalUnits });
+      const createdOrder = await Order.create(orderDraft);
+      return res.status(201).json({ order: createdOrder, totalUnits });
+    } catch (createErr) {
+      if (deductionReceipt) {
+        await rollbackStockDeduction(req.user._id, deductionReceipt).catch(() => {});
+      }
+      throw createErr;
+    }
   } catch (err) {
     return next(err);
   }
@@ -945,13 +1032,21 @@ router.post('/', async (req, res, next) => {
       notes: String(req.body.notes || '').trim(),
     };
 
-    if (initialStatus === 'Packed/Dispatched' || initialStatus === 'Delivered') {
-      await verifyAndDeductStock(req.user._id, orderDraft);
-      orderDraft.stockDeducted = true;
-    }
+    let deductionReceipt = null;
+    try {
+      if (initialStatus === 'Packed/Dispatched' || initialStatus === 'Delivered') {
+        deductionReceipt = await verifyAndDeductStock(req.user._id, orderDraft);
+        orderDraft.stockDeducted = true;
+      }
 
-    const createdOrder = await Order.create(orderDraft);
-    return res.status(201).json({ order: createdOrder });
+      const createdOrder = await Order.create(orderDraft);
+      return res.status(201).json({ order: createdOrder });
+    } catch (createErr) {
+      if (deductionReceipt) {
+        await rollbackStockDeduction(req.user._id, deductionReceipt).catch(() => {});
+      }
+      throw createErr;
+    }
   } catch (err) {
     return next(err);
   }

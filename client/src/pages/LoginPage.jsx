@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { extractApiError } from '../lib/api';
+import brand from '../config/brand';
 
 export default function LoginPage() {
   const { login, loginDemo } = useAuth();
@@ -83,11 +84,11 @@ export default function LoginPage() {
         {/* Top Logo */}
         <div className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-600/30 font-extrabold text-lg">
-            S
+            {brand.appName.charAt(0).toUpperCase()}
           </div>
           <div>
-            <p className="text-base font-bold tracking-tight text-white">SellerDesk</p>
-            <p className="text-xs text-slate-400">E-Commerce Seller ERP • NextStyle</p>
+            <p className="text-base font-bold tracking-tight text-white">{brand.appName}</p>
+            <p className="text-xs text-slate-400">{brand.appTagline}</p>
           </div>
         </div>
 
@@ -176,7 +177,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@nextstyle.in"
+                placeholder={brand.sampleEmail}
                 className={`mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                   errors.email
                     ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'

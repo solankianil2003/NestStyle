@@ -1,10 +1,8 @@
-require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const mongoose = require('mongoose');
+const { connectTestDB, disconnectTestDB } = require('./helpers/testDb');
 const app = require('../src/app');
-const { connectDB } = require('../src/config/db');
 const User = require('../src/models/User');
 const Product = require('../src/models/Product');
 const PackagingItem = require('../src/models/PackagingItem');
@@ -13,13 +11,13 @@ const StockMovement = require('../src/models/StockMovement');
 const ReturnHold = require('../src/models/ReturnHold');
 
 test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes, and StockMovements', async () => {
-  await connectDB();
+  await connectTestDB();
   const srv = http.createServer(app);
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const { port } = srv.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const testEmail = `inv_${Date.now()}@nextstyle.in`;
+  const testEmail = `inv_${Date.now()}@example.com`;
   let userId = null;
 
   try {
@@ -47,7 +45,7 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
-        title: "NestStyle Men's 4-Way Lycra Track Pant",
+        title: "UrbanFit Men's 4-Way Lycra Track Pant",
         category: 'Track Pants',
         hsnCode: '6103',
         gstPct: 5,
@@ -121,7 +119,7 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
 
     // 4. Add bundle purchase to Meesho Polybag (100 pcs for ₹240 -> ₹2.40/pc)
     const meeshoBag = kitData.items.find((i) => i.name.includes('Meesho Courier Polybag'));
-    const hangTag = kitData.items.find((i) => i.name.includes('NestStyle Hang Tag'));
+    const hangTag = kitData.items.find((i) => i.name.includes('Hang Tag'));
     assert.ok(meeshoBag && hangTag);
 
     const bundleRes = await fetch(`${baseUrl}/api/packaging/${meeshoBag._id}/stock`, {
@@ -265,6 +263,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
       ]);
     }
     await new Promise((resolve) => srv.close(resolve));
-    await mongoose.disconnect();
+    await disconnectTestDB();
   }
 });

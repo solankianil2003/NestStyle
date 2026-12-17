@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { extractApiError } from '../lib/api';
+import brand from '../config/brand';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -14,8 +15,8 @@ export default function RegisterPage() {
     name: '',
     email: '',
     password: '',
-    businessName: 'NextStyle',
-    brandName: 'NestStyle',
+    businessName: brand.defaultBusinessName,
+    brandName: brand.defaultBrandName,
     gstNumber: '',
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -96,11 +97,11 @@ export default function RegisterPage() {
 
         <div className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-600/30 font-extrabold text-lg">
-            S
+            {brand.appName.charAt(0).toUpperCase()}
           </div>
           <div>
-            <p className="text-base font-bold tracking-tight text-white">SellerDesk</p>
-            <p className="text-xs text-slate-400">E-Commerce Seller ERP • NextStyle</p>
+            <p className="text-base font-bold tracking-tight text-white">{brand.appName}</p>
+            <p className="text-xs text-slate-400">{brand.appTagline}</p>
           </div>
         </div>
 
@@ -169,7 +170,7 @@ export default function RegisterPage() {
                 type="text"
                 value={form.name}
                 onChange={(e) => handleChange('name', e.target.value)}
-                placeholder="e.g. Anil Solanki"
+                placeholder={`e.g. ${brand.sampleOwnerName}`}
                 className={fieldCls(errors.name)}
               />
               {errors.name && <p className="mt-1 text-xs font-medium text-rose-600">{errors.name}</p>}
@@ -184,7 +185,7 @@ export default function RegisterPage() {
                 type="email"
                 value={form.email}
                 onChange={(e) => handleChange('email', e.target.value)}
-                placeholder="owner@nextstyle.in"
+                placeholder={brand.sampleEmail}
                 className={fieldCls(errors.email)}
               />
               {errors.email && (
@@ -229,7 +230,7 @@ export default function RegisterPage() {
                   type="text"
                   value={form.businessName}
                   onChange={(e) => handleChange('businessName', e.target.value)}
-                  placeholder="NextStyle"
+                  placeholder={brand.defaultBusinessName}
                   className={fieldCls(errors.businessName)}
                 />
               </div>
@@ -242,7 +243,7 @@ export default function RegisterPage() {
                   type="text"
                   value={form.brandName}
                   onChange={(e) => handleChange('brandName', e.target.value)}
-                  placeholder="NestStyle"
+                  placeholder={brand.defaultBrandName}
                   className={fieldCls(errors.brandName)}
                 />
               </div>
@@ -258,7 +259,7 @@ export default function RegisterPage() {
                 maxLength={15}
                 value={form.gstNumber}
                 onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
-                placeholder="24ABCDE1234F1Z5"
+                placeholder={brand.sampleGstin}
                 className={`${fieldCls(errors.gstNumber)} uppercase font-mono`}
               />
             </div>
