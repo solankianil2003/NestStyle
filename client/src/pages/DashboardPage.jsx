@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
   Boxes,
+  CheckCircle2,
+  Clock,
   Download,
+  FileSpreadsheet,
   Landmark,
   Loader2,
   Plus,
@@ -19,18 +21,17 @@ import DailyProfitAreaChart from '../components/dashboard/DailyProfitAreaChart';
 import ListingPriceCalculator from '../components/dashboard/ListingPriceCalculator';
 
 const PERIODS = [
-  { id: '7d', label: '7 Days' },
-  { id: '30d', label: '30 Days' },
-  { id: '90d', label: '90 Days' },
-  { id: 'all', label: 'All Time' },
+  { id: '7d', label: '7D' },
+  { id: '30d', label: '30D' },
+  { id: '90d', label: '90D' },
+  { id: 'all', label: 'All' },
 ];
 
 const EXPORT_BUTTONS = [
-  { type: 'orders', label: 'Export Orders CSV' },
-  { type: 'inventory', label: 'Export Garment Stock CSV' },
-  { type: 'packaging', label: 'Export Packaging CSV' },
-  { type: 'expenses', label: 'Export Expenses CSV' },
-  { type: 'settlements', label: 'Export Settlements CSV' },
+  { type: 'orders', label: 'Orders Report CSV' },
+  { type: 'inventory', label: 'Garment Stock CSV' },
+  { type: 'packaging', label: 'Packaging CSV' },
+  { type: 'expenses', label: 'GST / Expenses CSV' },
 ];
 
 function fmtINR(value) {
@@ -84,12 +85,12 @@ export default function DashboardPage() {
       const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `nextstyle-${type}.csv`);
+      link.setAttribute('download', `sellerdesk-${type}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      showSuccess(`Downloaded nextstyle-${type}.csv`);
+      showSuccess(`Downloaded sellerdesk-${type}.csv`);
     } catch (err) {
       showError(extractApiError(err, `Failed to export ${type} CSV.`));
     } finally {
@@ -99,9 +100,9 @@ export default function DashboardPage() {
 
   if (loading && !data) {
     return (
-      <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-white/[0.08] bg-[#111522]">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-400">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+      <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
           Loading Command Center analytics...
         </div>
       </div>
@@ -114,74 +115,76 @@ export default function DashboardPage() {
     lowStockPackaging: [],
     unsettledDeliveredCount: 0,
     pendingReceivable: 0,
+    returnQcHoldQty: 0,
   };
   const platformPerformance = data?.platformPerformance || [];
   const trendSeries = data?.trendSeries || [];
-  const recentOrders = data?.recentOrders || [];
-  const recentMovements = data?.recentMovements || [];
 
-  const hasLowStock =
-    alerts.lowStockProducts.length > 0 || alerts.lowStockPackaging.length > 0;
   const trueProfit = Number(metrics.trueNetProfit) || 0;
   const profitMarginOnRev =
-    metrics.totalRevenue > 0
-      ? ((trueProfit / metrics.totalRevenue) * 100).toFixed(1)
-      : '0.0';
+    metrics.totalRevenue > 0 ? ((trueProfit / metrics.totalRevenue) * 100).toFixed(1) : '0.0';
+  const hasAnyAlerts =
+    alerts.lowStockProducts.length > 0 ||
+    alerts.lowStockPackaging.length > 0 ||
+    alerts.unsettledDeliveredCount > 0 ||
+    (alerts.returnQcHoldQty || 0) > 0;
 
   return (
     <div className="space-y-5">
-      {/* Header Row: Brand Pill, Title, Segmented Period Selector, Quick Actions */}
-      <section className="space-y-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
-              Command Center
-            </h2>
-          </div>
+      {/* Header Row */}
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Command Center</h2>
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+            Real-time net profit, bank settlements, and multi-marketplace health
+          </p>
+        </div>
 
-          <div className="inline-flex self-start rounded-xl border border-white/[0.08] bg-[#111522] p-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Period Segmented Switch */}
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
             {PERIODS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
                   period === p.id
-                    ? 'bg-[#20273F] text-white shadow-sm border border-white/[0.08]'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {p.label}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Quick Actions: 2x2 on Mobile, Inline Row on Desktop */}
-        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
           <Link
             to="/orders"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:bg-indigo-500 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
           >
-            <Plus className="h-4 w-4" /> New Order
+            <Plus className="h-4 w-4" /> Log Orders
           </Link>
+
           <Link
             to="/inventory"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141928] px-4 py-2 text-xs sm:text-[13px] font-semibold text-slate-200 hover:border-white/[0.18] hover:bg-[#191F33] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <Boxes className="h-4 w-4 text-indigo-400" /> Add Stock
+            <Plus className="h-3.5 w-3.5 text-slate-500" /> Add Lot
           </Link>
+
           <Link
             to="/expenses"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141928] px-4 py-2 text-xs sm:text-[13px] font-semibold text-slate-200 hover:border-white/[0.18] hover:bg-[#191F33] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <Receipt className="h-4 w-4 text-slate-300" /> Log Expense
+            <Receipt className="h-3.5 w-3.5 text-amber-600" /> Quick Kharcha
           </Link>
+
           <Link
-            to="/expenses"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141928] px-4 py-2 text-xs sm:text-[13px] font-semibold text-slate-200 hover:border-emerald-500/30 hover:bg-[#191F33] transition-colors"
+            to="/expenses?tab=settlements"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <Landmark className="h-4 w-4 text-emerald-400" /> Record Payout
+            <Landmark className="h-3.5 w-3.5 text-emerald-600" /> Record Payout
           </Link>
         </div>
       </section>
@@ -189,220 +192,175 @@ export default function DashboardPage() {
       {/* Top 4 Executive KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: True Net Profit */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              True Net Business Profit
-            </p>
-            <MiniSparkline
-              tone={trueProfit >= 0 ? 'emerald' : 'rose'}
-              series={trendSeries.map((t) => t.netProfit)}
-            />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-500">True Net Profit</p>
+              <MiniSparkline
+                tone={trueProfit >= 0 ? 'emerald' : 'rose'}
+                series={trendSeries.map((t) => t.netProfit)}
+              />
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <TrendingUp className="h-5 w-5" />
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2.5 flex-wrap">
+
+          <div className="mt-2.5 flex items-baseline gap-2 flex-wrap">
             <p
-              className={`text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums ${
-                trueProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              className={`text-2xl font-bold tracking-tight tabular-nums ${
+                trueProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
               }`}
             >
-              {trueProfit >= 0 ? `+${fmtINR(trueProfit)}` : fmtINR(trueProfit)}
+              {fmtINR(trueProfit)}
             </p>
             {metrics.totalRevenue > 0 && (
               <span
-                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                   trueProfit >= 0
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-rose-500/15 text-rose-300'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-rose-50 text-rose-700'
                 }`}
               >
+                {trueProfit >= 0 ? '+' : ''}
                 {profitMarginOnRev}%
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
-            Order Profit {fmtINR(metrics.grossOrderProfit)} − Overheads{' '}
-            {fmtINR(metrics.operatingOverheads)}
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            Order profit minus overheads ({fmtINR(metrics.operatingOverheads)})
           </p>
         </div>
 
-        {/* Card 2: Bank Received vs Pending */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+        {/* Card 2: Bank Received */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Bank Received vs Pending
-            </p>
-            <MiniSparkline tone="amber" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-500">Bank Received</p>
+              <MiniSparkline tone="amber" />
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <Landmark className="h-5 w-5" />
+            </div>
           </div>
-          <div className="mt-2 flex items-center gap-2 flex-wrap">
-            <p className="text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums">
+
+          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
+            <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {fmtINR(metrics.totalBankReceived)}
             </p>
             <span
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                 (metrics.pendingReceivable || 0) > 0
-                  ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
-                  : 'border-white/[0.08] bg-white/[0.04] text-slate-400'
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : 'bg-slate-100 text-slate-500'
               }`}
             >
               Pending: {fmtINR(metrics.pendingReceivable)} ({metrics.unsettledDeliveredCount || 0})
             </span>
           </div>
-          <p className="mt-1.5 text-xs text-slate-500">Total Payouts Reconciled</p>
+          <p className="mt-1 text-xs text-slate-500">Total payouts reconciled</p>
         </div>
 
-        {/* Card 3: Total Inventory Value */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+        {/* Card 3: Inventory Value */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Total Inventory Value
-            </p>
-            <MiniSparkline tone="indigo" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-500">Inventory Value</p>
+              <MiniSparkline tone="indigo" />
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+              <Boxes className="h-5 w-5" />
+            </div>
           </div>
-          <p className="mt-2 text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums">
+
+          <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
             {fmtINR(metrics.totalInventoryValue)}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
-            {fmtINR(metrics.garmentStockValue)} ({metrics.garmentStockUnits || 0} pcs) +{' '}
-            {fmtINR(metrics.packagingStockValue)} Pack
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {fmtINR(metrics.garmentStockValue)} garments + {fmtINR(metrics.packagingStockValue)} pack
           </p>
         </div>
 
         {/* Card 4: GST & Tax Summary */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              GST &amp; Tax Summary
-            </p>
-            <MiniSparkline tone="sky" />
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-500">GST &amp; Tax Summary</p>
+              <MiniSparkline tone="sky" />
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
           </div>
-          <p className="mt-2 text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums">
+
+          <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
             {fmtINR(metrics.totalGstCollected)}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
-            Output GST • ITC: {fmtINR(metrics.totalGstItc)} • TDS:{' '}
-            {fmtINR(metrics.totalTdsDeducted)}
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            ITC: {fmtINR(metrics.totalGstItc)} • TDS: {fmtINR(metrics.totalTdsDeducted)}
           </p>
         </div>
       </section>
 
-      {/* Actionable Alerts Banner (Sleek Obsidian Style) */}
-      {(hasLowStock || alerts.unsettledDeliveredCount > 0) && (
-        <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {hasLowStock && (
-            <div className="rounded-2xl border border-amber-500/25 bg-[#151722] p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-300">
-                  <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-                  Low Stock Alerts (
-                  {alerts.lowStockProducts.length + alerts.lowStockPackaging.length} items)
-                </div>
-                <Link
-                  to="/inventory"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"
-                >
-                  Restock <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {alerts.lowStockProducts.map((p) => (
-                  <span
-                    key={p.variantId}
-                    className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 tabular-nums"
-                  >
-                    {p.sku} ({p.color}/{p.size}): {p.stock} left
-                  </span>
-                ))}
-                {alerts.lowStockPackaging.map((pk) => (
-                  <span
-                    key={pk.id}
-                    className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 tabular-nums"
-                  >
-                    {pk.name}: {pk.currentStock} {pk.unit} left
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {alerts.unsettledDeliveredCount > 0 && (
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-indigo-500/25 bg-[#131729] px-5 py-4">
-              <p className="text-xs sm:text-sm font-medium text-slate-300 tabular-nums">
-                <strong className="text-white">{alerts.unsettledDeliveredCount}</strong> delivered
-                orders totaling{' '}
-                <strong className="text-indigo-300">{fmtINR(alerts.pendingReceivable)}</strong> are
-                awaiting bank payout reconciliation.
-              </p>
-              <Link
-                to="/expenses"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300 shrink-0"
-              >
-                Reconcile <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Middle Analytics Row: 7 Cols Platform Performance + 5 Cols Daily Profit Area Chart */}
+      {/* Middle Analytics Row */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Platform Performance Comparison */}
-        <div className="lg:col-span-7 rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-[15px] font-bold text-white tracking-tight">
-                Platform Performance Comparison
-              </h3>
-              <p className="text-xs text-slate-400">
-                Order volume, return rate, packaging spend &amp; net profit across marketplaces.
-              </p>
-            </div>
-            <TrendingUp className="h-4 w-4 text-indigo-400 shrink-0" />
+        {/* Platform Performance Comparison */}
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="mb-4">
+            <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
+              Platform Performance Comparison
+            </h3>
+            <p className="text-xs text-slate-500">
+              Marketplace volume, returns, packaging spend &amp; net margin breakdown
+            </p>
           </div>
 
           {/* Desktop Table */}
-          <div className="hidden md:block overflow-x-auto rounded-xl border border-white/[0.07] bg-[#0D101B]">
-            <table className="min-w-full divide-y divide-white/[0.06] text-xs">
+          <div className="hidden md:block overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100 text-xs">
               <thead>
-                <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">Platform</th>
-                  <th className="px-3 py-3 text-right">Orders</th>
-                  <th className="px-3 py-3 text-right">Delivered</th>
-                  <th className="px-3 py-3 text-right">Return / RTO %</th>
-                  <th className="px-3 py-3 text-right">Pack Cost</th>
-                  <th className="px-3 py-3 text-right">Settlement</th>
-                  <th className="px-4 py-3 text-right">Net Profit</th>
+                <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th className="py-2.5 pr-3">Platform</th>
+                  <th className="px-3 py-2.5 text-right">Orders</th>
+                  <th className="px-3 py-2.5 text-right">Delivered</th>
+                  <th className="px-3 py-2.5 text-right">RTO %</th>
+                  <th className="px-3 py-2.5 text-right">Pack Cost</th>
+                  <th className="px-3 py-2.5 text-right">Settlement</th>
+                  <th className="pl-3 py-2.5 text-right">Net Profit</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05] tabular-nums">
+              <tbody className="divide-y divide-slate-100 tabular-nums">
                 {platformPerformance.map((row) => (
-                  <tr key={row.platform} className="hover:bg-white/[0.025] transition-colors">
-                    <td className="px-4 py-3">
+                  <tr key={row.platform} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 pr-3">
                       <PlatformBadge platform={row.platform} />
                     </td>
-                    <td className="px-3 py-3 text-right font-medium text-slate-200">
+                    <td className="px-3 py-3 text-right font-semibold text-slate-800">
                       {row.totalOrders}
                     </td>
-                    <td className="px-3 py-3 text-right font-medium text-slate-300">
+                    <td className="px-3 py-3 text-right font-medium text-slate-600">
                       {row.deliveredCount}
                     </td>
-                    <td className="px-3 py-3 text-right text-slate-300">
+                    <td className="px-3 py-3 text-right">
                       <span
                         className={
-                          row.returnRatePct > 20 ? 'font-semibold text-rose-400' : 'text-slate-300'
+                          row.returnRatePct > 20
+                            ? 'font-semibold text-rose-600'
+                            : 'text-slate-600'
                         }
                       >
-                        {row.returnRatePct}% ({row.returnCount})
+                        {row.returnRatePct}%
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-right text-slate-400">
+                    <td className="px-3 py-3 text-right text-slate-600">
                       {fmtINR(row.totalPackagingCost)}
                     </td>
-                    <td className="px-3 py-3 text-right font-medium text-white">
+                    <td className="px-3 py-3 text-right font-semibold text-slate-900">
                       {fmtINR(row.totalSettlement)}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-bold ${
-                        row.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      className={`pl-3 py-3 text-right font-bold ${
+                        row.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
                       }`}
                     >
                       {row.netProfit >= 0 ? `+${fmtINR(row.netProfit)}` : fmtINR(row.netProfit)}
@@ -418,19 +376,19 @@ export default function DashboardPage() {
             {platformPerformance.map((row) => (
               <div
                 key={row.platform}
-                className="rounded-xl border border-white/[0.07] bg-[#0D101B] p-3.5 tabular-nums"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 tabular-nums"
               >
                 <div className="flex items-center justify-between">
                   <PlatformBadge platform={row.platform} />
                   <span
                     className={`text-sm font-bold ${
-                      row.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      row.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
                     }`}
                   >
                     {row.netProfit >= 0 ? `+${fmtINR(row.netProfit)}` : fmtINR(row.netProfit)}
                   </span>
                 </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 text-xs text-slate-400">
+                <div className="mt-2 grid grid-cols-3 gap-2 text-xs text-slate-500">
                   <span>Orders: {row.totalOrders}</span>
                   <span>Del: {row.deliveredCount}</span>
                   <span>RTO: {row.returnRatePct}%</span>
@@ -440,7 +398,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Right: Smooth SVG Area/Wave Chart */}
+        {/* Daily Profit Trend */}
         <div className="lg:col-span-5">
           <DailyProfitAreaChart
             trendSeries={trendSeries}
@@ -449,119 +407,141 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Bottom 3-Column Row: Calculator (5) + Recent Activity (4) + CSV Exports (3) */}
+      {/* Bottom 3-Column Row */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div id="calculator" className="lg:col-span-5 scroll-mt-20">
+        <div id="calculator" className="lg:col-span-4 scroll-mt-20">
           <ListingPriceCalculator calculatorDefaults={data?.calculatorDefaults} />
         </div>
 
-        {/* Middle: Recent Stock Movements & Orders */}
-        <div className="lg:col-span-4 flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] space-y-5">
+        {/* Middle: Low Stock & Alerts */}
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between">
-              <h3 className="text-[15px] font-bold text-white">Recent Stock Movements</h3>
-              <Link
-                to="/inventory"
-                className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
-              >
-                History →
-              </Link>
-            </div>
-            {recentMovements.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">No stock movements logged yet.</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-white/[0.05] text-xs tabular-nums">
-                {recentMovements.map((m) => (
-                  <li key={m._id} className="flex items-center justify-between py-2.5 gap-2">
-                    <div className="min-w-0 flex items-center gap-2">
-                      <span className="truncate font-medium text-slate-200">{m.itemName}</span>
-                      <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                        {m.changeType}
-                      </span>
-                    </div>
-                    <span
-                      className={`font-bold shrink-0 ${
-                        m.delta > 0 ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
-                    >
-                      {m.delta > 0 ? `+${m.delta}` : m.delta}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+            <h3 className="text-[15px] font-bold text-slate-900">Low Stock &amp; Alerts</h3>
+            <p className="text-xs text-slate-500">
+              Critical operational alerts and action items
+            </p>
 
-          <div className="border-t border-white/[0.07] pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Recent Orders</h3>
-              <Link
-                to="/orders"
-                className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
-              >
-                View All →
-              </Link>
-            </div>
-            {recentOrders.length === 0 ? (
-              <p className="mt-2.5 text-xs text-slate-500">No orders logged yet.</p>
+            {!hasAnyAlerts ? (
+              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-emerald-900">All Operations Healthy</p>
+                  <p className="text-[11px] text-emerald-700">
+                    Garments, polybags, returns, and payouts are up to date.
+                  </p>
+                </div>
+              </div>
             ) : (
-              <ul className="mt-2.5 divide-y divide-white/[0.05] text-xs tabular-nums">
-                {recentOrders.map((ord) => {
-                  const net = Number(ord.financials?.netProfit) || 0;
-                  return (
-                    <li key={ord._id} className="flex items-center justify-between py-2 gap-2">
-                      <div className="min-w-0 truncate">
-                        <span className="font-mono font-semibold text-white">
-                          #{ord.orderNumber}
-                        </span>
-                        <span className="ml-2 text-slate-400">
-                          ({ord.platform}) • {ord.status}
-                        </span>
-                      </div>
-                      <span
-                        className={`font-bold shrink-0 ${
-                          net >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {net >= 0 ? `+${fmtINR(net)}` : fmtINR(net)}
+              <div className="mt-4 space-y-2.5">
+                {alerts.lowStockPackaging.slice(0, 2).map((pk) => (
+                  <Link
+                    key={pk.id}
+                    to="/inventory?tab=packaging"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/70 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span className="truncate">
+                        {pk.name} — {pk.currentStock} {pk.unit} left
                       </span>
-                    </li>
-                  );
-                })}
-              </ul>
+                    </span>
+                    <span className="text-[11px] text-amber-700 shrink-0">Restock →</span>
+                  </Link>
+                ))}
+
+                {alerts.lowStockProducts.slice(0, 2).map((p) => (
+                  <Link
+                    key={p.variantId}
+                    to="/inventory"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs font-semibold text-rose-900 hover:bg-rose-100/70 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                      <span className="truncate">
+                        {p.productTitle} ({p.color} {p.size}) — {p.stock} left
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-rose-700 shrink-0">Add Lot →</span>
+                  </Link>
+                ))}
+
+                {(alerts.returnQcHoldQty || 0) > 0 && (
+                  <Link
+                    to="/return-qc"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/70 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>{alerts.returnQcHoldQty} returned pcs awaiting QC / Wash check</span>
+                    </span>
+                    <span className="text-[11px] text-amber-700 shrink-0">Inspect →</span>
+                  </Link>
+                )}
+
+                {alerts.unsettledDeliveredCount > 0 && (
+                  <Link
+                    to="/expenses?tab=settlements"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors tabular-nums"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Landmark className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>
+                        {alerts.unsettledDeliveredCount} Delivered orders awaiting payout (
+                        {fmtINR(alerts.pendingReceivable)})
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-emerald-700 shrink-0">Reconcile →</span>
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        {/* Right: 1-Click CSV Reports */}
+        {/* Right: 1-Click CSV Exports */}
         <div
           id="exports"
-          className="lg:col-span-3 scroll-mt-20 flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]"
+          className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between"
         >
           <div>
-            <h3 className="text-[15px] font-bold text-white">1-Click CSV Reports</h3>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Excel-ready spreadsheets scoped to your account.
+            <h3 className="text-[15px] font-bold text-slate-900">1-Click CSV Exports</h3>
+            <p className="text-xs text-slate-500">
+              Export transactional data and tax-ready spreadsheets
             </p>
           </div>
-          <div className="mt-4 space-y-2">
+
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {EXPORT_BUTTONS.map((btn) => (
               <button
                 key={btn.type}
                 type="button"
                 disabled={exportingType === btn.type}
                 onClick={() => handleExportCsv(btn.type)}
-                className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-[#151A2B] px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:border-indigo-500/40 hover:bg-[#192036] hover:text-white disabled:opacity-60 transition-colors"
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-900 disabled:opacity-60 transition-colors"
               >
-                <span className="truncate">{btn.label}</span>
                 {exportingType === btn.type ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-indigo-400 shrink-0" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
                 ) : (
-                  <Download className="h-4 w-4 text-slate-400 shrink-0" />
+                  <Download className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                 )}
+                <span className="truncate">{btn.label}</span>
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            disabled={exportingType === 'settlements'}
+            onClick={() => handleExportCsv('settlements')}
+            className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 transition-colors"
+          >
+            {exportingType === 'settlements' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+            ) : (
+              <Download className="h-3.5 w-3.5 text-slate-400" />
+            )}
+            Bank Settlements CSV
+          </button>
         </div>
       </section>
     </div>

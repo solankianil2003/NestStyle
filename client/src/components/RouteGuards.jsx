@@ -4,10 +4,10 @@ import { useAuth } from '../hooks/useAuth';
 
 function FullScreenSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#090B10]">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
       <div className="flex flex-col items-center gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-        <p className="text-sm font-medium text-slate-400">Loading NextStyle workspace...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+        <p className="text-sm font-medium text-slate-500">Loading SellerDesk workspace...</p>
       </div>
     </div>
   );

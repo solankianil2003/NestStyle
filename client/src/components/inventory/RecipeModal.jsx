@@ -96,24 +96,24 @@ export default function RecipeModal({
   };
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3 py-2 text-sm text-white focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-white/[0.1] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h3 className="text-lg font-bold text-white">
+            <h3 className="text-lg font-bold text-slate-900">
               {isEditing ? 'Edit Platform Packing Recipe' : 'Create Platform Packing Recipe'}
             </h3>
-            <p className="text-xs text-slate-400">
-              Define consumables consumed per dispatched order for this marketplace.
+            <p className="text-xs text-slate-500">
+              Define polybag, inner cover, tag, label &amp; tape cost per order for this marketplace.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -121,21 +121,21 @@ export default function RecipeModal({
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
 
           {packagingItems.length === 0 ? (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
-              Please add packaging consumables in Tab 2 first (or click &ldquo;One-Click Starter
-              Kit&rdquo;) before building a recipe.
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              Please add packaging consumables first (or click &ldquo;One-Click Starter Kit&rdquo;)
+              before building a recipe.
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300">Platform</label>
+                  <label className="block text-xs font-semibold text-slate-700">Platform</label>
                   <select
                     value={platform}
                     onChange={(e) => {
@@ -155,7 +155,7 @@ export default function RecipeModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300">Recipe Name *</label>
+                  <label className="block text-xs font-semibold text-slate-700">Recipe Name *</label>
                   <input
                     type="text"
                     value={name}
@@ -167,25 +167,25 @@ export default function RecipeModal({
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isDefaultForPlatform}
                   onChange={(e) => setIsDefaultForPlatform(e.target.checked)}
-                  className="h-4 w-4 rounded border-white/20 bg-[#0D101B] text-indigo-600 focus:ring-indigo-500"
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 Set as default packing recipe for {platform} orders
               </label>
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-white">Consumables Per Order</h4>
+                  <h4 className="text-sm font-bold text-slate-900">Consumables Per Order</h4>
                   <button
                     type="button"
                     onClick={handleAddRow}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#161B2E] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Item
+                    <Plus className="h-3.5 w-3.5 text-emerald-600" /> Add Item
                   </button>
                 </div>
 
@@ -197,13 +197,13 @@ export default function RecipeModal({
                     return (
                       <div
                         key={idx}
-                        className="grid grid-cols-12 items-center gap-2 rounded-xl border border-white/[0.07] bg-[#0D101B] p-2.5"
+                        className="grid grid-cols-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
                       >
                         <div className="col-span-6 sm:col-span-7">
                           <select
                             value={row.packagingItem}
                             onChange={(e) => handleRowChange(idx, 'packagingItem', e.target.value)}
-                            className="w-full rounded-lg border border-white/[0.08] bg-[#161B2E] px-2.5 py-1.5 text-xs text-white"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
                           >
                             {packagingItems.map((it) => (
                               <option key={it._id} value={it._id}>
@@ -221,10 +221,10 @@ export default function RecipeModal({
                             onChange={(e) =>
                               handleRowChange(idx, 'quantityPerOrder', e.target.value)
                             }
-                            className="w-full rounded-lg border border-white/[0.08] bg-[#161B2E] px-2 py-1.5 text-xs text-white tabular-nums"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-900 tabular-nums"
                           />
                         </div>
-                        <div className="col-span-2 text-right text-xs font-semibold text-slate-300 tabular-nums">
+                        <div className="col-span-2 text-right text-xs font-semibold text-slate-700 tabular-nums">
                           ₹{lineCost.toFixed(2)}
                         </div>
                         <div className="col-span-1 text-right">
@@ -232,7 +232,7 @@ export default function RecipeModal({
                             <button
                               type="button"
                               onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
-                              className="rounded-lg p-1 text-rose-400 hover:bg-rose-500/15"
+                              className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -244,22 +244,22 @@ export default function RecipeModal({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-indigo-500/25 bg-[#151B33] px-4 py-3">
-                <span className="text-sm font-semibold text-indigo-200">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <span className="text-sm font-semibold text-emerald-900">
                   Total Packing Cost / Order
                 </span>
-                <span className="text-lg font-bold text-white tabular-nums">
+                <span className="text-lg font-bold text-emerald-700 tabular-nums">
                   ₹{liveTotalCost.toFixed(2)}
                 </span>
               </div>
             </>
           )}
 
-          <div className="flex justify-end gap-3 border-t border-white/[0.07] pt-4">
+          <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/[0.08] bg-[#161B2E] px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -267,7 +267,7 @@ export default function RecipeModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {isEditing ? 'Update Recipe' : 'Save Recipe'}

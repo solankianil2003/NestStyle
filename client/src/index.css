@@ -4,37 +4,23 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --color-brand: #f43397;
-    --color-brand-strong: #d6157a;
-    --color-brand-tint: #ffe8f3;
-    --color-brand-blush: #ffd5e9;
-    --color-accent: #3c29b7;
-    --color-accent-soft: #7871ff;
-    --color-plum: #7d005f;
-    --color-navy: #130b2c;
+    color-scheme: light;
+    --color-brand: #059669;
+    --color-brand-strong: #047857;
+    --color-brand-tint: #ecfdf5;
+    --color-accent: #0f172a;
+    --color-surface-canvas: #f8fafc;
+    --color-surface-card: #ffffff;
+    --color-sidebar: #0b131e;
   }
 
   html,
   body {
-    @apply bg-[#090B10] text-slate-100 font-sans antialiased;
+    @apply bg-[#F8FAFC] text-slate-900 font-sans antialiased;
   }
 
   input[type='date'] {
-    color-scheme: dark;
-  }
-
-  input[type='date']::-webkit-calendar-picker-indicator {
-    cursor: pointer;
-    opacity: 0.8;
-    filter: brightness(1.3);
-    border-radius: 4px;
-    padding: 2px;
-  }
-
-  input[type='date']::-webkit-calendar-picker-indicator:hover {
-    opacity: 1;
-    background: rgba(255, 255, 255, 0.08);
+    color-scheme: light;
   }
 
   /* Hide number input up/down spinner arrows globally while keeping numeric keypad/keyboard entry */
@@ -50,21 +36,21 @@
   }
 }
 
-/* Subtle dark scrollbars */
+/* Subtle clean scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090b10;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: rgba(100, 116, 139, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(100, 116, 139, 0.45);
 }

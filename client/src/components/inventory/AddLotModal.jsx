@@ -5,12 +5,12 @@ const PRESET_COLORS = ['Black', 'Grey', 'Navy', 'Olive', 'Maroon', 'White'];
 const STANDARD_SIZES = ['M', 'L', 'XL', 'XXL'];
 
 const COLOR_DOT_MAP = [
-  { match: 'black', hex: '#111827', border: 'border-white/25' },
-  { match: 'grey', hex: '#6B7280', border: 'border-white/15' },
-  { match: 'gray', hex: '#6B7280', border: 'border-white/15' },
-  { match: 'navy', hex: '#1E3A8A', border: 'border-blue-400/30' },
-  { match: 'olive', hex: '#3F6212', border: 'border-lime-400/25' },
-  { match: 'maroon', hex: '#7F1D1D', border: 'border-rose-400/25' },
+  { match: 'black', hex: '#111827', border: 'border-slate-300' },
+  { match: 'grey', hex: '#6B7280', border: 'border-slate-300' },
+  { match: 'gray', hex: '#6B7280', border: 'border-slate-300' },
+  { match: 'navy', hex: '#1E3A8A', border: 'border-blue-200' },
+  { match: 'olive', hex: '#3F6212', border: 'border-lime-200' },
+  { match: 'maroon', hex: '#7F1D1D', border: 'border-rose-200' },
   { match: 'white', hex: '#F8FAFC', border: 'border-slate-300' },
 ];
 
@@ -18,8 +18,8 @@ function getDotStyle(colorName = '') {
   const lower = String(colorName).toLowerCase();
   return (
     COLOR_DOT_MAP.find((c) => lower.includes(c.match)) || {
-      hex: '#6366F1',
-      border: 'border-indigo-300/30',
+      hex: '#059669',
+      border: 'border-emerald-200',
     }
   );
 }
@@ -148,6 +148,7 @@ export default function AddLotModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
     if (!productId) {
       setError('Please select a design first.');
       return;
@@ -186,22 +187,22 @@ export default function AddLotModal({
   };
 
   const inputCls =
-    'mt-1.5 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.7)]">
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 sm:px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
               <PackagePlus className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-white">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Add Manufacturer Lot (Inward)
               </h3>
-              <p className="text-xs text-slate-400">
-                Add incoming manufacturer stock by date — auto-updates the Product Date Ledger.
+              <p className="text-xs text-slate-500">
+                Add incoming stock by date — auto-updates the Product Date Ledger.
               </p>
             </div>
           </div>
@@ -209,7 +210,7 @@ export default function AddLotModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg border border-white/[0.08] bg-[#161B2E] p-1.5 text-slate-400 hover:text-white"
+            className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -217,7 +218,7 @@ export default function AddLotModal({
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
@@ -225,7 +226,7 @@ export default function AddLotModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-300">Select Design *</label>
+                <label className="block text-xs font-semibold text-slate-700">Select Design *</label>
                 {onSwitchToNewDesign && (
                   <button
                     type="button"
@@ -233,7 +234,7 @@ export default function AddLotModal({
                       onClose();
                       onSwitchToNewDesign();
                     }}
-                    className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                    className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
                   >
                     + New Design Instead
                   </button>
@@ -253,7 +254,7 @@ export default function AddLotModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Lot Date *</label>
+              <label className="block text-xs font-semibold text-slate-700">Lot Date *</label>
               <input
                 type="date"
                 value={lotDate}
@@ -264,20 +265,20 @@ export default function AddLotModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700">
                 Manufacturer / Lot Source
               </label>
               <input
                 type="text"
                 value={supplierName}
                 onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="Surat Wholesale"
+                placeholder="Surat Apparel Mills"
                 className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700">
                 Wholesale Cost / pc (₹)
               </label>
               <input
@@ -286,14 +287,14 @@ export default function AddLotModal({
                 step="0.01"
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
           </div>
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs sm:text-sm font-bold text-white">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900">
                 Incoming Lot Color &amp; Size Quantities
               </h4>
               <div className="flex items-center gap-2">
@@ -302,8 +303,8 @@ export default function AddLotModal({
                   onClick={() => setIncludeFreeSize((prev) => !prev)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                     includeFreeSize
-                      ? 'border-indigo-500/40 bg-indigo-500/20 text-indigo-200'
-                      : 'border-white/[0.08] bg-[#0D101B] text-slate-400 hover:text-white'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                   }`}
                 >
                   {includeFreeSize ? '✓ Free Size' : '+ Free Size'}
@@ -311,7 +312,7 @@ export default function AddLotModal({
                 <button
                   type="button"
                   onClick={handleAddColor}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#161B2E] px-3 py-1 text-xs font-semibold text-indigo-300 hover:border-indigo-500/40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Color
                 </button>
@@ -329,7 +330,7 @@ export default function AddLotModal({
                 return (
                   <div
                     key={idx}
-                    className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-white/[0.08] bg-[#0D101B] px-3.5 py-2.5"
+                    className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
                   >
                     <div className="flex items-center gap-2.5 sm:w-36 shrink-0">
                       <span
@@ -345,14 +346,14 @@ export default function AddLotModal({
                           )
                         }
                         placeholder="Color"
-                        className="w-full bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none"
+                        className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none"
                       />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       {activeSizeKeys.map((sz) => (
                         <div key={sz} className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-slate-400">
+                          <span className="text-[11px] font-semibold text-slate-500">
                             {sz === 'Free Size' ? 'Free' : sz}
                           </span>
                           <input
@@ -360,14 +361,14 @@ export default function AddLotModal({
                             min="0"
                             value={row.sizes?.[sz] ?? 0}
                             onChange={(e) => handleSizeQtyChange(idx, sz, e.target.value)}
-                            className="w-14 rounded-lg border border-white/[0.08] bg-[#141928] px-2 py-1.5 text-center text-xs font-bold text-white tabular-nums focus:border-indigo-500/60 focus:outline-none"
+                            className="w-14 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
                           />
                         </div>
                       ))}
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 tabular-nums">
-                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                         +{rowTotal} pcs
                       </span>
                       {colorRows.length > 1 && (
@@ -376,7 +377,7 @@ export default function AddLotModal({
                           onClick={() =>
                             setColorRows((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="rounded-lg p-1 text-rose-400 hover:bg-rose-500/15"
+                          className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -388,39 +389,39 @@ export default function AddLotModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-indigo-500/25 bg-[#151B33] p-4 tabular-nums">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 tabular-nums">
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Incoming Lot Qty:</p>
-              <p className="mt-1 text-sm sm:text-base font-bold text-emerald-400">
+              <p className="text-[11px] font-medium text-slate-500">Incoming Lot Qty</p>
+              <p className="mt-1 text-sm sm:text-base font-bold text-emerald-700">
                 +{summary.addedQty} pcs
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Lot Purchase Value:</p>
-              <p className="mt-1 text-sm sm:text-base font-bold text-white">
+              <p className="text-[11px] font-medium text-slate-500">Lot Purchase Value</p>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {fmtINR(summary.lotValue)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-400">New Design Balance:</p>
-              <p className="mt-1 text-sm sm:text-base font-bold text-white">
+              <p className="text-[11px] font-medium text-slate-500">New Design Balance</p>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {summary.newTotalStock} pcs
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-white/[0.07] pt-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-white/[0.08] bg-[#161B2E] px-4 py-2.5 sm:py-2 text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-[#6366F1] px-5 py-2.5 sm:py-2 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:bg-indigo-500 disabled:opacity-60"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

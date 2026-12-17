@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Receipt, X } from 'lucide-react';
+import { Loader2, Receipt, Sparkles, X } from 'lucide-react';
 
 const CATEGORIES = [
   'Garment Purchase',
@@ -15,7 +15,58 @@ const CATEGORIES = [
 const PLATFORMS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const PAYMENT_MODES = ['UPI', 'Bank Transfer', 'Cash', 'Card', 'Marketplace Deduction'];
 
-export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }) {
+const QUICK_KHARCHA_PRESETS = [
+  {
+    label: 'Stationery Labels',
+    title: 'Stationery Shipping Label Printouts',
+    category: 'Packaging Purchase',
+    platform: 'All',
+    paymentMode: 'Cash',
+    amount: '',
+  },
+  {
+    label: 'Tape / Stickers',
+    title: 'BOPP Tape & Size Stickers',
+    category: 'Packaging Purchase',
+    platform: 'All',
+    paymentMode: 'UPI',
+    amount: '',
+  },
+  {
+    label: 'Tempo / Auto',
+    title: 'Local Tempo / Lot Pickup Charge',
+    category: 'Shipping & Transport',
+    platform: 'All',
+    paymentMode: 'Cash',
+    amount: '',
+  },
+  {
+    label: 'Helper / Tea',
+    title: 'Packing Helper / Daily Chai & Misc',
+    category: 'Office & Utilities',
+    platform: 'All',
+    paymentMode: 'Cash',
+    amount: '',
+  },
+  {
+    label: 'Polybags Bundle',
+    title: 'Courier Polybags Bundle Purchase',
+    category: 'Packaging Purchase',
+    platform: 'Meesho',
+    paymentMode: 'UPI',
+    amount: '',
+  },
+  {
+    label: 'Meesho Ads',
+    title: 'Meesho Sponsored Catalog Ads',
+    category: 'Marketplace Ads',
+    platform: 'Meesho',
+    paymentMode: 'Marketplace Deduction',
+    amount: '',
+  },
+];
+
+export default function ExpenseModal({ isOpen, initialExpense, initialPreset, onClose, onSave }) {
   const isEditing = Boolean(initialExpense?._id);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -50,6 +101,17 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
           : new Date().toISOString().slice(0, 10)
       );
       setNotes(initialExpense.notes || '');
+    } else if (initialPreset) {
+      setTitle(initialPreset.title || '');
+      setCategory(initialPreset.category || 'Other');
+      setPlatform(initialPreset.platform || 'All');
+      setAmount(initialPreset.amount || '');
+      setGstInputCredit('0');
+      setVendorName('');
+      setInvoiceNumber('');
+      setPaymentMode(initialPreset.paymentMode || 'Cash');
+      setExpenseDate(new Date().toISOString().slice(0, 10));
+      setNotes('');
     } else {
       setTitle('');
       setCategory('Garment Purchase');
@@ -62,9 +124,16 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
       setExpenseDate(new Date().toISOString().slice(0, 10));
       setNotes('');
     }
-  }, [isOpen, initialExpense]);
+  }, [isOpen, initialExpense, initialPreset]);
 
   if (!isOpen) return null;
+
+  const applyPreset = (preset) => {
+    setTitle(preset.title);
+    setCategory(preset.category);
+    setPlatform(preset.platform);
+    setPaymentMode(preset.paymentMode);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -106,45 +175,71 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
   };
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl border border-white/[0.1] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
               <Receipt className="h-5 w-5" />
             </div>
-            <h3 className="text-lg font-bold text-white">
-              {isEditing ? 'Edit Expense / Purchase Bill' : 'Add Expense / Purchase Bill'}
-            </h3>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                {isEditing ? 'Edit Expense / Purchase Bill' : 'Add Expense / Daily Kharcha'}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Track both tiny daily spends (tape, printouts, tempo) &amp; large supplier bills.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+          {!isEditing && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                1-Tap Quick Kharcha Presets
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_KHARCHA_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700">
               Expense / Bill Title *
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Surat Saroli 4-Way Lycra Lot (30 pcs)"
+              placeholder="e.g. Stationery Label Printouts / Surat Track Pant Lot"
               className={inputCls}
               required
             />
@@ -152,7 +247,7 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Category</label>
+              <label className="block text-xs font-semibold text-slate-700">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -166,7 +261,7 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Platform</label>
+              <label className="block text-xs font-semibold text-slate-700">Platform</label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
@@ -183,22 +278,20 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
-                Bill Amount (₹) *
-              </label>
+              <label className="block text-xs font-semibold text-slate-700">Amount (₹) *</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="5100"
+                placeholder="e.g. 150"
                 required
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-bold`}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700">
                 GST Input Credit (₹)
               </label>
               <input
@@ -211,7 +304,7 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Bill Date</label>
+              <label className="block text-xs font-semibold text-slate-700">Date</label>
               <input
                 type="date"
                 value={expenseDate}
@@ -223,27 +316,27 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Vendor / Party</label>
+              <label className="block text-xs font-semibold text-slate-700">Vendor / Party</label>
               <input
                 type="text"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                placeholder="e.g. Saroli Mills"
+                placeholder="Optional"
                 className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Invoice No.</label>
+              <label className="block text-xs font-semibold text-slate-700">Invoice / Ref No.</label>
               <input
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="INV-104"
+                placeholder="Optional"
                 className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Payment Mode</label>
+              <label className="block text-xs font-semibold text-slate-700">Payment Mode</label>
               <select
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
@@ -259,28 +352,28 @@ export default function ExpenseModal({ isOpen, initialExpense, onClose, onSave }
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Notes (Optional)</label>
+            <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Transport remarks / GST bill details"
+              placeholder="Short remark"
               className={inputCls}
             />
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 border-t border-white/[0.07] pt-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-white/[0.08] bg-[#161B2E] px-4 py-2.5 sm:py-2 text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 sm:py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {isEditing ? 'Update Expense' : 'Save Expense'}

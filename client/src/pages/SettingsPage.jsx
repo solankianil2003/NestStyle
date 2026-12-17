@@ -6,7 +6,6 @@ import {
   Save,
   Sliders,
   Sparkles,
-  User,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -67,8 +66,8 @@ export default function SettingsPage() {
     businessName: 'NextStyle',
     brandName: 'NestStyle',
     gstNumber: '',
-    packagingCostPerOrder: 12,
-    returnBufferPct: 15,
+    packagingCostPerOrder: 7.5,
+    returnBufferPct: 12,
     targetMarginPct: 20,
   });
   const [errors, setErrors] = useState({});
@@ -149,7 +148,6 @@ export default function SettingsPage() {
     ? `${gstStateName} (${gstStateCode}) • Active`
     : 'Valid GSTIN • Active';
 
-  // Live Buffer Simulation on a sample ₹170 base garment cost with 5% GST
   const sampleBaseCost = 170;
   const pCost = Math.max(0, Number(form.packagingCostPerOrder) || 0);
   const retBufRate = Math.max(0, Math.min(100, Number(form.returnBufferPct) || 0));
@@ -164,49 +162,46 @@ export default function SettingsPage() {
   const recommendedPrice = Math.ceil(requiredNetRevenue / safeDenom);
   const gstOutput = round2(recommendedPrice * gstShareOfListing);
   const netProfitPerOrder = round2(recommendedPrice - gstOutput - baseUnitCost);
-  const netAfterReturnReserve = round2(netProfitPerOrder - returnBufferReserve);
-  const netMarginPct =
-    recommendedPrice > 0 ? ((netProfitPerOrder / recommendedPrice) * 100).toFixed(1) : '0.0';
 
   const displayBusiness = form.businessName.trim() || 'NextStyle';
   const displayBrand = form.brandName.trim() || 'NestStyle';
   const brandInitial = displayBrand.charAt(0).toUpperCase() || 'N';
 
   const inputCls =
-    'mt-1.5 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <section>
-        <h2 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
           Business Profile &amp; Defaults
         </h2>
-        <p className="mt-1 text-sm text-slate-400">
-          Manage owner details, GSTIN, brand name, and default profit/packaging buffers.
+        <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+          Configure brand identity, GST details, and global packaging/return buffer assumptions
         </p>
       </section>
 
-      {/* Balanced 2-Column Layout */}
+      {/* 2-Column Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN: 2 Stacked Form Cards */}
+        {/* Left Column (8 Cols) */}
         <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-8">
           {/* Card 1: Business & Brand Identity */}
-          <section className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 sm:p-6 shadow-[0_8px_30px_rgba(0,0,0,0.35)] space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-4">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                   <Building2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Business &amp; Brand Identity</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-base font-bold text-slate-900">Business &amp; Brand Identity</h3>
+                  <p className="text-xs text-slate-500">
                     Official owner and legal tax credentials
                   </p>
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Verified Account
               </span>
@@ -214,31 +209,26 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="set-name" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-name" className="block text-xs font-semibold text-slate-700">
                   Owner Name
                 </label>
-                <div className="relative mt-1.5">
-                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    id="set-name"
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => handleChange('name', e.target.value)}
-                    placeholder="Anil Solanki"
-                    className={`block w-full rounded-xl border bg-[#0D101B] py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
-                      errors.name
-                        ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                        : 'border-white/[0.08] focus:border-indigo-500/60 focus:ring-indigo-500/20'
-                    }`}
-                  />
-                </div>
+                <input
+                  id="set-name"
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => handleChange('name', e.target.value)}
+                  placeholder="Anil Solanki"
+                  className={`${inputCls} ${
+                    errors.name ? 'border-rose-400 focus:border-rose-500' : ''
+                  }`}
+                />
                 {errors.name && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">{errors.name}</p>
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.name}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="set-email" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-email" className="block text-xs font-semibold text-slate-700">
                   Account Email
                 </label>
                 <div className="relative mt-1.5">
@@ -247,9 +237,9 @@ export default function SettingsPage() {
                     type="email"
                     disabled
                     value={user?.email || ''}
-                    className="block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] py-2.5 pl-3.5 pr-20 text-sm text-slate-300 cursor-not-allowed"
+                    className="block w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-20 text-sm text-slate-500 cursor-not-allowed"
                   />
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/[0.08] bg-[#161B2E] px-2 py-0.5 text-[10.5px] font-semibold text-slate-400">
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-slate-500">
                     Login ID
                   </span>
                 </div>
@@ -258,9 +248,9 @@ export default function SettingsPage() {
               <div>
                 <label
                   htmlFor="set-business"
-                  className="block text-xs font-semibold text-slate-300"
+                  className="block text-xs font-semibold text-slate-700"
                 >
-                  Business / GST Legal Name
+                  Legal / GST Name
                 </label>
                 <input
                   id="set-business"
@@ -269,18 +259,16 @@ export default function SettingsPage() {
                   onChange={(e) => handleChange('businessName', e.target.value)}
                   placeholder="NextStyle"
                   className={`${inputCls} ${
-                    errors.businessName
-                      ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                      : ''
+                    errors.businessName ? 'border-rose-400 focus:border-rose-500' : ''
                   }`}
                 />
                 {errors.businessName && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">{errors.businessName}</p>
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.businessName}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="set-brand" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-brand" className="block text-xs font-semibold text-slate-700">
                   Store / Brand Name
                 </label>
                 <input
@@ -290,19 +278,17 @@ export default function SettingsPage() {
                   onChange={(e) => handleChange('brandName', e.target.value)}
                   placeholder="NestStyle"
                   className={`${inputCls} ${
-                    errors.brandName
-                      ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                      : ''
+                    errors.brandName ? 'border-rose-400 focus:border-rose-500' : ''
                   }`}
                 />
                 {errors.brandName && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">{errors.brandName}</p>
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.brandName}</p>
                 )}
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="set-gst" className="block text-xs font-semibold text-slate-300">
-                  GSTIN <span className="font-normal text-slate-500">(Optional)</span>
+                <label htmlFor="set-gst" className="block text-xs font-semibold text-slate-700">
+                  GSTIN <span className="font-normal text-slate-400">(Optional)</span>
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -312,22 +298,22 @@ export default function SettingsPage() {
                     value={form.gstNumber}
                     onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
                     placeholder="e.g. 24AAACC1206D1ZM"
-                    className={`block w-full rounded-xl border bg-[#0D101B] py-2.5 pl-3.5 text-sm font-mono uppercase text-white placeholder:font-sans placeholder:normal-case placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+                    className={`block w-full rounded-xl border bg-white py-2.5 pl-3.5 text-sm font-mono uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                       isValidGst ? 'pr-44' : 'pr-3.5'
                     } ${
                       errors.gstNumber
-                        ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                        : 'border-white/[0.08] focus:border-indigo-500/60 focus:ring-indigo-500/20'
+                        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                        : 'border-slate-200 focus:border-emerald-600 focus:ring-emerald-500/15'
                     }`}
                   />
                   {isValidGst && (
-                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                       {gstBadgeLabel}
                     </span>
                   )}
                 </div>
                 {errors.gstNumber ? (
-                  <p className="mt-1.5 text-xs font-medium text-rose-400">{errors.gstNumber}</p>
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.gstNumber}</p>
                 ) : (
                   <p className="mt-1.5 text-xs text-slate-500">
                     Used on GST invoices, ITC summaries, and marketplace reconciliation exports.
@@ -337,28 +323,28 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Card 2: Default Packaging & Return Buffer Settings */}
-          <section className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 sm:p-6 shadow-[0_8px_30px_rgba(0,0,0,0.35)] space-y-5">
-            <div className="flex items-center gap-3 border-b border-white/[0.07] pb-4">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
+          {/* Card 2: Default Pricing & Buffer Rules */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                 <Sliders className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
-                  Default Packaging &amp; Return Buffer Settings
+                <h3 className="text-base font-bold text-slate-900">
+                  Default Pricing &amp; Buffer Rules
                 </h3>
-                <p className="text-xs text-slate-400">
-                  Global defaults used for listing price calculators and profit formulas.
+                <p className="text-xs text-slate-500">
+                  Global defaults used for calculators and profit formulas
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="set-pkg" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-pkg" className="block text-xs font-semibold text-slate-700">
                   Default Packaging / Order
                 </label>
-                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-white/[0.08] bg-[#0D101B] focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
                     id="set-pkg"
                     type="number"
@@ -366,24 +352,24 @@ export default function SettingsPage() {
                     step="0.5"
                     value={form.packagingCostPerOrder}
                     onChange={(e) => handleChange('packagingCostPerOrder', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-white tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
                   />
-                  <span className="flex items-center justify-center border-l border-white/[0.08] bg-[#141928] px-3.5 text-xs font-semibold text-slate-400">
+                  <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     ₹
                   </span>
                 </div>
                 {errors.packagingCostPerOrder && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">
+                  <p className="mt-1 text-xs font-medium text-rose-600">
                     {errors.packagingCostPerOrder}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="set-ret" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-ret" className="block text-xs font-semibold text-slate-700">
                   Default Return Buffer
                 </label>
-                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-white/[0.08] bg-[#0D101B] focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
                     id="set-ret"
                     type="number"
@@ -392,24 +378,24 @@ export default function SettingsPage() {
                     step="0.5"
                     value={form.returnBufferPct}
                     onChange={(e) => handleChange('returnBufferPct', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-white tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
                   />
-                  <span className="flex items-center justify-center border-l border-white/[0.08] bg-[#141928] px-3.5 text-xs font-semibold text-slate-400">
+                  <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     %
                   </span>
                 </div>
                 {errors.returnBufferPct && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">
+                  <p className="mt-1 text-xs font-medium text-rose-600">
                     {errors.returnBufferPct}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="set-margin" className="block text-xs font-semibold text-slate-300">
+                <label htmlFor="set-margin" className="block text-xs font-semibold text-slate-700">
                   Target Net Margin
                 </label>
-                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-white/[0.08] bg-[#0D101B] focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
                     id="set-margin"
                     type="number"
@@ -418,61 +404,60 @@ export default function SettingsPage() {
                     step="0.5"
                     value={form.targetMarginPct}
                     onChange={(e) => handleChange('targetMarginPct', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-white tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
                   />
-                  <span className="flex items-center justify-center border-l border-white/[0.08] bg-[#141928] px-3.5 text-xs font-semibold text-slate-400">
+                  <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     %
                   </span>
                 </div>
                 {errors.targetMarginPct && (
-                  <p className="mt-1 text-xs font-medium text-rose-400">
+                  <p className="mt-1 text-xs font-medium text-rose-600">
                     {errors.targetMarginPct}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center border-t border-white/[0.07] pt-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-5">
+              <span className="text-xs text-slate-500">
+                Changes apply instantly to calculators and profit reports.
+              </span>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                {saving ? 'Saving Changes...' : 'Save Business Profile'}
+                {saving ? 'Saving...' : 'Save Business Profile'}
               </button>
-              <span className="text-xs text-slate-500">
-                Changes apply instantly across all dashboard calculators and reports.
-              </span>
             </div>
           </section>
         </form>
 
-        {/* RIGHT COLUMN: 2 Live Preview & Simulation Cards */}
+        {/* Right Column (4 Cols): Live Preview + Simulation */}
         <aside className="space-y-6 lg:col-span-4">
-          {/* Top Card: Seller Identity Preview */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] space-y-5">
-            <h3 className="text-sm font-bold text-white">Seller Identity Preview</h3>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+            <h3 className="text-sm font-bold text-slate-900">Seller Identity Preview</h3>
 
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 text-lg font-bold text-white shadow-[0_0_24px_rgba(99,102,241,0.4)]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-lg font-bold text-white shadow-sm">
                 {brandInitial}
               </div>
               <div className="min-w-0">
-                <p className="text-base font-bold text-white truncate">{displayBrand}</p>
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-base font-bold text-slate-900 truncate">{displayBrand}</p>
+                <p className="text-xs text-slate-500 truncate">
                   Legal: {displayBusiness}
-                  {normalizedGst ? ` • GSTIN ${normalizedGst}` : ''}
+                  {normalizedGst ? ` • GST ${normalizedGst}` : ''}
                 </p>
               </div>
             </div>
 
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
                 Connected Marketplaces
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -483,22 +468,23 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Status: Active Seller
               </span>
             </div>
           </div>
 
-          {/* Bottom Card: Live Buffer Simulation */}
-          <div className="rounded-2xl border border-indigo-500/25 bg-[#151B33] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)] space-y-5">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white text-emerald-600">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">Live Buffer Simulation</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Live Buffer Simulation (₹{sampleBaseCost} Cost)
+                </h3>
+                <p className="text-xs text-slate-500">
                   How defaults apply to a ₹{sampleBaseCost} track pant cost
                 </p>
               </div>
@@ -506,46 +492,34 @@ export default function SettingsPage() {
 
             <div className="space-y-2.5 text-xs tabular-nums">
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Base Cost</span>
-                <span className="font-semibold text-white">₹{sampleBaseCost.toFixed(2)}</span>
+                <span className="text-slate-600">Base Wholesale</span>
+                <span className="font-semibold text-slate-900">₹{sampleBaseCost.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Packaging Buffer</span>
-                <span className="font-semibold text-white">₹{pCost.toFixed(2)}</span>
+                <span className="text-slate-600">Packaging Buffer</span>
+                <span className="font-semibold text-slate-900">₹{pCost.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Return Buffer ({retBufRate}%)</span>
-                <span className="font-semibold text-white">
+                <span className="text-slate-600">Return Buffer ({retBufRate}%)</span>
+                <span className="font-semibold text-slate-900">
                   ₹{returnBufferReserve.toFixed(2)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Target Margin ({marginRate}%)</span>
-                <span className="font-semibold text-white">
-                  ₹{netAfterReturnReserve.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">GST Output ({gstRate}%)</span>
-                <span className="font-semibold text-white">₹{gstOutput.toFixed(2)}</span>
+                <span className="text-slate-600">GST Output ({gstRate}%)</span>
+                <span className="font-semibold text-slate-900">₹{gstOutput.toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="border-t border-white/[0.1] pt-4 tabular-nums">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                Recommended Price
-              </p>
-              <p className="mt-1 text-2xl font-bold text-white">₹{recommendedPrice}</p>
-
-              <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                Net Profit
-              </p>
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-emerald-400">
-                  +₹{netProfitPerOrder.toFixed(2)} / order
-                </span>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                  +{netMarginPct}% margin
+            <div className="border-t border-emerald-200 pt-4 space-y-2 tabular-nums">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Recommended Price</span>
+                <span className="text-lg font-extrabold text-slate-900">₹{recommendedPrice}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-800">Net Profit / Order</span>
+                <span className="text-sm font-bold text-emerald-700">
+                  +₹{netProfitPerOrder.toFixed(2)}
                 </span>
               </div>
             </div>

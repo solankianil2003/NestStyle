@@ -6,6 +6,7 @@ const PackingRecipe = require('../models/PackingRecipe');
 const Expense = require('../models/Expense');
 const Settlement = require('../models/Settlement');
 const StockMovement = require('../models/StockMovement');
+const ReturnHold = require('../models/ReturnHold');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
@@ -60,6 +61,8 @@ router.get('/overview', async (req, res, next) => {
       recipesRaw,
       recentOrders,
       recentMovements,
+      activeHolds,
+      inTransitCount,
     ] = await Promise.all([
       Order.find({ user: req.user._id, ...orderDateFilter }).sort({ orderDate: 1 }),
       Order.find({
@@ -74,6 +77,14 @@ router.get('/overview', async (req, res, next) => {
       PackingRecipe.find({ user: req.user._id }).populate('items.packagingItem'),
       Order.find({ user: req.user._id }).sort({ orderDate: -1, createdAt: -1 }).limit(6),
       StockMovement.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(5),
+      ReturnHold.find({
+        user: req.user._id,
+        status: { $in: ['Pending QC', 'Needs Wash'] },
+      }).select('status remainingQty qty'),
+      Order.countDocuments({
+        user: req.user._id,
+        status: { $in: ['Pending', 'Packed/Dispatched'] },
+      }),
     ]);
 
     // 1. Order Aggregates & Platform Breakdown & Daily Trend
@@ -255,6 +266,15 @@ router.get('/overview', async (req, res, next) => {
       };
     });
 
+    let pendingQcQty = 0;
+    let washHoldQty = 0;
+    for (const h of activeHolds || []) {
+      const rem = Number(h.remainingQty ?? h.qty) || 0;
+      if (h.status === 'Pending QC') pendingQcQty += rem;
+      else if (h.status === 'Needs Wash') washHoldQty += rem;
+    }
+    const returnQcHoldQty = pendingQcQty + washHoldQty;
+
     return res.json({
       period,
       metrics: {
@@ -273,6 +293,10 @@ router.get('/overview', async (req, res, next) => {
         garmentStockValue,
         packagingStockValue,
         totalInventoryValue: round2(garmentStockValue + packagingStockValue),
+        returnQcHoldQty,
+        pendingQcQty,
+        washHoldQty,
+        inTransitCount: Number(inTransitCount) || 0,
       },
       platformPerformance,
       trendSeries,
@@ -281,6 +305,7 @@ router.get('/overview', async (req, res, next) => {
         lowStockPackaging,
         unsettledDeliveredCount: unsettledDeliveredOrders.length,
         pendingReceivable,
+        returnQcHoldQty,
       },
       recentOrders,
       recentMovements,

@@ -35,6 +35,13 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const loginDemo = async () => {
+    const { data } = await api.post('/api/auth/demo');
+    setStoredToken(data.token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const register = async (payload) => {
     const { data } = await api.post('/api/auth/register', payload);
     setStoredToken(data.token);
@@ -60,6 +67,7 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(user),
         login,
+        loginDemo,
         register,
         updateProfile,
         logout,

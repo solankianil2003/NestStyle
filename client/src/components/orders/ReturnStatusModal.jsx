@@ -47,19 +47,19 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
   };
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3.5 py-2 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
               <RotateCcw className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">{targetStatus}</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="text-base font-bold text-slate-900">{targetStatus}</h3>
+              <p className="text-xs text-slate-500">
                 Batch #{order.orderNumber} • {order.platform}
               </p>
             </div>
@@ -67,7 +67,7 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -75,13 +75,13 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700">
               Return Queue Placement
             </label>
             <select
@@ -93,21 +93,21 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
               <option value="Needs Wash">Needs Wash / Repack (Wash Queue)</option>
               <option value="Damaged">Damaged / Unsellable (Book Loss)</option>
             </select>
-            <p className="mt-1.5 text-xs text-amber-300/90 leading-relaxed">
-              Returned pieces are never auto-added to sellable stock. Approve them inside Inventory
-              → Return QC &amp; Wash Queue after physical check.
+            <p className="mt-1.5 text-xs text-amber-700 leading-relaxed">
+              Returned pieces are never auto-added to sellable stock. Approve them inside Return QC
+              Queue after physical check.
             </p>
           </div>
 
           {isDamaged && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300">
+            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               Damaged return: Garment cost ₹{productCost.toFixed(2)} will be booked as loss.
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700">
               Return Shipping Penalty Fee (₹)
             </label>
             <input
@@ -116,12 +116,12 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
               step="0.01"
               value={returnPenaltyFee}
               onChange={(e) => setReturnPenaltyFee(e.target.value)}
-              className={`${inputCls} tabular-nums`}
+              className={`${inputCls} tabular-nums font-semibold`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700">
               Return / Damage Reason (Optional)
             </label>
             <input
@@ -133,31 +133,31 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
             />
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 tabular-nums">
+          <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 tabular-nums">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700">
                 Immediate Loss Preview
               </p>
-              <p className="text-[11px] text-rose-200/80">
+              <p className="text-[11px] text-rose-600">
                 Pack: ₹{packCost.toFixed(2)} + Penalty: ₹{penalty.toFixed(2)}
                 {isDamaged ? ` + Garment: ₹${productCost.toFixed(2)}` : ''}
               </p>
             </div>
-            <span className="text-lg font-bold text-rose-400">−₹{previewLoss.toFixed(2)}</span>
+            <span className="text-lg font-bold text-rose-600">−₹{previewLoss.toFixed(2)}</span>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 border-t border-white/[0.07] pt-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-white/[0.08] bg-[#161B2E] px-4 py-2.5 sm:py-2 text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 sm:py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Send to QC Queue

@@ -20,9 +20,7 @@ function fmtCompactINR(val) {
 
 export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit = 0 }) {
   const gradId = useId();
-  const strokeGradId = useId();
 
-  // Build smooth points (graceful baseline wave if < 2 points exist yet)
   const hasRealData = trendSeries.length > 0;
   const pointsSource =
     trendSeries.length >= 2
@@ -59,7 +57,6 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
     return { x, y, ...item };
   });
 
-  // Smooth cubic bezier path
   const linePath = coords.reduce((acc, pt, idx) => {
     if (idx === 0) return `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
     const prev = coords[idx - 1];
@@ -83,21 +80,24 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
       : trendSeries;
 
   const isPositive = Number(totalNetProfit) >= 0;
+  const strokeHex = isPositive ? '#059669' : '#E11D48';
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-bold text-white tracking-tight">Daily Profit Trend</h3>
-          <p className="text-xs text-slate-400">
+          <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
+            Daily Profit Trend
+          </h3>
+          <p className="text-xs text-slate-500">
             {hasRealData
               ? `Last ${trendSeries.length} active order dates`
               : 'Log orders to plot daily profit wave'}
           </p>
         </div>
         <span
-          className={`text-xs font-bold tabular-nums ${
-            isPositive ? 'text-emerald-400' : 'text-rose-400'
+          className={`text-sm font-bold tabular-nums ${
+            isPositive ? 'text-emerald-600' : 'text-rose-600'
           }`}
         >
           {fmtCompactINR(totalNetProfit)}
@@ -113,24 +113,11 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor={isPositive ? '#10B981' : '#F43F5E'}
-                stopOpacity="0.32"
-              />
-              <stop
-                offset="100%"
-                stopColor={isPositive ? '#10B981' : '#F43F5E'}
-                stopOpacity="0.0"
-              />
-            </linearGradient>
-            <linearGradient id={strokeGradId} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#6366F1" />
-              <stop offset="100%" stopColor={isPositive ? '#10B981' : '#F43F5E'} />
+              <stop offset="0%" stopColor={strokeHex} stopOpacity="0.24" />
+              <stop offset="100%" stopColor={strokeHex} stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
-          {/* Subtle horizontal grid lines */}
           {[0.25, 0.5, 0.75, 1].map((step) => {
             const gy = padTop + innerH * step;
             return (
@@ -140,7 +127,7 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
                 x2={width - padX}
                 y1={gy}
                 y2={gy}
-                stroke="rgba(255,255,255,0.06)"
+                stroke="rgba(148,163,184,0.22)"
                 strokeDasharray="3 4"
               />
             );
@@ -150,35 +137,36 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
           <path
             d={linePath}
             fill="none"
-            stroke={`url(#${strokeGradId})`}
+            stroke={strokeHex}
             strokeWidth="2.5"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
 
           {hasRealData &&
-            coords.map(
-              (pt, idx) =>
-                pt.date && (
-                  <g key={pt.date + idx}>
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="3.5"
-                      fill="#111522"
-                      stroke={pt.netProfit >= 0 ? '#10B981' : '#F43F5E'}
-                      strokeWidth="2"
-                    >
-                      <title>{`${pt.date}: ${pt.ordersCount || 0} orders • Profit ${fmtCompactINR(pt.netProfit)}`}</title>
-                    </circle>
-                  </g>
-                )
+            coords.map((pt, idx) =>
+              pt.date ? (
+                <g key={pt.date + idx}>
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r="3.5"
+                    fill="#FFFFFF"
+                    stroke={strokeHex}
+                    strokeWidth="2"
+                  />
+                  <title>
+                    {fmtShortDate(pt.date)}: {fmtCompactINR(pt.netProfit)} ({pt.ordersCount} orders)
+                  </title>
+                </g>
+              ) : null
             )}
         </svg>
 
         {labelItems.length > 0 && (
-          <div className="mt-1 flex items-center justify-between px-1 text-[11px] font-medium text-slate-500">
-            {labelItems.map((it) => (
-              <span key={it.date}>{fmtShortDate(it.date)}</span>
+          <div className="mt-1 flex items-center justify-between px-1 text-[10.5px] font-medium text-slate-400 tabular-nums">
+            {labelItems.map((pt) => (
+              <span key={pt.date}>{fmtShortDate(pt.date)}</span>
             ))}
           </div>
         )}

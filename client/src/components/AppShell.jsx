@@ -10,16 +10,18 @@ import {
   ChevronDown,
   Clock,
   FileSpreadsheet,
-  IndianRupee,
+  Home,
   LayoutDashboard,
   LogOut,
   Menu,
-  PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
   Receipt,
+  RotateCcw,
   Search,
   Settings,
+  ShoppingCart,
+  Wallet,
   X,
 } from 'lucide-react';
 import api from '../lib/api';
@@ -27,11 +29,14 @@ import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { to: '/inventory', label: 'Inventory', shortLabel: 'Inventory', icon: Boxes },
-  { to: '/orders', label: 'Orders & Packing', shortLabel: 'Orders', icon: PackageCheck },
-  { to: '/expenses', label: 'Expenses & Settlements', shortLabel: 'Expenses', icon: IndianRupee },
+  { to: '/inventory', label: 'Inventory', shortLabel: 'Stock', icon: Boxes },
+  { to: '/return-qc', label: 'Return QC Queue', shortLabel: 'Return QC', icon: RotateCcw },
+  { to: '/orders', label: 'Orders & Packing', shortLabel: 'Orders', icon: ShoppingCart },
+  { to: '/expenses', label: 'Expenses & Payouts', shortLabel: 'Expenses', icon: Wallet },
   { to: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
+
+const MOBILE_BOTTOM_ITEMS = NAV_ITEMS.slice(0, 5);
 
 const QUICK_TOOLS = [
   {
@@ -88,6 +93,7 @@ export default function AppShell() {
   const [shellData, setShellData] = useState({
     skuCount: 0,
     inTransitCount: 0,
+    returnQcHoldQty: 0,
     lowStockProducts: [],
     lowStockPackaging: [],
     unsettledDeliveredCount: 0,
@@ -126,6 +132,8 @@ export default function AppShell() {
       setShellData((prev) => ({
         ...prev,
         skuCount: totalVariants,
+        inTransitCount: dash?.metrics?.inTransitCount ?? prev.inTransitCount,
+        returnQcHoldQty: dash?.metrics?.returnQcHoldQty ?? dash?.alerts?.returnQcHoldQty ?? 0,
         lowStockProducts: dash?.alerts?.lowStockProducts || [],
         lowStockPackaging: dash?.alerts?.lowStockPackaging || [],
         unsettledDeliveredCount: dash?.alerts?.unsettledDeliveredCount || 0,
@@ -140,18 +148,16 @@ export default function AppShell() {
   useEffect(() => {
     const timer = setTimeout(() => {
       loadShellSummary();
-    }, 200);
+    }, 180);
     return () => clearTimeout(timer);
-  }, [loadShellSummary]);
+  }, [loadShellSummary, location.pathname]);
 
-  // Refresh alerts when notification popover opens
   useEffect(() => {
     if (alertsOpen) {
       loadShellSummary();
     }
   }, [alertsOpen, loadShellSummary]);
 
-  // Fetch orders & expenses on demand when opening Command Palette
   useEffect(() => {
     if (!commandOpen) return;
     let active = true;
@@ -183,7 +189,7 @@ export default function AppShell() {
     try {
       localStorage.setItem('nextstyle_sidebar_collapsed', String(sidebarCollapsed));
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [sidebarCollapsed]);
 
@@ -200,7 +206,6 @@ export default function AppShell() {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Global Ctrl+K / Cmd+K shortcut for Command Palette
   useEffect(() => {
     function handleKeyDown(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -246,7 +251,9 @@ export default function AppShell() {
   const lowStockCount =
     shellData.lowStockProducts.length + shellData.lowStockPackaging.length;
   const totalAlertBadges =
-    lowStockCount + (shellData.unsettledDeliveredCount > 0 ? 1 : 0);
+    lowStockCount +
+    (shellData.unsettledDeliveredCount > 0 ? 1 : 0) +
+    (shellData.returnQcHoldQty > 0 ? 1 : 0);
 
   const commandResults = useMemo(() => {
     const q = commandQuery.trim().toLowerCase();
@@ -266,10 +273,10 @@ export default function AppShell() {
     }
 
     for (const tool of QUICK_TOOLS) {
-      if (!q || tool.label.toLowerCase().includes(q) || 'dashboard guide help'.includes(q)) {
+      if (!q || tool.label.toLowerCase().includes(q) || 'guide help calculator'.includes(q)) {
         list.push({
           id: `tool-${tool.id}`,
-          group: 'Quick Tools',
+          group: 'Tools',
           title: tool.label,
           subtitle: tool.to ? `Go to ${tool.to}` : `Jump to /dashboard${tool.hash}`,
           icon: tool.icon,
@@ -284,9 +291,9 @@ export default function AppShell() {
         if (!q || hay.includes(q)) {
           list.push({
             id: `sku-${v._id}`,
-            group: 'Inventory SKUs',
-            title: `${v.sku} — ${prod.title}`,
-            subtitle: `${v.color} • ${v.size} • Stock: ${v.stock} pcs`,
+            group: 'Inventory',
+            title: `${prod.title} (${v.color} • ${v.size})`,
+            subtitle: `Stock: ${v.stock} pcs • Cost ₹${v.costPrice}`,
             icon: Boxes,
             action: () => navigate('/inventory'),
           });
@@ -295,15 +302,15 @@ export default function AppShell() {
     }
 
     for (const ord of shellData.orders.slice(0, 25)) {
-      const firstSku = ord.items?.[0]?.sku || '';
-      const hay = `${ord.orderNumber} ${ord.platform} ${firstSku} ${ord.customerName || ''} ${ord.customerCity || ''}`.toLowerCase();
+      const firstTitle = ord.items?.[0]?.productTitle || '';
+      const hay = `${ord.orderNumber} ${ord.platform} ${firstTitle}`.toLowerCase();
       if (q && hay.includes(q)) {
         list.push({
           id: `ord-${ord._id}`,
           group: 'Orders',
           title: `#${ord.orderNumber} (${ord.platform})`,
-          subtitle: `${ord.status}${firstSku ? ` • ${firstSku}` : ''}`,
-          icon: PackageCheck,
+          subtitle: `${ord.status}${firstTitle ? ` • ${firstTitle}` : ''}`,
+          icon: ShoppingCart,
           action: () => navigate('/orders'),
         });
       }
@@ -314,7 +321,7 @@ export default function AppShell() {
       if (q && hay.includes(q)) {
         list.push({
           id: `exp-${exp._id}`,
-          group: 'Expenses & Bills',
+          group: 'Expenses',
           title: exp.title,
           subtitle: `${exp.category} • ₹${exp.amount}`,
           icon: Receipt,
@@ -346,26 +353,24 @@ export default function AppShell() {
   };
 
   const renderSidebarBadge = (itemTo) => {
-    if (itemTo === '/inventory') {
-      if (lowStockCount > 0) {
-        return (
-          <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/15 px-1.5 text-[10.5px] font-bold text-amber-300 tabular-nums">
-            {lowStockCount}
-          </span>
-        );
-      }
-      if (shellData.skuCount > 0) {
-        return (
-          <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border border-white/[0.08] bg-[#161B2E] px-1.5 text-[10.5px] font-semibold text-slate-300 tabular-nums">
-            {shellData.skuCount}
-          </span>
-        );
-      }
+    if (itemTo === '/return-qc' && shellData.returnQcHoldQty > 0) {
+      return (
+        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500/20 border border-amber-500/35 px-1.5 text-[10.5px] font-bold text-amber-300 tabular-nums">
+          {shellData.returnQcHoldQty}
+        </span>
+      );
     }
     if (itemTo === '/orders' && shellData.inTransitCount > 0) {
       return (
-        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border border-indigo-500/35 bg-indigo-500/20 px-1.5 text-[10.5px] font-bold text-indigo-300 tabular-nums">
+        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/10 px-1.5 text-[10.5px] font-semibold text-slate-200 tabular-nums">
           {shellData.inTransitCount}
+        </span>
+      );
+    }
+    if (itemTo === '/inventory' && lowStockCount > 0) {
+      return (
+        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500/20 border border-rose-500/35 px-1.5 text-[10.5px] font-bold text-rose-300 tabular-nums">
+          {lowStockCount}
         </span>
       );
     }
@@ -373,10 +378,10 @@ export default function AppShell() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#090B10] text-slate-100">
-      {/* 1. DESKTOP COLLAPSIBLE LEFT SIDEBAR */}
+    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900">
+      {/* 1. DESKTOP DARK SIDEBAR */}
       <aside
-        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 bg-[#0C0E16] border-r border-white/[0.07] z-30 transition-all duration-200 ${
+        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 bg-[#0B131E] text-slate-200 border-r border-slate-800/80 z-30 transition-all duration-200 ${
           sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
         }`}
       >
@@ -389,15 +394,15 @@ export default function AppShell() {
           {!sidebarCollapsed ? (
             <>
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_0_20px_rgba(99,102,241,0.45)] font-bold text-sm">
-                  {businessName.charAt(0).toUpperCase()}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-600/25 font-extrabold text-sm">
+                  {brandName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-white tracking-tight">
-                    {businessName}
+                    SellerDesk
                   </p>
-                  <p className="truncate text-[11px] font-medium text-indigo-300/90">
-                    Brand: {brandName}
+                  <p className="truncate text-[11px] font-medium text-slate-400">
+                    {brandName} • {businessName}
                   </p>
                 </div>
               </div>
@@ -406,7 +411,7 @@ export default function AppShell() {
                 onClick={() => setSidebarCollapsed(true)}
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#141928] text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-400 hover:bg-white/[0.08] hover:text-white transition-colors"
               >
                 <PanelLeftClose className="h-3.5 w-3.5" />
               </button>
@@ -417,7 +422,7 @@ export default function AppShell() {
               onClick={() => setSidebarCollapsed(false)}
               title="Expand sidebar"
               aria-label="Expand sidebar"
-              className="group flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_0_20px_rgba(99,102,241,0.4)] hover:brightness-110 transition-all"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-600/25 hover:brightness-110 transition-all"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
@@ -426,7 +431,6 @@ export default function AppShell() {
 
         {/* Navigation Sections */}
         <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6" aria-label="Primary Sidebar">
-          {/* Section 1: WORKSPACE */}
           <div className="space-y-1">
             {!sidebarCollapsed && (
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
@@ -445,20 +449,20 @@ export default function AppShell() {
                       sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
                     } ${
                       isActive
-                        ? 'bg-indigo-500/15 text-white border-indigo-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                        : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                        : 'border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-white'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
                       {isActive && (
-                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.9)]" />
+                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-400" />
                       )}
                       <Icon
                         className={`h-4 w-4 shrink-0 transition-colors ${
                           isActive
-                            ? 'text-indigo-400 drop-shadow-[0_0_8px_rgba(99,102,241,0.65)]'
+                            ? 'text-emerald-400'
                             : 'text-slate-500 group-hover:text-slate-300'
                         }`}
                       />
@@ -475,11 +479,10 @@ export default function AppShell() {
             })}
           </div>
 
-          {/* Section 2: QUICK TOOLS */}
           <div className="space-y-1">
             {!sidebarCollapsed && (
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                Quick Tools
+                Tools
               </p>
             )}
             {QUICK_TOOLS.map((tool) => {
@@ -497,18 +500,14 @@ export default function AppShell() {
                     sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
                   } ${
                     isToolActive
-                      ? tool.to
-                        ? 'bg-[#f43397]/15 text-white border-[#f43397]/35'
-                        : 'bg-indigo-500/15 text-white border-indigo-500/30'
-                      : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                      : 'border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-white'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       isToolActive
-                        ? tool.to
-                          ? 'text-[#f43397]'
-                          : 'text-indigo-400'
+                        ? 'text-emerald-400'
                         : 'text-slate-500 group-hover:text-slate-300'
                     }`}
                   />
@@ -516,7 +515,7 @@ export default function AppShell() {
                     <>
                       <span className="truncate">{tool.label}</span>
                       {tool.to && (
-                        <span className="ml-auto rounded-full border border-[#f43397]/30 bg-[#f43397]/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#ffd5e9]">
+                        <span className="ml-auto rounded-full border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300">
                           Help
                         </span>
                       )}
@@ -528,14 +527,13 @@ export default function AppShell() {
           </div>
         </nav>
 
-        {/* Pinned Bottom Card: Connected Channels & GST */}
+        {/* Pinned Bottom Card */}
         <div className="border-t border-white/[0.07] p-3">
           {!sidebarCollapsed ? (
-            <div className="rounded-xl border border-white/[0.08] bg-[#111522] p-3 space-y-2">
-              <p className="text-[11px] font-semibold text-white">Connected Channels &amp; GST</p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
               {gstTrimmed ? (
                 <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="truncate">
                     GST Active • <span className="font-mono">{gstTrimmed}</span>
                   </span>
@@ -549,14 +547,14 @@ export default function AppShell() {
                   Add GSTIN in Settings →
                 </Link>
               )}
-              <div className="flex flex-wrap gap-1 pt-0.5">
-                <span className="rounded border border-fuchsia-500/30 bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-300">
+              <div className="flex flex-wrap gap-1">
+                <span className="rounded-md border border-pink-500/30 bg-pink-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-pink-300">
                   Meesho
                 </span>
-                <span className="rounded border border-blue-500/30 bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
+                <span className="rounded-md border border-blue-500/30 bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
                   Flipkart
                 </span>
-                <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                   Amazon
                 </span>
               </div>
@@ -565,13 +563,11 @@ export default function AppShell() {
             <Link
               to="/settings"
               title={gstTrimmed ? `GST Active: ${gstTrimmed}` : 'Add GSTIN in Settings'}
-              className="flex h-10 w-full items-center justify-center rounded-xl border border-white/[0.08] bg-[#111522] hover:border-indigo-500/40"
+              className="flex h-10 w-full items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] hover:border-emerald-500/40"
             >
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
-                  gstTrimmed
-                    ? 'bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)]'
-                    : 'bg-amber-400'
+                  gstTrimmed ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
               />
             </Link>
@@ -583,19 +579,21 @@ export default function AppShell() {
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#0C0E16] border-r border-white/[0.08] text-slate-100 shadow-2xl">
+          <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#0B131E] text-slate-100 shadow-2xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.07]">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_0_16px_rgba(99,102,241,0.4)] font-bold">
-                  {businessName.charAt(0).toUpperCase()}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white font-extrabold">
+                  {brandName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-white">{businessName}</p>
-                  <p className="truncate text-xs text-indigo-300">Brand: {brandName}</p>
+                  <p className="truncate text-sm font-bold text-white">SellerDesk</p>
+                  <p className="truncate text-xs text-slate-400">
+                    {brandName} • {businessName}
+                  </p>
                 </div>
               </div>
               <button
@@ -622,19 +620,19 @@ export default function AppShell() {
                       className={({ isActive }) =>
                         `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium border transition-colors ${
                           isActive
-                            ? 'bg-indigo-500/15 text-white border-indigo-500/30'
-                            : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                            : 'border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-white'
                         }`
                       }
                     >
                       {({ isActive }) => (
                         <>
                           {isActive && (
-                            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-500" />
+                            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-400" />
                           )}
                           <Icon
                             className={`h-4 w-4 shrink-0 ${
-                              isActive ? 'text-indigo-400' : 'text-slate-500'
+                              isActive ? 'text-emerald-400' : 'text-slate-500'
                             }`}
                           />
                           <span>{item.label}</span>
@@ -648,7 +646,7 @@ export default function AppShell() {
 
               <div className="space-y-1">
                 <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                  Quick Tools
+                  Tools
                 </p>
                 {QUICK_TOOLS.map((tool) => {
                   const Icon = tool.icon;
@@ -658,13 +656,10 @@ export default function AppShell() {
                       type="button"
                       onClick={() => {
                         setMobileDrawerOpen(false);
-                        if (tool.to) {
-                          navigate(tool.to);
-                        } else {
-                          handleQuickToolClick(tool.hash);
-                        }
+                        if (tool.to) navigate(tool.to);
+                        else handleQuickToolClick(tool.hash);
                       }}
-                      className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                      className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-white/[0.05] hover:text-white"
                     >
                       <Icon className="h-4 w-4 shrink-0 text-slate-500" />
                       <span>{tool.label}</span>
@@ -675,21 +670,6 @@ export default function AppShell() {
             </nav>
 
             <div className="border-t border-white/[0.07] p-4 space-y-3">
-              <div className="rounded-xl border border-white/[0.08] bg-[#111522] p-3 text-xs space-y-1.5">
-                <p className="font-semibold text-white">Connected Channels &amp; GST</p>
-                {gstTrimmed ? (
-                  <p className="text-[11px] text-emerald-400 truncate">
-                    GST Active • {gstTrimmed}
-                  </p>
-                ) : (
-                  <Link
-                    to="/settings"
-                    className="block text-[11px] font-medium text-amber-300"
-                  >
-                    Add GSTIN in Settings →
-                  </Link>
-                )}
-              </div>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -709,23 +689,30 @@ export default function AppShell() {
           sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
         }`}
       >
-        {/* 2. STICKY TOP HEADER BAR */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0B0D14]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-          {/* Left: Mobile Menu Trigger + Breadcrumb */}
+        {/* 2. STICKY CRISP WHITE TOP HEADER */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8">
+          {/* Left: Mobile Menu + Breadcrumb */}
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="inline-flex lg:hidden items-center justify-center rounded-xl border border-white/[0.08] bg-[#111522] p-2 text-slate-300 hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex lg:hidden items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
-              <span className="hidden sm:inline font-medium text-slate-400">Seller Hub</span>
-              <span className="hidden sm:inline text-slate-600">/</span>
-              <h1 className="truncate font-semibold text-white tracking-tight">{pageTitle}</h1>
+              <Link
+                to="/dashboard"
+                className="hidden sm:inline-flex items-center text-slate-400 hover:text-slate-600"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </Link>
+              <span className="hidden sm:inline text-slate-300">/</span>
+              <span className="hidden sm:inline font-medium text-slate-500">Workspace</span>
+              <span className="hidden sm:inline text-slate-300">/</span>
+              <h1 className="truncate font-semibold text-slate-900 tracking-tight">{pageTitle}</h1>
             </nav>
           </div>
 
@@ -734,13 +721,13 @@ export default function AppShell() {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111522] px-3.5 py-2 text-xs sm:text-sm text-slate-400 hover:border-indigo-500/40 hover:text-slate-200 transition-colors"
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs sm:text-sm text-slate-500 hover:border-emerald-400 hover:bg-white transition-colors"
             >
               <span className="flex items-center gap-2 truncate">
-                <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                <span className="truncate">Search orders, SKUs, bills...</span>
+                <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="truncate">Search orders, lots, bills...</span>
               </span>
-              <kbd className="hidden sm:inline-flex items-center rounded-md border border-white/[0.08] bg-[#161B2E] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400">
+              <kbd className="hidden sm:inline-flex items-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 shadow-2xs">
                 ⌘K
               </kbd>
             </button>
@@ -748,100 +735,107 @@ export default function AppShell() {
 
           {/* Right Utility Cluster */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Mobile Compact Search Trigger */}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
               aria-label="Quick search"
-              className="inline-flex md:hidden items-center justify-center rounded-xl border border-white/[0.08] bg-[#111522] p-2 text-slate-300 hover:border-indigo-500/40 hover:text-white"
+              className="inline-flex md:hidden items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
             >
               <Search className="h-4 w-4" />
             </button>
 
-            {/* Live DB Synced Pill */}
-            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
+            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               DB Synced
             </span>
 
-            {/* Quick Seller Guide Link */}
             <Link
               to="/guide"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#f43397]/30 bg-[#f43397]/15 px-3 py-1.5 text-xs font-semibold text-[#ffd5e9] hover:bg-[#f43397]/25 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
             >
-              <BookOpen className="h-3.5 w-3.5 text-[#f43397]" />
+              <BookOpen className="h-3.5 w-3.5 text-emerald-600" />
               Guide
             </Link>
 
-            {/* Notification Bell Popover */}
+            {/* Bell Popover */}
             <div className="relative" ref={alertsRef}>
               <button
                 type="button"
                 onClick={() => setAlertsOpen((prev) => !prev)}
                 aria-label="Notifications and Alerts"
                 aria-expanded={alertsOpen}
-                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#111522] text-slate-300 hover:border-indigo-500/40 hover:text-white transition-colors"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors"
               >
                 <Bell className="h-4 w-4" />
                 {totalAlertBadges > 0 && (
-                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#111522]" />
+                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
                 )}
               </button>
 
               {alertsOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-white/[0.09] bg-[#131726] p-4 shadow-[0_18px_45px_rgba(0,0,0,0.65)] z-40 space-y-3">
-                  <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl z-40 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
                       Seller Alerts
                     </p>
-                    <span className="rounded-full border border-white/[0.08] bg-[#161B2E] px-2 py-0.5 text-[10.5px] font-semibold text-slate-300 tabular-nums">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 tabular-nums">
                       {totalAlertBadges} active
                     </span>
                   </div>
 
                   {totalAlertBadges === 0 ? (
-                    <p className="py-2 text-xs text-slate-400">
-                      All garment SKUs, packaging items, and marketplace payouts are caught up.
+                    <p className="py-2 text-xs text-slate-500">
+                      All garment SKUs, packaging items, returns, and payouts are caught up.
                     </p>
                   ) : (
                     <div className="space-y-2.5 text-xs">
+                      {shellData.returnQcHoldQty > 0 && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-1">
+                          <div className="flex items-center justify-between font-semibold text-amber-800">
+                            <span className="inline-flex items-center gap-1.5">
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              {shellData.returnQcHoldQty} pcs in Return QC
+                            </span>
+                            <Link to="/return-qc" className="text-amber-700 hover:underline">
+                              Inspect →
+                            </Link>
+                          </div>
+                          <p className="text-[11px] text-amber-700">
+                            Verify returned pieces before moving to sellable stock.
+                          </p>
+                        </div>
+                      )}
+
                       {lowStockCount > 0 && (
-                        <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 space-y-1.5">
-                          <div className="flex items-center justify-between font-semibold text-rose-300">
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-1">
+                          <div className="flex items-center justify-between font-semibold text-rose-800">
                             <span className="inline-flex items-center gap-1.5">
                               <AlertTriangle className="h-3.5 w-3.5" />
                               {lowStockCount} Low Stock Alerts
                             </span>
-                            <Link
-                              to="/inventory"
-                              className="text-rose-200 hover:underline"
-                            >
+                            <Link to="/inventory" className="text-rose-700 hover:underline">
                               Restock →
                             </Link>
                           </div>
-                          <p className="text-[11px] text-slate-300">
+                          <p className="text-[11px] text-rose-700">
                             {shellData.lowStockProducts.length} SKU(s) &amp;{' '}
-                            {shellData.lowStockPackaging.length} packing item(s) at/below
-                            threshold.
+                            {shellData.lowStockPackaging.length} pack item(s) need restock.
                           </p>
                         </div>
                       )}
 
                       {shellData.unsettledDeliveredCount > 0 && (
-                        <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 space-y-1.5">
-                          <div className="flex items-center justify-between font-semibold text-amber-300">
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-1">
+                          <div className="flex items-center justify-between font-semibold text-emerald-800">
                             <span className="inline-flex items-center gap-1.5">
                               <Clock className="h-3.5 w-3.5" />
-                              Pending Receivable
+                              Pending Payouts
                             </span>
-                            <Link
-                              to="/expenses"
-                              className="text-amber-200 hover:underline"
-                            >
+                            <Link to="/expenses" className="text-emerald-700 hover:underline">
                               Reconcile →
                             </Link>
                           </div>
-                          <p className="text-[11px] text-slate-300 tabular-nums">
+                          <p className="text-[11px] text-emerald-700 tabular-nums">
                             {shellData.unsettledDeliveredCount} delivered order(s) awaiting ₹
                             {Math.round(shellData.pendingReceivable).toLocaleString('en-IN')}.
                           </p>
@@ -853,36 +847,36 @@ export default function AppShell() {
               )}
             </div>
 
-            {/* Elevated User Profile Pill */}
+            {/* User Profile Pill */}
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#111522] px-2.5 py-1.5 text-left hover:border-indigo-500/40 hover:bg-[#171C2E] transition-colors"
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-left hover:bg-slate-50 transition-colors"
                 aria-expanded={profileMenuOpen}
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-[11px] font-bold text-white shadow-sm">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
                   {ownerInitials}
                 </span>
                 <div className="hidden sm:block leading-tight">
-                  <p className="text-xs font-semibold text-white">{user?.name || 'Seller'}</p>
-                  <p className="text-[10.5px] text-slate-400">{businessName} • Owner</p>
+                  <p className="text-xs font-semibold text-slate-900">{user?.name || 'Seller'}</p>
+                  <p className="text-[10.5px] text-slate-500">Store Owner</p>
                 </div>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-white/[0.09] bg-[#131726] py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.65)] z-40">
-                  <div className="border-b border-white/[0.07] px-4 py-2.5">
-                    <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
-                    <p className="text-xs text-slate-400 truncate">{user?.email}</p>
-                    <p className="mt-1 text-[11px] font-medium text-indigo-400">
+                <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl z-40">
+                  <div className="border-b border-slate-100 px-4 py-2.5">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{user?.name}</p>
+                    <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700">
                       {businessName} • {brandName}
                     </p>
                   </div>
                   <Link
                     to="/settings"
-                    className="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white"
+                    className="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <Settings className="h-4 w-4 text-slate-400" />
                     Profile &amp; Settings
@@ -890,7 +884,7 @@ export default function AppShell() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 px-4 py-2 text-sm font-medium text-rose-400 hover:bg-rose-500/10"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -901,7 +895,7 @@ export default function AppShell() {
           </div>
         </header>
 
-        {/* Main Page Content */}
+        {/* Main Workspace Content */}
         <main className="flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
           <div className="mx-auto max-w-[1380px]">
             <Outlet />
@@ -911,10 +905,10 @@ export default function AppShell() {
 
       {/* 3. MOBILE FIXED BOTTOM NAVIGATION BAR (< lg) */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-white/[0.08] bg-[#0B0D14]/95 backdrop-blur-lg lg:hidden pb-[env(safe-area-inset-bottom)]"
+        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur-lg lg:hidden pb-[env(safe-area-inset-bottom)]"
         aria-label="Mobile Bottom Navigation"
       >
-        {NAV_ITEMS.map((item) => {
+        {MOBILE_BOTTOM_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -922,14 +916,14 @@ export default function AppShell() {
               to={item.to}
               className={({ isActive }) =>
                 `relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${
-                  isActive ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'
+                  isActive ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-800'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <span className="absolute top-0 h-0.5 w-8 rounded-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.9)]" />
+                    <span className="absolute top-0 h-0.5 w-8 rounded-full bg-emerald-600" />
                   )}
                   <Icon className="h-5 w-5" />
                   <span className="truncate">{item.shortLabel}</span>
@@ -943,15 +937,15 @@ export default function AppShell() {
       {/* COMMAND PALETTE MODAL (Ctrl+K / Cmd+K) */}
       {commandOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 pt-16 sm:pt-24 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 pt-16 sm:pt-24 p-4 backdrop-blur-sm"
           onClick={() => setCommandOpen(false)}
         >
           <div
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3">
-              <Search className="h-4 w-4 text-indigo-400 shrink-0" />
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+              <Search className="h-4 w-4 text-emerald-600 shrink-0" />
               <input
                 ref={commandInputRef}
                 type="text"
@@ -961,13 +955,13 @@ export default function AppShell() {
                   setActiveResultIdx(0);
                 }}
                 onKeyDown={handleCommandKeyDown}
-                placeholder="Search pages, SKUs, order IDs, or expense bills..."
-                className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                placeholder="Search pages, designs, order IDs, or expense bills..."
+                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setCommandOpen(false)}
-                className="rounded-lg border border-white/[0.08] bg-[#161B2E] px-2 py-0.5 text-[11px] font-semibold text-slate-400 hover:text-white"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
               >
                 ESC
               </button>
@@ -975,8 +969,8 @@ export default function AppShell() {
 
             <div className="max-h-80 overflow-y-auto p-2 space-y-1">
               {commandResults.length === 0 ? (
-                <p className="px-3 py-8 text-center text-xs text-slate-500">
-                  No matching pages, SKUs, orders, or expenses found.
+                <p className="px-3 py-8 text-center text-xs text-slate-400">
+                  No matching pages, designs, orders, or expenses found.
                 </p>
               ) : (
                 commandResults.map((res, idx) => {
@@ -993,26 +987,26 @@ export default function AppShell() {
                       }}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                         active
-                          ? 'bg-indigo-500/15 text-white border border-indigo-500/30'
-                          : 'border border-transparent text-slate-300 hover:bg-white/[0.04]'
+                          ? 'bg-emerald-50 text-emerald-950 border border-emerald-200'
+                          : 'border border-transparent text-slate-700 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#0D101B] text-indigo-400">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-emerald-600">
                           <Icon className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-xs sm:text-sm font-semibold text-white">
+                          <p className="truncate text-xs sm:text-sm font-semibold text-slate-900">
                             {res.title}
                           </p>
-                          <p className="truncate text-[11px] text-slate-400">{res.subtitle}</p>
+                          <p className="truncate text-[11px] text-slate-500">{res.subtitle}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="rounded-md border border-white/[0.07] bg-[#0D101B] px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+                        <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
                           {res.group}
                         </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-slate-500" />
+                        <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                       </div>
                     </button>
                   );

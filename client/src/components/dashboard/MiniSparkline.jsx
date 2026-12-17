@@ -1,9 +1,9 @@
 const STROKE_COLORS = {
-  emerald: '#10B981',
-  amber: '#F59E0B',
-  indigo: '#6366F1',
-  sky: '#38BDF8',
-  rose: '#F43F5E',
+  emerald: '#059669',
+  amber: '#D97706',
+  indigo: '#2563EB',
+  sky: '#7C3AED',
+  rose: '#E11D48',
 };
 
 const DEFAULT_PATHS = {

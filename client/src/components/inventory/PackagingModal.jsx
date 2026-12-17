@@ -101,19 +101,19 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
   };
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#111522] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
-          <h3 className="text-lg font-bold text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h3 className="text-lg font-bold text-slate-900">
             {isEditing ? 'Edit Packaging Consumable' : 'Add Packaging Consumable'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -121,13 +121,13 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Item Name *</label>
+            <label className="block text-xs font-semibold text-slate-700">Item Name *</label>
             <input
               type="text"
               value={name}
@@ -140,7 +140,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Category</label>
+              <label className="block text-xs font-semibold text-slate-700">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -154,7 +154,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Platform</label>
+              <label className="block text-xs font-semibold text-slate-700">Platform</label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
@@ -168,7 +168,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Unit</label>
+              <label className="block text-xs font-semibold text-slate-700">Unit</label>
               <select value={unit} onChange={(e) => setUnit(e.target.value)} className={inputCls}>
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
@@ -182,7 +182,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
           <div className="grid grid-cols-2 gap-3">
             {!isEditing && (
               <div>
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-slate-700">
                   Opening Stock ({unit})
                 </label>
                 <input
@@ -190,12 +190,12 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                   min="0"
                   value={currentStock}
                   onChange={(e) => setCurrentStock(e.target.value)}
-                  className={`${inputCls} tabular-nums`}
+                  className={`${inputCls} tabular-nums font-semibold`}
                 />
               </div>
             )}
             <div className={isEditing ? 'col-span-2' : ''}>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700">
                 Low Stock Alert ({unit})
               </label>
               <input
@@ -203,14 +203,14 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                 min="0"
                 value={lowStockThreshold}
                 onChange={(e) => setLowStockThreshold(e.target.value)}
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Bundle Qty</label>
+              <label className="block text-xs font-semibold text-slate-700">Bundle Qty</label>
               <input
                 type="number"
                 min="1"
@@ -219,11 +219,11 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                   setLastBundleQty(e.target.value);
                   setManualCostPerUnit('');
                 }}
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">Bundle Cost (₹)</label>
+              <label className="block text-xs font-semibold text-slate-700">Bundle Cost (₹)</label>
               <input
                 type="number"
                 min="0"
@@ -233,11 +233,11 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                   setLastBundleCost(e.target.value);
                   setManualCostPerUnit('');
                 }}
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700">
                 Cost / {unit} (₹)
               </label>
               <input
@@ -247,13 +247,13 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                 value={manualCostPerUnit}
                 onChange={(e) => setManualCostPerUnit(e.target.value)}
                 placeholder={`Auto: ₹${autoCpu}`}
-                className={`${inputCls} tabular-nums`}
+                className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">Notes (Optional)</label>
+            <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
             <input
               type="text"
               value={notes}
@@ -263,18 +263,18 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             />
           </div>
 
-          <div className="flex justify-end gap-3 border-t border-white/[0.07] pt-4">
+          <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/[0.08] bg-[#161B2E] px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {isEditing ? 'Save Item' : 'Add Packaging Item'}

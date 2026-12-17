@@ -16,14 +16,14 @@ function fmtINR(value) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 2,
+    maximumFractionDigits: num % 1 === 0 ? 0 : 2,
   }).format(num);
 }
 
 export default function ListingPriceCalculator({ calculatorDefaults }) {
   const defaultBuf = calculatorDefaults?.defaultBufferSettings || {
-    packagingCostPerOrder: 12,
-    returnBufferPct: 15,
+    packagingCostPerOrder: 7.5,
+    returnBufferPct: 12,
     targetMarginPct: 20,
   };
   const products = useMemo(() => calculatorDefaults?.products || [], [calculatorDefaults]);
@@ -33,9 +33,9 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
   const [selectedVariantKey, setSelectedVariantKey] = useState('custom');
   const [wholesaleCost, setWholesaleCost] = useState('170');
   const [gstPct, setGstPct] = useState('5');
-  const [packingCost, setPackingCost] = useState(String(defaultBuf.packagingCostPerOrder ?? 12));
+  const [packingCost, setPackingCost] = useState(String(defaultBuf.packagingCostPerOrder ?? 7.5));
   const [commissionPct, setCommissionPct] = useState('0');
-  const [returnBufferPct, setReturnBufferPct] = useState(String(defaultBuf.returnBufferPct ?? 15));
+  const [returnBufferPct, setReturnBufferPct] = useState(String(defaultBuf.returnBufferPct ?? 12));
   const [targetMarginPct, setTargetMarginPct] = useState(String(defaultBuf.targetMarginPct ?? 20));
 
   const variantOptions = useMemo(() => {
@@ -44,7 +44,7 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
       for (const v of p.variants || []) {
         list.push({
           key: `${p._id}:${v._id}`,
-          label: `${v.sku} — ${p.title} (${v.color}/${v.size})`,
+          label: `${p.title} (${v.color} • ${v.size})`,
           costPrice: Number(v.costPrice) || 0,
           gstPct: Number(p.gstPct ?? 5),
         });
@@ -59,7 +59,7 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
     if (chosen) {
       setPackingCost(String(chosen.totalPackagingCostPerOrder ?? 0));
     } else {
-      setPackingCost(String(defaultBuf.packagingCostPerOrder ?? 12));
+      setPackingCost(String(defaultBuf.packagingCostPerOrder ?? 7.5));
     }
   }, [platform, recipes, defaultBuf.packagingCostPerOrder]);
 
@@ -98,59 +98,57 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
   const expectedBankSettlement = round2(recommendedListingPrice - marketplaceFee);
   const gstDeduction = round2(recommendedListingPrice * gstShareOfListing);
   const netProfitDelivered = round2(expectedBankSettlement - gstDeduction - baseUnitCost);
-  const netProfitAfterBuffer = round2(netProfitDelivered - returnBufferReserve);
+  const netMarginPct =
+    recommendedListingPrice > 0
+      ? round2((netProfitDelivered / recommendedListingPrice) * 100)
+      : 0;
 
   const inputCls =
-    'mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3 py-2 text-sm text-white tabular-nums focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
+    'mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <section className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.07] pb-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
-            <Calculator className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-bold text-white truncate">
-              Smart Listing Price &amp; Margin Calculator
+    <section className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-1.5">
+              <Calculator className="h-4 w-4 text-emerald-600" />
+              Quick Price Calculator
             </h3>
-            <p className="text-xs text-slate-400 truncate">
-              Pre-fills real SKU costs, platform recipes &amp; return buffers.
+            <p className="text-xs text-slate-500">
+              Simulate margins based on current operational buffers
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 gap-1 rounded-xl border border-white/[0.07] bg-[#0D101B] p-1">
+        {/* Platform Switcher Pills */}
+        <div className="mt-3 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
           {PLATFORMS.map((plat) => (
             <button
               key={plat.id}
               type="button"
               onClick={() => handlePlatformChange(plat)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                 platform === plat.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {plat.id}
             </button>
           ))}
         </div>
-      </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left Inputs */}
-        <div className="xl:col-span-7 grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-400">
-              Load Product SKU (or Custom)
-            </label>
+        {/* Compact Form Grid */}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="col-span-3">
             <select
               value={selectedVariantKey}
               onChange={(e) => handleVariantPick(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] px-3 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              aria-label="Pick product design or custom"
+              className="block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
             >
-              <option value="custom">Custom Wholesale Cost</option>
+              <option value="custom">Custom Cost Entry</option>
               {variantOptions.map((opt) => (
                 <option key={opt.key} value={opt.key}>
                   {opt.label} (₹{opt.costPrice})
@@ -160,65 +158,29 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400">
-              Garment Cost (₹)
-            </label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">Cost (₹)</label>
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="1"
               value={wholesaleCost}
               onChange={(e) => setWholesaleCost(e.target.value)}
               className={inputCls}
             />
           </div>
-
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400">
-              {platform} Packing (₹)
-            </label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">Pack (₹)</label>
             <input
               type="number"
               min="0"
-              step="0.1"
+              step="0.5"
               value={packingCost}
               onChange={(e) => setPackingCost(e.target.value)}
               className={inputCls}
             />
           </div>
-
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400">GST Rate (%)</label>
-            <input
-              type="number"
-              min="0"
-              max="28"
-              step="0.5"
-              value={gstPct}
-              onChange={(e) => setGstPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400">
-              Marketplace Comm (%)
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="80"
-              step="0.5"
-              value={commissionPct}
-              onChange={(e) => setCommissionPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400">
-              Return Buffer (%)
-            </label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">RTO %</label>
             <input
               type="number"
               min="0"
@@ -229,11 +191,32 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
               className={inputCls}
             />
           </div>
-
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400">
-              Target Margin (%)
-            </label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">GST %</label>
+            <input
+              type="number"
+              min="0"
+              max="28"
+              step="0.5"
+              value={gstPct}
+              onChange={(e) => setGstPct(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-[10.5px] font-semibold text-slate-500">Comm %</label>
+            <input
+              type="number"
+              min="0"
+              max="80"
+              step="0.5"
+              value={commissionPct}
+              onChange={(e) => setCommissionPct(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-[10.5px] font-semibold text-slate-500">Margin %</label>
             <input
               type="number"
               min="0"
@@ -245,54 +228,30 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
         </div>
+      </div>
 
-        {/* Highlighted Output Card */}
-        <div className="xl:col-span-5 flex flex-col justify-between rounded-2xl border border-indigo-500/25 bg-[#151B33] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
-                Recommended {platform} Price
-              </span>
-              {denom <= 0.08 && (
-                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                  Capped
-                </span>
-              )}
-            </div>
-            <p className="mt-1.5 text-3xl font-extrabold text-white tabular-nums tracking-tight">
+      {/* Emerald Highlighted Result Strip */}
+      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 tabular-nums">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-700">
+            Recommended Price:{' '}
+            <strong className="text-base font-extrabold text-slate-900">
               ₹{recommendedListingPrice.toLocaleString('en-IN')}
-            </p>
-          </div>
-
-          <div className="mt-4 space-y-2 border-t border-white/[0.08] pt-3 text-xs tabular-nums">
-            <div className="flex justify-between text-slate-300">
-              <span>Expected Settlement</span>
-              <span className="font-semibold text-white">{fmtINR(expectedBankSettlement)}</span>
-            </div>
-            <div className="flex justify-between text-slate-400">
-              <span>GST ({gstRate}%) + Buffer</span>
-              <span>
-                −{fmtINR(gstDeduction)} / −{fmtINR(returnBufferReserve)}
-              </span>
-            </div>
-            <div className="flex justify-between text-slate-400">
-              <span>Garment + Pack Cost</span>
-              <span>−{fmtINR(baseUnitCost)}</span>
-            </div>
-            <div className="flex justify-between border-t border-white/[0.08] pt-2.5 text-[13px] font-bold">
-              <span className="text-slate-200">Net Profit / Order</span>
-              <span className={netProfitDelivered >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                {fmtINR(netProfitDelivered)}
-              </span>
-            </div>
-            <div className="flex justify-between text-[11px] text-slate-400">
-              <span>After Buffer Reserve</span>
-              <span className="font-semibold text-indigo-300">
-                {fmtINR(netProfitAfterBuffer)}
-              </span>
-            </div>
-          </div>
+            </strong>
+          </span>
+          {denom <= 0.08 && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+              Capped
+            </span>
+          )}
         </div>
+        <p className="mt-1 text-xs font-semibold text-emerald-700">
+          Net Profit: {netProfitDelivered >= 0 ? `+${fmtINR(netProfitDelivered)}` : fmtINR(netProfitDelivered)}
+          /order ({netMarginPct}% margin)
+        </p>
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          GST −{fmtINR(gstDeduction)} • RTO Buffer −{fmtINR(returnBufferReserve)}
+        </p>
       </div>
     </section>
   );

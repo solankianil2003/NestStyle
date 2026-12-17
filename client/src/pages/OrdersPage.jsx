@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Box,
+  Check,
   CheckCircle2,
   Clock,
   IndianRupee,
@@ -22,11 +23,11 @@ import ReturnStatusModal from '../components/orders/ReturnStatusModal';
 const PLATFORM_FILTERS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const STATUS_PILLS = [
   { id: 'All', label: 'All' },
-  { id: 'Pending', label: 'Pending' },
-  { id: 'Packed/Dispatched', label: 'Packed/Dispatched' },
+  { id: 'Packed/Dispatched', label: 'Dispatched' },
   { id: 'Delivered', label: 'Delivered' },
   { id: 'RTO (Courier Return)', label: 'RTO' },
   { id: 'Customer Return', label: 'Customer Return' },
+  { id: 'Pending', label: 'Pending' },
   { id: 'Cancelled', label: 'Cancelled' },
 ];
 
@@ -55,8 +56,8 @@ function fmtSignedINR(value) {
 function fmtDate(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-IN', {
-    month: 'short',
     day: '2-digit',
+    month: 'short',
     year: 'numeric',
   });
 }
@@ -65,29 +66,33 @@ function getStatusDisplay(status) {
   switch (status) {
     case 'Delivered':
       return {
-        cls: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+        cls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
         Icon: CheckCircle2,
       };
     case 'Packed/Dispatched':
       return {
-        cls: 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300',
+        cls: 'border-indigo-200 bg-indigo-50 text-indigo-700',
         Icon: Truck,
       };
     case 'Pending':
       return {
-        cls: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
+        cls: 'border-amber-200 bg-amber-50 text-amber-700',
         Icon: Clock,
       };
     case 'RTO (Courier Return)':
+      return {
+        cls: 'border-sky-200 bg-sky-50 text-sky-700',
+        Icon: RotateCcw,
+      };
     case 'Customer Return':
       return {
-        cls: 'border-rose-500/30 bg-rose-500/15 text-rose-300',
+        cls: 'border-amber-200 bg-amber-50 text-amber-800',
         Icon: RotateCcw,
       };
     case 'Cancelled':
     default:
       return {
-        cls: 'border-white/[0.08] bg-white/[0.04] text-slate-400',
+        cls: 'border-slate-200 bg-slate-100 text-slate-500',
         Icon: XCircle,
       };
   }
@@ -254,9 +259,9 @@ export default function OrdersPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-white/[0.08] bg-[#111522]">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-400">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
           Loading Daily Orders &amp; Returns...
         </div>
       </div>
@@ -265,101 +270,110 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-5">
-      {/* 1. TOP 4 KPI CARDS WITH TINTED ICON BADGES */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Total Orders &amp; Batches
-              </p>
-              <p className="mt-2 text-2xl sm:text-[26px] font-bold text-white tabular-nums">
-                {summary.totalOrders}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/15 text-fuchsia-400">
-              <Box className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold tabular-nums">
-            <span className="rounded border border-fuchsia-500/25 bg-fuchsia-500/10 px-1.5 py-0.5 text-fuchsia-300">
-              Meesho: {summary.platformBreakdown?.Meesho || 0}
-            </span>
-            <span className="rounded border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-blue-300">
-              FK: {summary.platformBreakdown?.Flipkart || 0}
-            </span>
-            <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-amber-300">
-              AMZ: {summary.platformBreakdown?.Amazon || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                In-Transit / Dispatched
-              </p>
-              <p className="mt-2 text-2xl sm:text-[26px] font-bold text-indigo-400 tabular-nums">
-                {summary.inTransitCount}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/25 bg-indigo-500/15 text-indigo-400">
-              <Truck className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2.5 text-xs font-medium text-slate-400 tabular-nums">
-            Delivered: {summary.deliveredCount} batches
+      {/* Header Row */}
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            Orders &amp; Packing
+          </h2>
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+            Simple product-wise daily order batches with automatic garment and packaging deduction
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Delivered Net Profit
-              </p>
-              <p className="mt-2 text-2xl sm:text-[26px] font-bold text-emerald-400 tabular-nums">
-                {summary.deliveredNetProfit >= 0
-                  ? `+${fmtINR(summary.deliveredNetProfit)}`
-                  : fmtINR(summary.deliveredNetProfit)}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/15 text-emerald-400">
-              <IndianRupee className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2.5 text-xs font-medium text-slate-400 tabular-nums">
-            Exp. Settlement: {fmtINR(summary.totalExpectedSettlement)}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#111522] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                RTO &amp; Return Loss
-              </p>
-              <p className="mt-2 text-2xl sm:text-[26px] font-bold text-rose-400 tabular-nums">
-                −{fmtINR(summary.totalReturnLoss)}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/15 text-rose-400">
-              <RotateCcw className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2.5 text-xs font-medium text-slate-400 tabular-nums">
-            {summary.returnCount} {summary.returnCount === 1 ? 'return' : 'returns'} •{' '}
-            {summary.returnRatePct}% rate
-          </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => openDailyModal('return')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
+            Log Return / RTO
+          </button>
+          <button
+            type="button"
+            onClick={() => openDailyModal('dispatch')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Log Daily Orders
+          </button>
         </div>
       </section>
 
-      {/* 2. COMPACT 2-TIER FILTER & ACTION TOOLBAR */}
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111522] p-3 space-y-3 shadow-[0_8px_24px_rgba(0,0,0,0.3)]">
-        {/* Row 1: Platform Pills + Search + Date Range + Daily Entry CTAs */}
-        <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-          <div className="inline-flex flex-wrap gap-1 self-start rounded-xl border border-white/[0.06] bg-[#0A0D14] p-1">
+      {/* Top 4 KPI Cards */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-500">Total Orders</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+              <Box className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+            {summary.totalOrders}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold tabular-nums">
+            <span className="rounded-full bg-pink-50 border border-pink-200 px-2 py-0.5 text-pink-700">
+              Meesho {summary.platformBreakdown?.Meesho || 0}
+            </span>
+            <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-blue-700">
+              FK {summary.platformBreakdown?.Flipkart || 0}
+            </span>
+            <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-700">
+              AMZ {summary.platformBreakdown?.Amazon || 0}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-500">In-Transit / Dispatched</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+              <Truck className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+            {summary.inTransitCount}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">Auto-deducted from stock</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-500">Delivered Net Profit</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <IndianRupee className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+            {fmtINR(summary.deliveredNetProfit)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">After pack, GST &amp; cost</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-500">RTO &amp; Return Loss</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <RotateCcw className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-rose-600 tabular-nums">
+            {fmtINR(summary.totalReturnLoss)}
+          </p>
+          <div className="mt-1.5">
+            <span className="inline-block rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums">
+              {summary.returnRatePct}% return rate
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* 2-Tier Filter Toolbar */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
             {PLATFORM_FILTERS.map((plat) => (
               <button
                 key={plat}
@@ -367,24 +381,24 @@ export default function OrdersPage() {
                 onClick={() => setPlatformFilter(plat)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                   platformFilter === plat
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {plat}
+                {plat === 'Offline/Other' ? 'Offline' : plat}
               </button>
             ))}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
             <div className="relative flex-1 sm:w-56">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Batch ID, SKU, or product..."
-                className="block w-full rounded-xl border border-white/[0.08] bg-[#0D101B] py-2 pl-9 pr-3 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                placeholder="Search batch ID, design, or size..."
+                className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -394,40 +408,21 @@ export default function OrdersPage() {
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 aria-label="From date"
-                className="block w-full sm:w-[136px] rounded-xl border border-white/[0.08] bg-[#0D101B] px-2.5 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+                className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
               <input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 aria-label="To date"
-                className="block w-full sm:w-[136px] rounded-xl border border-white/[0.08] bg-[#0D101B] px-2.5 py-2 text-xs text-white focus:border-indigo-500/60 focus:outline-none"
+                className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => openDailyModal('return')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-300 hover:bg-rose-500/20 transition-colors"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Log Return / RTO
-              </button>
-              <button
-                type="button"
-                onClick={() => openDailyModal('dispatch')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] hover:bg-indigo-500 transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                Log Daily Orders / Returns
-              </button>
             </div>
           </div>
         </div>
 
-        {/* Row 2: Status Pills with Live Circular Count Badges */}
-        <div className="flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-2.5">
+        {/* Status Pills */}
+        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
           {STATUS_PILLS.map((st) => {
             const active = statusFilter === st.id;
             const count = statusCounts[st.id] ?? 0;
@@ -436,16 +431,16 @@ export default function OrdersPage() {
                 key={st.id}
                 type="button"
                 onClick={() => setStatusFilter(st.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                   active
-                    ? 'border-indigo-500/40 bg-indigo-500/20 text-white shadow-sm'
-                    : 'border-white/[0.06] bg-[#0D101B] text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <span>{st.label}</span>
                 <span
                   className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
-                    active ? 'bg-indigo-500 text-white' : 'bg-white/[0.08] text-slate-300'
+                    active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
                   }`}
                 >
                   {count}
@@ -456,14 +451,16 @@ export default function OrdersPage() {
         </div>
       </section>
 
-      {/* 3. PRODUCT-WISE BATCHES TABLE (DESKTOP) + MOBILE CARDS */}
+      {/* Batches Table (Desktop) + Mobile Cards */}
       {visibleOrders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#111522] p-12 text-center shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400 shadow-[0_0_24px_rgba(99,102,241,0.3)]">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
             <PackageCheck className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-bold text-white">No daily orders or returns logged</h3>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-400">
+          <h3 className="mt-4 text-base font-bold text-slate-900">
+            No daily orders or returns logged
+          </h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
             Enter today&apos;s Meesho, Flipkart, or Amazon product-wise order counts or returns in
             seconds — no AWB or Sub-Order ID required.
           </p>
@@ -471,37 +468,38 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => openDailyModal('dispatch')}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:bg-indigo-500"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" /> Log First Daily Batch
             </button>
             <button
               type="button"
               onClick={() => openDailyModal('return')}
-              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-500/20"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <RotateCcw className="h-4 w-4" /> Log Return / RTO
+              <RotateCcw className="h-4 w-4 text-amber-600" /> Log Return / RTO
             </button>
           </div>
         </div>
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden md:block overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111522] shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-            <div className="overflow-x-auto bg-[#0D101B]">
-              <table className="min-w-full divide-y divide-white/[0.06] text-sm">
-                <thead className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-100 text-xs">
+                <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-5 py-3.5">Date &amp; Batch</th>
                     <th className="px-4 py-3.5">Platform</th>
-                    <th className="px-4 py-3.5">Products &amp; Quantities</th>
-                    <th className="px-4 py-3.5 text-right">Settlement / Cost</th>
-                    <th className="px-4 py-3.5 text-right">Net Profit / Loss</th>
+                    <th className="px-4 py-3.5">Design &amp; Sizes</th>
+                    <th className="px-4 py-3.5">Packing Kit</th>
+                    <th className="px-4 py-3.5 text-right">Payout / Cost</th>
+                    <th className="px-4 py-3.5 text-right">Net Profit</th>
                     <th className="px-4 py-3.5">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05] tabular-nums">
+                <tbody className="divide-y divide-slate-100 tabular-nums">
                   {visibleOrders.map((order) => {
                     const fin = order.financials || {};
                     const totalCost =
@@ -512,22 +510,17 @@ export default function OrdersPage() {
                     const isReturn =
                       order.status === 'RTO (Courier Return)' ||
                       order.status === 'Customer Return';
-                    const packItems = order.consumedPackaging || [];
                     const totalUnits = (order.items || []).reduce(
                       (s, it) => s + (Number(it.quantity) || 0),
                       0
                     );
-                    const rb = order.returnBreakdown;
-                    const hasSplit = rb && Number(rb.totalReturnedQty) > 0;
                     const { cls: statusCls, Icon: StatusIcon } = getStatusDisplay(order.status);
 
                     return (
-                      <tr key={order._id} className="hover:bg-white/[0.025] transition-colors">
+                      <tr key={order._id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-5 py-4 align-top whitespace-nowrap">
-                          <p className="text-xs font-bold text-white">
-                            {fmtDate(order.orderDate)}
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500 mt-0.5">
+                          <p className="font-bold text-slate-900">{fmtDate(order.orderDate)}</p>
+                          <p className="font-mono text-[11px] text-slate-400 mt-0.5">
                             #{order.orderNumber}
                           </p>
                         </td>
@@ -539,66 +532,46 @@ export default function OrdersPage() {
                         <td className="px-4 py-4 align-top">
                           <div className="space-y-1">
                             {(order.items || []).map((it, i) => (
-                              <div key={i} className="flex items-center gap-2 text-xs">
-                                <span className="font-mono font-bold text-white">{it.sku}</span>
-                                <span className="text-slate-400">
-                                  {it.color} • {it.size}
+                              <div key={i} className="text-xs">
+                                <span className="font-semibold text-slate-900">
+                                  {it.productTitle}
                                 </span>
-                                <span className="rounded bg-[#161B2E] px-1.5 py-0.5 text-[11px] font-bold text-indigo-300">
-                                  × {it.quantity}
+                                <span className="block text-[11px] text-slate-500">
+                                  {it.color} • {it.size}: × {it.quantity}
                                 </span>
                               </div>
                             ))}
                           </div>
+                        </td>
 
-                          <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                            <span className="rounded-md border border-white/[0.07] bg-[#161B2E] px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                              {totalUnits} {totalUnits === 1 ? 'pc' : 'pcs'}
+                        <td className="px-4 py-4 align-top whitespace-nowrap">
+                          {isReturn ? (
+                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                              Sunk pack {fmtINR(fin.packagingCostTotal || 0)}
                             </span>
-                            {isReturn ? (
-                              hasSplit ? (
-                                <>
-                                  <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                                    Good: {rb.goodQty} Restocked
-                                  </span>
-                                  {rb.damagedQty > 0 && (
-                                    <span className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
-                                      Damaged: {rb.damagedQty} Loss
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="text-[11px] text-slate-400">
-                                  {order.returnRestocked
-                                    ? 'Good stock restocked'
-                                    : 'Damaged loss logged'}
-                                </span>
-                              )
-                            ) : (
-                              packItems.length > 0 && (
-                                <span className="text-[11px] text-slate-500">
-                                  {packItems.length} kit items auto-deducted
-                                </span>
-                              )
-                            )}
-                          </div>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {totalUnits} {totalUnits === 1 ? 'kit' : 'kits'} •{' '}
+                              {fmtINR(fin.packagingCostTotal || 0)}
+                            </span>
+                          )}
                         </td>
 
                         <td className="px-4 py-4 align-top text-right whitespace-nowrap">
-                          <p className="text-sm font-bold text-white">
+                          <span className="font-bold text-slate-900">
                             {isReturn ? '₹0' : fmtINR(fin.expectedSettlement)}
-                          </p>
-                          <p className="text-xs text-slate-500 mt-0.5">{fmtINR(totalCost)}</p>
+                          </span>
+                          <span className="text-slate-400"> / {fmtINR(totalCost)}</span>
                         </td>
 
                         <td className="px-4 py-4 align-top text-right whitespace-nowrap">
                           <span
-                            className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                               order.status === 'Cancelled'
-                                ? 'bg-white/[0.06] text-slate-400'
+                                ? 'bg-slate-100 text-slate-500'
                                 : net >= 0
-                                  ? 'bg-emerald-500 text-slate-950'
-                                  : 'bg-rose-500 text-white'
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-rose-600 text-white'
                             }`}
                           >
                             {fmtSignedINR(net)}
@@ -607,10 +580,10 @@ export default function OrdersPage() {
 
                         <td className="px-4 py-4 align-top whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${statusCls}`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusCls}`}
                           >
-                            <StatusIcon className="h-3.5 w-3.5 shrink-0" />
-                            {order.status}
+                            <StatusIcon className="h-3 w-3 shrink-0" />
+                            {order.status === 'Packed/Dispatched' ? 'Dispatched' : order.status}
                           </span>
                         </td>
 
@@ -620,7 +593,7 @@ export default function OrdersPage() {
                               <button
                                 type="button"
                                 onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25"
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                               >
                                 <Truck className="h-3 w-3" /> Dispatch
                               </button>
@@ -630,9 +603,9 @@ export default function OrdersPage() {
                               <button
                                 type="button"
                                 onClick={() => handleQuickStatus(order, 'Delivered')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                               >
-                                Mark Delivered
+                                <Check className="h-3 w-3" /> Mark Delivered
                               </button>
                             )}
                             {!isReturn && order.status !== 'Cancelled' && (
@@ -645,9 +618,9 @@ export default function OrdersPage() {
                                       targetStatus: 'RTO (Courier Return)',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
                                 >
-                                  Mark RTO
+                                  RTO
                                 </button>
                                 <button
                                   type="button"
@@ -657,23 +630,28 @@ export default function OrdersPage() {
                                       targetStatus: 'Customer Return',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
                                 >
                                   Return
                                 </button>
                               </>
                             )}
+                            {order.status === 'Delivered' && (
+                              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500">
+                                {order.settlementStatus === 'Settled'
+                                  ? 'Settled'
+                                  : 'Pending Payout'}
+                              </span>
+                            )}
                             {isReturn && (
-                              <span className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#161B2E] px-2.5 py-1 text-[11px] font-medium text-slate-300">
-                                {order.returnRestocked
-                                  ? 'Restocked • Loss Logged'
-                                  : 'Damaged • Loss Logged'}
+                              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                {order.returnRestocked ? 'Restocked' : 'In QC Queue'}
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => handleDeleteOrder(order)}
-                              className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-400 hover:bg-rose-500/20"
+                              className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                               title="Delete Entry"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -695,114 +673,79 @@ export default function OrdersPage() {
               const net = Number(fin.netProfit) || 0;
               const isReturn =
                 order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
-              const rb = order.returnBreakdown;
-              const hasSplit = rb && Number(rb.totalReturnedQty) > 0;
               const { cls: statusCls, Icon: StatusIcon } = getStatusDisplay(order.status);
 
               return (
                 <div
                   key={order._id}
-                  className="rounded-2xl border border-white/[0.08] bg-[#111522] p-4 shadow-sm space-y-3"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-slate-900">
                           {fmtDate(order.orderDate)}
                         </span>
                         <PlatformBadge platform={order.platform} />
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
                         #{order.orderNumber}
                       </p>
                     </div>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusCls}`}
                     >
-                      <StatusIcon className="h-3 w-3" />
-                      {order.status}
+                      <StatusIcon className="h-3 w-3 shrink-0" />
+                      {order.status === 'Packed/Dispatched' ? 'Dispatched' : order.status}
                     </span>
                   </div>
 
-                  <div className="rounded-xl border border-white/[0.06] bg-[#0D101B] p-3 text-xs space-y-1.5">
+                  <div className="space-y-1 text-xs">
                     {(order.items || []).map((it, idx) => (
-                      <div key={idx} className="flex justify-between">
-                        <span className="font-mono font-semibold text-white">{it.sku}</span>
-                        <span className="text-slate-400">
-                          {it.color} • {it.size} × {it.quantity}
-                        </span>
-                      </div>
+                      <p key={idx} className="font-semibold text-slate-800">
+                        {it.productTitle} ({it.color} • {it.size}) × {it.quantity}
+                      </p>
                     ))}
-                    {isReturn && hasSplit && (
-                      <div className="pt-1 border-t border-white/[0.05] flex flex-wrap gap-1.5 text-[11px]">
-                        <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-300">
-                          Good: {rb.goodQty} Restocked
-                        </span>
-                        {rb.damagedQty > 0 && (
-                          <span className="rounded border border-rose-500/25 bg-rose-500/10 px-1.5 py-0.5 font-semibold text-rose-300">
-                            Damaged: {rb.damagedQty} Loss
-                          </span>
-                        )}
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="text-slate-400">
-                      Settle:{' '}
-                      <strong className="text-white">
-                        {isReturn ? '₹0' : fmtINR(fin.expectedSettlement)}
-                      </strong>
+                  <div className="flex items-center justify-between text-xs tabular-nums pt-1 border-t border-slate-100">
+                    <span className="text-slate-500">
+                      Payout: {isReturn ? '₹0' : fmtINR(fin.expectedSettlement)}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        order.status === 'Cancelled'
-                          ? 'bg-white/[0.06] text-slate-400'
-                          : net >= 0
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-rose-500 text-white'
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        net >= 0 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
                       }`}
                     >
                       {fmtSignedINR(net)}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 border-t border-white/[0.07] pt-2.5">
+                  <div className="flex flex-wrap justify-end gap-1.5">
                     {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
                       <button
                         type="button"
                         onClick={() => handleQuickStatus(order, 'Delivered')}
-                        className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400"
+                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
                       >
                         Mark Delivered
                       </button>
                     )}
                     {!isReturn && order.status !== 'Cancelled' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
-                          }
-                          className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300"
-                        >
-                          Mark RTO
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReturnContext({ order, targetStatus: 'Customer Return' })
-                          }
-                          className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300"
-                        >
-                          Return
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
+                        }
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
+                      >
+                        RTO / Return
+                      </button>
                     )}
                     <button
                       type="button"
                       onClick={() => handleDeleteOrder(order)}
-                      className="ml-auto rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
                     >
                       Delete
                     </button>
