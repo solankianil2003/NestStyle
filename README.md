@@ -12,7 +12,8 @@ A full-stack inventory, micro-packaging, daily order dispatch, return QC hold qu
 - **Return QC & Wash Queue (`/return-qc`):** Returned and RTO garments are held in inspection/wash queues instead of blindly returning to sellable stock. Staff/owners explicitly approve pieces via **Add to Stock**, **Move to Wash**, **Washed & Add to Stock**, or **Mark Damaged**.
 - **30-Second Daily Orders & Returns (`/orders`):** Log daily product-wise order counts without mandatory AWB, Sub-Order ID, or customer fields. Automatic stock & packaging deduction with compensating rollback safety.
 - **Expenses & Bank Settlements (`/expenses`):** Log supplier bills, packaging purchases, ads, transport, and GST Input Tax Credit (ITC), and reconcile marketplace NEFT payouts against unsettled delivered orders with full revert support.
-- **Interactive Seller Guide (`/guide`) & Settings (`/settings`):** Bilingual (Hinglish & English) onboarding guide, GSTIN state detection, global packaging/return buffer rules, account password management, and a built-in sandboxed Demo Seller login.
+- **Interactive Seller Guide (`/guide`) & Settings (`/settings`):** Plain-language onboarding guide, 11-language UI support, GSTIN state detection, global packaging/return buffer rules, account password management, and a built-in sandboxed Demo Seller login.
+- **Multi-Language Support (11 Languages, Client-Side Lazy-Loaded):** Simple English (`en` default), Hinglish (`hinglish`), Hindi (`hi`), Gujarati (`gu`), Marathi (`mr`), Kannada (`kn`), Tamil (`ta`), Telugu (`te`), Bengali (`bn`), Punjabi (`pa`), and Malayalam (`ml`), with persisted selection under `localStorage` (`${storagePrefix}_lang`) and on-demand Indic Google Font loading.
 
 ---
 
@@ -107,6 +108,18 @@ cd client
 npm run lint
 npm run build
 ```
+
+---
+
+## Multi-Language (i18n) Support
+
+UI translations are strictly client-side under [`client/src/i18n/`](client/src/i18n/languages.js) so API payloads and MongoDB enum strings remain unchanged:
+
+- `client/src/i18n/languages.js`: Language registry (`code`, `nativeLabel`, `englishLabel`, `hubNote`, `fontFamily`, `googleFontParam`).
+- `client/src/i18n/locales/en.js`: Default Simple English source-of-truth locale (statically bundled).
+- `client/src/i18n/locales/{hinglish,hi,gu,mr,kn,ta,te,bn,pa,ml}.js`: Lazy-loaded locale chunks.
+
+To add another language, append its entry in `languages.js`, add `<code>.js` matching `locales/en.js` keys (keeping `{{var}}` placeholders intact), and add its dynamic `import()` mapping in `LanguageContext.jsx`.
 
 ---
 

@@ -201,10 +201,11 @@ async function seedDemoWorkspace(user, options = {}) {
   const vL = trackPant.variants[1];
   const vXL = trackPant.variants[2];
 
-  const [settledOrder, unsettledOrder, returnOrder] = await Order.insertMany([
+  const [meeshoOrder, flipkartOrder, returnOrder] = await Order.insertMany([
     {
       user: user._id,
       orderNumber: 'MEE-DEMO-01',
+      entryMode: 'daily-dispatch',
       platform: 'Meesho',
       orderDate: d1,
       items: [
@@ -228,22 +229,23 @@ async function seedDemoWorkspace(user, options = {}) {
         { packagingItem: thankCard._id, name: thankCard.name, quantity: 10, unitCostAtSale: 1.1 },
       ],
       financials: {
-        sellingPrice: 3190,
-        expectedSettlement: 2980,
-        actualSettlement: 2980,
-        gstAmount: 142,
+        sellingPrice: 0,
+        expectedSettlement: 0,
+        actualSettlement: 0,
+        gstAmount: 0,
         productCostTotal: 1700,
         packagingCostTotal: 74,
         returnPenaltyFee: 0,
-        netProfit: 1064,
+        netProfit: 0,
       },
       status: 'Delivered',
       stockDeducted: true,
-      settlementStatus: 'Settled',
+      settlementStatus: 'Unsettled',
     },
     {
       user: user._id,
       orderNumber: 'FLK-DEMO-02',
+      entryMode: 'daily-dispatch',
       platform: 'Flipkart',
       orderDate: d2,
       items: [
@@ -267,14 +269,14 @@ async function seedDemoWorkspace(user, options = {}) {
         { packagingItem: thankCard._id, name: thankCard.name, quantity: 6, unitCostAtSale: 1.1 },
       ],
       financials: {
-        sellingPrice: 1980,
-        expectedSettlement: 1788,
+        sellingPrice: 0,
+        expectedSettlement: 0,
         actualSettlement: 0,
-        gstAmount: 90,
+        gstAmount: 0,
         productCostTotal: 1020,
         packagingCostTotal: 45.6,
         returnPenaltyFee: 0,
-        netProfit: 632.4,
+        netProfit: 0,
       },
       status: 'Delivered',
       stockDeducted: true,
@@ -283,6 +285,7 @@ async function seedDemoWorkspace(user, options = {}) {
     {
       user: user._id,
       orderNumber: 'RET-MEE-DEMO-03',
+      entryMode: 'daily-return',
       platform: 'Meesho',
       orderDate: d3,
       items: [
@@ -304,8 +307,8 @@ async function seedDemoWorkspace(user, options = {}) {
         gstAmount: 0,
         productCostTotal: 340,
         packagingCostTotal: 14.8,
-        returnPenaltyFee: 145,
-        netProfit: -159.8,
+        returnPenaltyFee: 0,
+        netProfit: 0,
       },
       status: 'Customer Return',
       stockDeducted: true,
@@ -405,23 +408,30 @@ async function seedDemoWorkspace(user, options = {}) {
     },
   ]);
 
-  await Settlement.create({
-    user: user._id,
-    platform: 'Meesho',
-    settlementRef: 'UTR-HDFC263509184',
-    settlementDate: d2,
-    totalAmount: 2980,
-    tdsDeducted: 32,
-    adsOrPenaltyDeduction: 0,
-    linkedOrders: [
-      {
-        order: settledOrder._id,
-        orderNumber: settledOrder.orderNumber,
-        settledAmount: 2980,
-      },
-    ],
-    notes: 'Demo reconciled Meesho payout',
-  });
+  await Settlement.insertMany([
+    {
+      user: user._id,
+      platform: 'Meesho',
+      settlementRef: 'UTR-HDFC263509184',
+      settlementDate: d2,
+      totalAmount: 3150,
+      tdsDeducted: 32,
+      adsOrPenaltyDeduction: 0,
+      linkedOrders: [],
+      notes: 'Weekly Meesho lump-sum NEFT payout',
+    },
+    {
+      user: user._id,
+      platform: 'Flipkart',
+      settlementRef: 'UTR-ICIC263518420',
+      settlementDate: d3,
+      totalAmount: 1920,
+      tdsDeducted: 20,
+      adsOrPenaltyDeduction: 0,
+      linkedOrders: [],
+      notes: 'Weekly Flipkart lump-sum bank payout',
+    },
+  ]);
 
   await StockMovement.insertMany([
     {
@@ -450,12 +460,12 @@ async function seedDemoWorkspace(user, options = {}) {
       balanceAfter: 54,
       unitCost: 170,
       sizeBreakdown: 'L: -10',
-      note: `Order #${settledOrder.orderNumber} (Meesho)`,
+      note: `Order #${meeshoOrder.orderNumber} (Meesho)`,
     },
   ]);
 
   void tapeRoll;
-  void unsettledOrder;
+  void flipkartOrder;
   return { seeded: true };
 }
 

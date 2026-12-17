@@ -124,6 +124,7 @@ router.patch('/:id/resolve', async (req, res, next) => {
         itemType: 'ProductVariant',
         itemName: `${product.title} (${variant.color} / ${variant.size})`,
         skuOrCategory: variant.sku,
+        color: variant.color || hold.color || '',
         changeType: 'Return Restock',
         delta: resolveQty,
         balanceAfter: variant.stock,

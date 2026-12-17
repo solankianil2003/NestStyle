@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Landmark, Loader2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Landmark, Loader2, X } from 'lucide-react';
 import api, { extractApiError } from '../../lib/api';
+import { useLanguage } from '../../hooks/useLanguage';
+import InfoTooltip from '../ui/InfoTooltip';
 
 const PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -9,6 +11,7 @@ function round2(n) {
 }
 
 export default function SettlementModal({ isOpen, initialPreselect, onClose, onSave }) {
+  const { t, tEnum } = useLanguage();
   const today = new Date().toISOString().slice(0, 10);
 
   const [platform, setPlatform] = useState('Meesho');
@@ -22,6 +25,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
   const [unsettledOrders, setUnsettledOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [selectedMap, setSelectedMap] = useState({});
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,11 +45,13 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
     setTdsDeducted('0');
     setAdsOrPenaltyDeduction('0');
     setNotes('');
-    setSelectedMap(initialPreselect?.selectedMap || {});
+    const preMap = initialPreselect?.selectedMap || {};
+    setSelectedMap(preMap);
+    setShowOptionalDetails(Object.keys(preMap).length > 0);
   }, [isOpen, initialPreselect]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !showOptionalDetails) return undefined;
     const targetOpenPlat = initialPreselect?.platform || 'Meesho';
     if (!userChangedPlatformRef.current && platform !== targetOpenPlat) {
       return undefined;
@@ -68,7 +74,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
     return () => {
       active = false;
     };
-  }, [isOpen, platform, initialPreselect]);
+  }, [isOpen, showOptionalDetails, platform, initialPreselect]);
 
   if (!isOpen) return null;
 
@@ -126,13 +132,9 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
     e.preventDefault();
     setError('');
 
-    if (!settlementRef.trim()) {
-      setError('Bank UTR / Reference ID is required.');
-      return;
-    }
     const amt = Number(totalAmount);
     if (totalAmount === '' || !Number.isFinite(amt)) {
-      setError('Bank credited amount is required.');
+      setError(t('modals.settlement.errAmountReq'));
       return;
     }
 
@@ -153,7 +155,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
       });
       onClose();
     } catch (err) {
-      setError(extractApiError(err, 'Failed to record bank settlement.'));
+      setError(extractApiError(err, t('modals.settlement.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -171,15 +173,14 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               <Landmark className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Record Marketplace Bank Payout</h3>
-              <p className="text-xs text-slate-500">
-                Link settled orders to reconcile actual bank payout vs expected settlement.
-              </p>
+              <h3 className="text-lg font-bold text-slate-900">{t('modals.settlement.title')}</h3>
+              <p className="text-xs text-slate-500">{t('modals.settlement.subtitle')}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -195,7 +196,9 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Platform *</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.settlement.platformLabel')}
+              </label>
               <select
                 value={platform}
                 onChange={(e) => {
@@ -207,7 +210,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               >
                 {PLATFORMS.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {tEnum('platform', p)}
                   </option>
                 ))}
               </select>
@@ -215,20 +218,8 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Bank UTR / Payout Ref *
+                {t('modals.settlement.payoutDateLabel')}
               </label>
-              <input
-                type="text"
-                value={settlementRef}
-                onChange={(e) => setSettlementRef(e.target.value)}
-                placeholder="e.g. UTR20261216991"
-                required
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Payout Date</label>
               <input
                 type="date"
                 value={settlementDate}
@@ -239,170 +230,219 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Bank Credited Amount (₹) *
+                {t('modals.settlement.bankAmountLabel')}
               </label>
               <input
                 type="number"
                 step="0.01"
                 value={totalAmount}
                 onChange={(e) => setTotalAmount(e.target.value)}
-                placeholder="e.g. 4250"
+                placeholder={t('modals.settlement.bankAmountPlaceholder')}
                 required
                 className={`${inputCls} font-bold tabular-nums`}
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                TDS / TCS Deducted (₹)
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-700">
+                <span>{t('modals.settlement.utrOptionalLabel')}</span>
+                <InfoTooltip text={t('tooltips.utr')} />
               </label>
               <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={tdsDeducted}
-                onChange={(e) => setTdsDeducted(e.target.value)}
-                className={`${inputCls} tabular-nums`}
+                type="text"
+                value={settlementRef}
+                onChange={(e) => setSettlementRef(e.target.value)}
+                placeholder={t('modals.settlement.utrPlaceholder')}
+                className={inputCls}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Ads / Penalty Deduction (₹)
+                {t('modals.settlement.notesLabel')}
               </label>
               <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={adsOrPenaltyDeduction}
-                onChange={(e) => setAdsOrPenaltyDeduction(e.target.value)}
-                className={`${inputCls} tabular-nums`}
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t('modals.settlement.notesPlaceholder')}
+                className={inputCls}
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  Link Unsettled {platform} Orders ({selectedIds.length} selected)
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Select orders covered in this payout to reconcile actual settlement &amp; net
-                  profit.
-                </p>
-              </div>
-              {unsettledOrders.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleToggleAll}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  {selectedIds.length === unsettledOrders.length ? 'Deselect All' : 'Select All'}
-                </button>
+          {/* Collapsed Optional Details (TDS, Ads/Penalty & Optional Order Linking) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70">
+            <button
+              type="button"
+              onClick={() => setShowOptionalDetails((prev) => !prev)}
+              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-700 hover:text-slate-900"
+            >
+              <span>{t('modals.settlement.optionalDetailsToggle')}</span>
+              {showOptionalDetails ? (
+                <ChevronUp className="h-4 w-4 text-slate-500" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-slate-500" />
               )}
-            </div>
+            </button>
 
-            {loadingOrders ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-emerald-600" /> Loading unsettled
-                orders...
-              </div>
-            ) : unsettledOrders.length === 0 ? (
-              <p className="text-xs text-slate-500 italic py-2">
-                No unsettled {platform} orders found. You can still record an unlinked bank payout.
-              </p>
-            ) : (
-              <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-                {unsettledOrders.map((ord) => {
-                  const checked = selectedMap[ord._id] !== undefined;
-                  return (
-                    <div
-                      key={ord._id}
-                      className={`flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs ${
-                        checked ? 'bg-emerald-50/70' : ''
-                      }`}
-                    >
-                      <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleOrder(ord)}
-                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                        />
-                        <div className="min-w-0">
-                          <span className="font-mono font-bold text-slate-900">
-                            #{ord.orderNumber}
-                          </span>
-                          <span className="ml-2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                            {ord.status}
-                          </span>
-                          <span className="ml-2 text-slate-500 tabular-nums">
-                            Exp: ₹{Number(ord.financials?.expectedSettlement || 0).toFixed(2)}
-                          </span>
-                        </div>
-                      </label>
+            {showOptionalDetails && (
+              <div className="border-t border-slate-200 p-4 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="flex items-center gap-1 text-xs font-semibold text-slate-700">
+                      <span>{t('modals.settlement.tdsLabel')}</span>
+                      <InfoTooltip text={t('tooltips.tds')} />
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={tdsDeducted}
+                      onChange={(e) => setTdsDeducted(e.target.value)}
+                      className={`${inputCls} tabular-nums`}
+                    />
+                  </div>
 
-                      {checked && (
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-slate-500">Settled ₹</span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={selectedMap[ord._id]}
-                            onChange={(e) =>
-                              setSelectedMap((prev) => ({ ...prev, [ord._id]: e.target.value }))
-                            }
-                            className="w-24 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 tabular-nums"
-                          />
-                        </div>
-                      )}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      {t('modals.settlement.adsPenaltyLabel')}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={adsOrPenaltyDeduction}
+                      onChange={(e) => setAdsOrPenaltyDeduction(e.target.value)}
+                      className={`${inputCls} tabular-nums`}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {t('modals.settlement.linkOrdersTitle', {
+                          platform: tEnum('platform', platform),
+                          count: selectedIds.length,
+                        })}
+                      </h4>
+                      <p className="text-xs text-slate-500">{t('modals.settlement.linkOrdersSub')}</p>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    {unsettledOrders.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleToggleAll}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        {selectedIds.length === unsettledOrders.length
+                          ? t('modals.settlement.deselectAll')
+                          : t('modals.settlement.selectAll')}
+                      </button>
+                    )}
+                  </div>
 
-            {selectedIds.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs tabular-nums">
-                <div className="space-y-0.5">
-                  <p className="text-slate-700">
-                    Selected Orders Sum:{' '}
-                    <strong className="text-slate-900">₹{linkedOrdersSum.toFixed(2)}</strong>
-                  </p>
-                  {totalAmount !== '' && (
-                    <p
-                      className={`font-semibold ${
-                        Math.abs(variance) <= 1 ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
-                    >
-                      Variance (Bank+TDS+Ads vs Orders):{' '}
-                      {variance >= 0
-                        ? `+₹${variance.toFixed(2)}`
-                        : `-₹${Math.abs(variance).toFixed(2)}`}
+                  {loadingOrders ? (
+                    <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />{' '}
+                      {t('modals.settlement.loadingOrders')}
+                    </div>
+                  ) : unsettledOrders.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic py-2">
+                      {t('modals.settlement.noUnsettledOrders', {
+                        platform: tEnum('platform', platform),
+                      })}
                     </p>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                      {unsettledOrders.map((ord) => {
+                        const checked = selectedMap[ord._id] !== undefined;
+                        return (
+                          <div
+                            key={ord._id}
+                            className={`flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs ${
+                              checked ? 'bg-emerald-50/70' : ''
+                            }`}
+                          >
+                            <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleOrder(ord)}
+                                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                              />
+                              <div className="min-w-0">
+                                <span className="font-mono font-bold text-slate-900">
+                                  #{ord.orderNumber}
+                                </span>
+                                <span className="ml-2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                  {tEnum('orderStatus', ord.status)}
+                                </span>
+                                <span className="ml-2 text-slate-500 tabular-nums">
+                                  {t('modals.settlement.expectedShort', {
+                                    amount: Number(ord.financials?.expectedSettlement || 0).toFixed(2),
+                                  })}
+                                </span>
+                              </div>
+                            </label>
+
+                            {checked && (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-slate-500">
+                                  {t('modals.settlement.settledShort')}
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={selectedMap[ord._id]}
+                                  onChange={(e) =>
+                                    setSelectedMap((prev) => ({ ...prev, [ord._id]: e.target.value }))
+                                  }
+                                  className="w-24 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 tabular-nums"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedIds.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs tabular-nums">
+                      <div className="space-y-0.5">
+                        <p className="text-slate-700">
+                          {t('modals.settlement.selectedSum')}{' '}
+                          <strong className="text-slate-900">₹{linkedOrdersSum.toFixed(2)}</strong>
+                        </p>
+                        {totalAmount !== '' && (
+                          <p
+                            className={`font-semibold ${
+                              Math.abs(variance) <= 1 ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {t('modals.settlement.varianceLabel')}{' '}
+                            {variance >= 0
+                              ? `+₹${variance.toFixed(2)}`
+                              : `-₹${Math.abs(variance).toFixed(2)}`}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleApplySumToBankAmount}
+                        className="w-full sm:w-auto justify-center inline-flex items-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        {t('modals.settlement.useSumBtn')}
+                      </button>
+                    </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleApplySumToBankAmount}
-                  className="w-full sm:w-auto justify-center inline-flex items-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                >
-                  Use Sum as Bank Amount
-                </button>
               </div>
             )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Weekly settlement remarks"
-              className={inputCls}
-            />
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
@@ -411,7 +451,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -419,7 +459,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Record Bank Payout
+              {t('modals.settlement.saveBtn')}
             </button>
           </div>
         </form>

@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 const PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -34,6 +35,7 @@ export default function OrderModal({
   onSaveDispatch,
   onSaveReturn,
 }) {
+  const { t, tEnum } = useLanguage();
   const today = new Date().toISOString().slice(0, 10);
 
   const [mode, setMode] = useState(initialMode);
@@ -45,6 +47,7 @@ export default function OrderModal({
 
   const [returnType, setReturnType] = useState('RTO');
   const [penaltyFeePerUnit, setPenaltyFeePerUnit] = useState('0');
+  const [showReturnPenalty, setShowReturnPenalty] = useState(false);
   const [returnRows, setReturnRows] = useState([]);
 
   const [error, setError] = useState('');
@@ -75,6 +78,7 @@ export default function OrderModal({
     setSelectedRecipeId(pickDefaultRecipeId('Meesho'));
     setReturnType('RTO');
     setPenaltyFeePerUnit('0');
+    setShowReturnPenalty(false);
 
     const firstProd = products[0];
     const firstVar = firstProd?.variants?.[0];
@@ -84,7 +88,6 @@ export default function OrderModal({
           productId: firstProd._id,
           variantId: firstVar._id,
           quantity: 1,
-          expectedPayoutPerUnit: '0',
         },
       ]);
       setReturnRows([
@@ -115,26 +118,15 @@ export default function OrderModal({
   const dispatchSummary = useMemo(() => {
     let totalUnits = 0;
     let garmentCost = 0;
-    let totalSettlement = 0;
-    let totalGst = 0;
-    let hasPayoutEntered = false;
     const parts = [];
 
     for (const row of dispatchRows) {
       const prod = productMap.get(row.productId);
       const v = prod?.variants?.find((x) => x._id === row.variantId);
       const qty = Math.max(0, Number(row.quantity) || 0);
-      const payout = Math.max(0, Number(row.expectedPayoutPerUnit) || 0);
-      if (payout > 0) hasPayoutEntered = true;
-      const gstPct = Number(prod?.gstPct ?? 5);
-      const lineSettle = round2(qty * payout);
-      const lineGst =
-        gstPct > 0 && lineSettle > 0 ? round2((lineSettle * gstPct) / (100 + gstPct)) : 0;
 
       totalUnits += qty;
       garmentCost = round2(garmentCost + qty * (Number(v?.costPrice) || 0));
-      totalSettlement = round2(totalSettlement + lineSettle);
-      totalGst = round2(totalGst + lineGst);
 
       if (v && qty > 0) {
         parts.push(`${qty} ${v.color} ${v.size}`);
@@ -142,16 +134,11 @@ export default function OrderModal({
     }
 
     const totalPackCost = round2(totalUnits * packCostPerOrder);
-    const netProfit = round2(totalSettlement - totalGst - garmentCost - totalPackCost);
 
     return {
       totalUnits,
       garmentCost,
       totalPackCost,
-      totalSettlement,
-      totalGst,
-      hasPayoutEntered,
-      netProfit,
       breakdownText: parts.join(' + ') || 'Select products above',
     };
   }, [dispatchRows, productMap, packCostPerOrder]);
@@ -204,11 +191,7 @@ export default function OrderModal({
 
   const handleReturnTypeChange = (nextType) => {
     setReturnType(nextType);
-    if (nextType === 'RTO') {
-      setPenaltyFeePerUnit('0');
-    } else {
-      setPenaltyFeePerUnit('145');
-    }
+    setPenaltyFeePerUnit('0');
   };
 
   const addDispatchRow = () => {
@@ -221,7 +204,6 @@ export default function OrderModal({
         productId: firstProd._id,
         variantId: firstVar._id,
         quantity: 1,
-        expectedPayoutPerUnit: '0',
       },
     ]);
   };
@@ -285,16 +267,16 @@ export default function OrderModal({
 
     if (mode === 'dispatch') {
       if (dispatchRows.length === 0) {
-        setError('Add at least one product SKU row to dispatch.');
+        setError(t('modals.order.errAddDispatchRow'));
         return;
       }
       for (const row of dispatchRows) {
         if (!row.productId || !row.variantId) {
-          setError('Please select a valid Product and color/size variant for every row.');
+          setError(t('modals.order.errSelectVariant'));
           return;
         }
         if ((Number(row.quantity) || 0) < 1) {
-          setError('Order quantity must be at least 1.');
+          setError(t('modals.order.errDispatchQty'));
           return;
         }
       }
@@ -305,20 +287,15 @@ export default function OrderModal({
           platform,
           orderDate: entryDate,
           packingRecipeId: selectedRecipeId || 'none',
-          items: dispatchRows.map((r) => {
-            const prod = productMap.get(r.productId);
-            return {
-              productId: r.productId,
-              variantId: r.variantId,
-              quantity: Number(r.quantity),
-              expectedPayoutPerUnit: Math.max(0, Number(r.expectedPayoutPerUnit) || 0),
-              gstPct: Number(prod?.gstPct ?? 5),
-            };
-          }),
+          items: dispatchRows.map((r) => ({
+            productId: r.productId,
+            variantId: r.variantId,
+            quantity: Number(r.quantity),
+          })),
         });
         onClose();
       } catch (err) {
-        setError(err?.response?.data?.error || err?.message || 'Failed to save daily dispatch.');
+        setError(err?.response?.data?.error || err?.message || t('modals.order.saveDispatchFailed'));
       } finally {
         setSaving(false);
       }
@@ -326,16 +303,16 @@ export default function OrderModal({
     }
 
     if (returnRows.length === 0) {
-      setError('Add at least one returned product row.');
+      setError(t('modals.order.errAddReturnRow'));
       return;
     }
     for (const row of returnRows) {
       if (!row.productId || !row.variantId) {
-        setError('Please select a valid Product and color/size variant for every row.');
+        setError(t('modals.order.errSelectVariant'));
         return;
       }
       if ((Number(row.qty) || 0) < 1) {
-        setError('Returned quantity must be at least 1.');
+        setError(t('modals.order.errReturnQty'));
         return;
       }
     }
@@ -362,7 +339,7 @@ export default function OrderModal({
       });
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to log daily returns.');
+      setError(err?.response?.data?.error || err?.message || t('modals.order.saveReturnFailed'));
     } finally {
       setSaving(false);
     }
@@ -382,18 +359,17 @@ export default function OrderModal({
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Daily Orders &amp; Returns Entry
+                {t('modals.order.title')}
               </h3>
               <p className="text-xs text-slate-500">
-                Log today&apos;s total product counts — no AWB, Sub-Order ID, or customer details
-                needed.
+                {t('modals.order.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t('common.closeModal')}
             className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
@@ -415,8 +391,8 @@ export default function OrderModal({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Plus className="h-4 w-4" />
-              Today&apos;s Orders (Dispatch)
+              <Plus className="h-4 w-4 shrink-0" />
+              {t('modals.order.modeDispatch')}
             </button>
             <button
               type="button"
@@ -430,8 +406,8 @@ export default function OrderModal({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <RotateCcw className="h-4 w-4" />
-              Today&apos;s Returns &amp; RTO
+              <RotateCcw className="h-4 w-4 shrink-0" />
+              {t('modals.order.modeReturn')}
             </button>
           </div>
 
@@ -443,13 +419,15 @@ export default function OrderModal({
 
           {products.length === 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              Add at least one Garment Design in Inventory before logging daily orders or returns.
+              {t('modals.order.needProductFirst')}
             </div>
           ) : mode === 'dispatch' ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Platform *</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {t('modals.order.platformLabel')}
+                  </label>
                   <select
                     value={platform}
                     onChange={(e) => handlePlatformChange(e.target.value)}
@@ -457,7 +435,7 @@ export default function OrderModal({
                   >
                     {PLATFORMS.map((p) => (
                       <option key={p} value={p}>
-                        {p}
+                        {tEnum('platform', p)}
                       </option>
                     ))}
                   </select>
@@ -465,7 +443,7 @@ export default function OrderModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Dispatch Date *
+                    {t('modals.order.dispatchDateLabel')}
                   </label>
                   <input
                     type="date"
@@ -477,7 +455,9 @@ export default function OrderModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Packing Kit</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {t('modals.order.packingKitLabel')}
+                  </label>
                   <select
                     value={selectedRecipeId}
                     onChange={(e) => setSelectedRecipeId(e.target.value)}
@@ -485,25 +465,28 @@ export default function OrderModal({
                   >
                     {platformRecipes.map((r) => (
                       <option key={r._id} value={r._id}>
-                        {r.name} (₹{Number(r.totalPackagingCostPerOrder || 0).toFixed(2)}/pc)
+                        {t('modals.order.kitOption', {
+                          name: r.name,
+                          cost: Number(r.totalPackagingCostPerOrder || 0).toFixed(2),
+                        })}
                       </option>
                     ))}
-                    <option value="none">No Packing Kit (₹0)</option>
+                    <option value="none">{t('modals.order.noKitOption')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                    Product-Wise Today&apos;s Order Count
+                    {t('modals.order.productOrderCountTitle')}
                   </h4>
                   <button
                     type="button"
                     onClick={addDispatchRow}
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Design / Size
+                    <Plus className="h-3.5 w-3.5" /> {t('modals.order.addDesignSizeBtn')}
                   </button>
                 </div>
 
@@ -516,9 +499,9 @@ export default function OrderModal({
                         key={idx}
                         className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 gap-2.5 sm:grid-cols-12 items-end"
                       >
-                        <div className="sm:col-span-4">
+                        <div className="sm:col-span-5">
                           <label className="block text-[11px] font-medium text-slate-500">
-                            Design / Product
+                            {t('modals.order.designProductLabel')}
                           </label>
                           <select
                             value={row.productId}
@@ -537,7 +520,7 @@ export default function OrderModal({
 
                         <div className="sm:col-span-4">
                           <label className="block text-[11px] font-medium text-slate-500">
-                            Color &amp; Size
+                            {t('modals.order.colorSizeLabel')}
                           </label>
                           <select
                             value={row.variantId}
@@ -548,71 +531,50 @@ export default function OrderModal({
                           >
                             {variants.map((v) => (
                               <option key={v._id} value={v._id}>
-                                {v.color} • {v.size} (Stock: {v.stock})
+                                {v.color} • {v.size} ({t('modals.order.stockTag', { stock: v.stock })})
                               </option>
                             ))}
                           </select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 sm:col-span-3">
-                          <div>
-                            <label className="block text-[11px] font-medium text-slate-500">
-                              Qty
-                            </label>
-                            <div className="mt-1 flex items-center rounded-lg border border-slate-200 bg-white">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateDispatchRow(idx, {
-                                    quantity: Math.max(1, (Number(row.quantity) || 1) - 1),
-                                  })
-                                }
-                                className="px-2 py-2 text-slate-500 hover:text-slate-900"
-                              >
-                                <Minus className="h-3 w-3" />
-                              </button>
-                              <input
-                                type="number"
-                                min="1"
-                                value={row.quantity}
-                                onChange={(e) =>
-                                  updateDispatchRow(idx, {
-                                    quantity: Math.max(1, Number(e.target.value) || 1),
-                                  })
-                                }
-                                className="w-full bg-transparent text-center text-xs font-bold text-slate-900 tabular-nums focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateDispatchRow(idx, {
-                                    quantity: (Number(row.quantity) || 0) + 1,
-                                  })
-                                }
-                                className="px-2 py-2 text-slate-500 hover:text-slate-900"
-                              >
-                                <Plus className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-[11px] font-medium text-slate-500">
-                              Payout/pc (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={row.expectedPayoutPerUnit}
-                              onChange={(e) =>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-medium text-slate-500">
+                            {t('modals.order.qtyLabel')}
+                          </label>
+                          <div className="mt-1 flex items-center rounded-lg border border-slate-200 bg-white">
+                            <button
+                              type="button"
+                              onClick={() =>
                                 updateDispatchRow(idx, {
-                                  expectedPayoutPerUnit: e.target.value,
+                                  quantity: Math.max(1, (Number(row.quantity) || 1) - 1),
                                 })
                               }
-                              placeholder="0"
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
+                              className="px-2 py-2 text-slate-500 hover:text-slate-900"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              value={row.quantity}
+                              onChange={(e) =>
+                                updateDispatchRow(idx, {
+                                  quantity: Math.max(1, Number(e.target.value) || 1),
+                                })
+                              }
+                              className="w-full bg-transparent text-center text-xs font-bold text-slate-900 tabular-nums focus:outline-none"
                             />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDispatchRow(idx, {
+                                  quantity: (Number(row.quantity) || 0) + 1,
+                                })
+                              }
+                              className="px-2 py-2 text-slate-500 hover:text-slate-900"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
                           </div>
                         </div>
 
@@ -621,7 +583,7 @@ export default function OrderModal({
                             <button
                               type="button"
                               onClick={() => removeDispatchRow(idx)}
-                              aria-label="Remove product row"
+                              aria-label={t('modals.order.removeRowAria')}
                               className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -634,41 +596,29 @@ export default function OrderModal({
                 </div>
               </div>
 
-              {/* Green Summary Strip */}
+              {/* Green Stock Summary Strip */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs tabular-nums">
                 <div className="text-slate-700 font-medium">
-                  Auto-Deducted Stock:{' '}
-                  <strong className="text-slate-900">{dispatchSummary.totalUnits} Garments</strong>{' '}
+                  {t('modals.order.autoDeductedPrefix')}{' '}
+                  <strong className="text-slate-900">
+                    {t('modals.order.garmentsCount', { count: dispatchSummary.totalUnits })}
+                  </strong>{' '}
                   •{' '}
                   <strong className="text-slate-900">
-                    {activeRecipe ? `${dispatchSummary.totalUnits} Packing Kits` : '0 Packing Kits'}
+                    {activeRecipe
+                      ? t('modals.order.kitsCount', { count: dispatchSummary.totalUnits })
+                      : t('modals.order.noKitsCount')}
                   </strong>{' '}
                   ({fmtINR(dispatchSummary.totalPackCost)})
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  {dispatchSummary.hasPayoutEntered ? (
-                    <>
-                      <span className="text-slate-600">
-                        Est. GST: <strong>{fmtINR(dispatchSummary.totalGst)}</strong>
-                      </span>
-                      <span
-                        className={`font-bold text-sm ${
-                          dispatchSummary.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                        }`}
-                      >
-                        Today&apos;s Net Profit:{' '}
-                        {dispatchSummary.netProfit >= 0
-                          ? `+${fmtINR(dispatchSummary.netProfit)}`
-                          : `-${fmtINR(Math.abs(dispatchSummary.netProfit))}`}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-700">
-                      Pure Stock Deduction Mode
-                    </span>
-                  )}
-                </div>
+                {dispatchSummary.garmentCost > 0 && (
+                  <div className="font-semibold text-emerald-800">
+                    {t('modals.order.wholesaleStockOut', {
+                      amount: fmtINR(dispatchSummary.garmentCost),
+                    })}
+                  </div>
+                )}
               </div>
             </>
           ) : (
@@ -676,7 +626,9 @@ export default function OrderModal({
               {/* MODE 2: RETURNS & RTO */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Platform *</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {t('modals.order.platformLabel')}
+                  </label>
                   <select
                     value={platform}
                     onChange={(e) => handlePlatformChange(e.target.value)}
@@ -684,7 +636,7 @@ export default function OrderModal({
                   >
                     {PLATFORMS.map((p) => (
                       <option key={p} value={p}>
-                        {p}
+                        {tEnum('platform', p)}
                       </option>
                     ))}
                   </select>
@@ -692,7 +644,7 @@ export default function OrderModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Return Date *
+                    {t('modals.order.returnDateLabel')}
                   </label>
                   <input
                     type="date"
@@ -705,7 +657,7 @@ export default function OrderModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Return Type *
+                    {t('modals.order.returnTypeLabel')}
                   </label>
                   <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
                     <button
@@ -717,7 +669,7 @@ export default function OrderModal({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      RTO (Courier)
+                      {t('modals.order.rtoShort')}
                     </button>
                     <button
                       type="button"
@@ -728,7 +680,7 @@ export default function OrderModal({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      Customer Return
+                      {t('modals.order.customerReturnShort')}
                     </button>
                   </div>
                 </div>
@@ -738,10 +690,10 @@ export default function OrderModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                      Returned Products (Sent to QC &amp; Wash Queue)
+                      {t('modals.order.returnedProductsTitle')}
                     </h4>
                     <p className="text-[11px] text-amber-700">
-                      0 pcs added to sellable stock until inspected &amp; approved in Return QC Queue.
+                      {t('modals.order.returnedZeroHint')}
                     </p>
                   </div>
                   <button
@@ -749,7 +701,7 @@ export default function OrderModal({
                     onClick={addReturnRow}
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Returned Product
+                    <Plus className="h-3.5 w-3.5" /> {t('modals.order.addReturnedBtn')}
                   </button>
                 </div>
 
@@ -765,7 +717,7 @@ export default function OrderModal({
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 items-end">
                           <div className="sm:col-span-3">
                             <label className="block text-[11px] font-medium text-slate-500">
-                              Design / Product
+                              {t('modals.order.designProductLabel')}
                             </label>
                             <select
                               value={row.productId}
@@ -784,7 +736,7 @@ export default function OrderModal({
 
                           <div className="sm:col-span-3">
                             <label className="block text-[11px] font-medium text-slate-500">
-                              Color &amp; Size
+                              {t('modals.order.colorSizeLabel')}
                             </label>
                             <select
                               value={row.variantId}
@@ -803,7 +755,7 @@ export default function OrderModal({
 
                           <div className="sm:col-span-2">
                             <label className="block text-[11px] font-medium text-slate-500">
-                              Return Qty
+                              {t('modals.order.returnQtyLabel')}
                             </label>
                             <input
                               type="number"
@@ -820,7 +772,7 @@ export default function OrderModal({
 
                           <div className="sm:col-span-3">
                             <label className="block text-[11px] font-medium text-slate-500">
-                              Initial QC Status
+                              {t('modals.order.initialQcLabel')}
                             </label>
                             <select
                               value={row.initialCondition}
@@ -829,9 +781,9 @@ export default function OrderModal({
                               }
                               className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
                             >
-                              <option value="Pending QC">Pending QC (Hold)</option>
-                              <option value="Needs Wash">Needs Wash (Hold)</option>
-                              <option value="Damaged">Damaged (Loss)</option>
+                              <option value="Pending QC">{t('modals.order.qcPendingHold')}</option>
+                              <option value="Needs Wash">{t('modals.order.qcWashHold')}</option>
+                              <option value="Damaged">{t('modals.order.qcDamagedLoss')}</option>
                             </select>
                           </div>
 
@@ -840,7 +792,7 @@ export default function OrderModal({
                               <button
                                 type="button"
                                 onClick={() => removeReturnRow(idx)}
-                                aria-label="Remove returned row"
+                                aria-label={t('modals.order.removeRowAria')}
                                 className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -853,40 +805,61 @@ export default function OrderModal({
                   })}
                 </div>
 
-                <div className="max-w-xs">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    {returnType === 'RTO' ? 'Return Fee / pc (₹)' : 'Return Penalty / pc (₹)'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={penaltyFeePerUnit}
-                    onChange={(e) => setPenaltyFeePerUnit(e.target.value)}
-                    className={`${inputCls} tabular-nums font-semibold`}
-                  />
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReturnPenalty((prev) => !prev)}
+                    className="flex w-full items-center justify-between text-xs font-semibold text-slate-700 hover:text-slate-900"
+                  >
+                    <span>{t('modals.order.optionalPenaltyToggle')}</span>
+                    <span className="text-[11px] font-medium text-emerald-700">
+                      {showReturnPenalty ? t('common.close') : t('common.optional')}
+                    </span>
+                  </button>
+                  <p className="text-[11px] text-slate-500">{t('modals.order.penaltyWeeklyHint')}</p>
+                  {showReturnPenalty && (
+                    <div className="max-w-xs pt-1">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        {returnType === 'RTO'
+                          ? t('modals.order.returnFeeRto')
+                          : t('modals.order.returnFeeCust')}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={penaltyFeePerUnit}
+                        onChange={(e) => setPenaltyFeePerUnit(e.target.value)}
+                        className={`${inputCls} tabular-nums font-semibold`}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-rose-200 bg-rose-50/70 p-4 tabular-nums">
                 <div className="space-y-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700">
-                    Return QC Hold Impact
+                    {t('modals.order.qcHoldImpact')}
                   </p>
                   <p className="text-sm sm:text-base font-bold text-slate-900">
-                    QC Hold: {returnSummary.pendingQcQty + returnSummary.washQty} pcs • Damaged:{' '}
-                    {returnSummary.damagedQty} pcs
+                    {t('modals.order.qcHoldSummaryLine', {
+                      hold: returnSummary.pendingQcQty + returnSummary.washQty,
+                      damaged: returnSummary.damagedQty,
+                    })}
                   </p>
                   <p className="text-[11px] text-slate-600">
-                    Pack Loss: {fmtINR(returnSummary.packLoss)} • Damaged Garment:{' '}
-                    {fmtINR(returnSummary.garmentLoss)} • Penalty:{' '}
-                    {fmtINR(returnSummary.penaltyTotal)}
+                    {t('modals.order.lossBreakdownLine', {
+                      pack: fmtINR(returnSummary.packLoss),
+                      garment: fmtINR(returnSummary.garmentLoss),
+                      penalty: fmtINR(returnSummary.penaltyTotal),
+                    })}
                   </p>
                 </div>
 
                 <div className="sm:text-right shrink-0">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Immediate Loss Logged
+                    {t('modals.order.immediateLossLogged')}
                   </p>
                   <p className="mt-0.5 text-lg font-bold text-rose-600">
                     −{fmtINR(returnSummary.totalLoss)}
@@ -903,7 +876,7 @@ export default function OrderModal({
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             {products.length > 0 && (
               <button
@@ -920,7 +893,9 @@ export default function OrderModal({
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                {mode === 'dispatch' ? 'Save & Auto-Deduct Stock' : 'Log Returns to QC Queue'}
+                {mode === 'dispatch'
+                  ? t('modals.order.saveDispatchBtn')
+                  : t('modals.order.saveReturnBtn')}
               </button>
             )}
           </div>

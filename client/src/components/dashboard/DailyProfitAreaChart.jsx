@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 function fmtShortDate(iso) {
   if (!iso) return '';
@@ -11,14 +12,17 @@ function fmtShortDate(iso) {
 function fmtCompactINR(val) {
   const num = Number(val) || 0;
   const abs = Math.abs(num);
-  const formatted =
-    abs >= 1000
-      ? `₹${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
-      : `₹${abs.toFixed(0)}`;
-  return num >= 0 ? `+${formatted}` : `−${formatted}`;
+  return abs >= 1000
+    ? `₹${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+    : `₹${abs.toFixed(0)}`;
 }
 
-export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit = 0 }) {
+export default function DailyProfitAreaChart({
+  trendSeries = [],
+  totalDispatchedUnits = 0,
+  totalBankReceived = 0,
+}) {
+  const { t } = useLanguage();
   const gradId = useId();
 
   const hasRealData = trendSeries.length > 0;
@@ -27,15 +31,22 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
       ? trendSeries
       : trendSeries.length === 1
         ? [
-            { date: '', netProfit: 0 },
-            { date: '', netProfit: Math.round((trendSeries[0].netProfit || 0) * 0.45) },
+            { date: '', dispatchedUnits: 0, bankReceived: 0 },
+            {
+              date: '',
+              dispatchedUnits: Math.max(
+                1,
+                Math.round((trendSeries[0].dispatchedUnits || 0) * 0.45)
+              ),
+              bankReceived: 0,
+            },
             trendSeries[0],
           ]
         : [
-            { date: '', netProfit: 0 },
-            { date: '', netProfit: 0 },
-            { date: '', netProfit: 0 },
-            { date: '', netProfit: 0 },
+            { date: '', dispatchedUnits: 0, bankReceived: 0 },
+            { date: '', dispatchedUnits: 0, bankReceived: 0 },
+            { date: '', dispatchedUnits: 0, bankReceived: 0 },
+            { date: '', dispatchedUnits: 0, bankReceived: 0 },
           ];
 
   const width = 460;
@@ -45,9 +56,9 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
   const padBottom = 16;
   const innerH = height - padTop - padBottom;
 
-  const vals = pointsSource.map((d) => Number(d.netProfit) || 0);
-  const minVal = Math.min(0, ...vals);
-  const maxVal = Math.max(10, ...vals);
+  const vals = pointsSource.map((d) => Number(d.dispatchedUnits) || 0);
+  const minVal = 0;
+  const maxVal = Math.max(4, ...vals);
   const range = maxVal - minVal || 1;
 
   const coords = pointsSource.map((item, idx) => {
@@ -79,29 +90,29 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
         )
       : trendSeries;
 
-  const isPositive = Number(totalNetProfit) >= 0;
-  const strokeHex = isPositive ? '#059669' : '#E11D48';
+  const strokeHex = '#059669';
 
   return (
     <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
-            Daily Profit Trend
+            {t('dashboard.dailyDispatchesPayouts')}
           </h3>
           <p className="text-xs text-slate-500">
             {hasRealData
-              ? `Last ${trendSeries.length} active order dates`
-              : 'Log orders to plot daily profit wave'}
+              ? t('dashboard.lastActiveDates', { count: trendSeries.length })
+              : t('dashboard.logOrdersToPlot')}
           </p>
         </div>
-        <span
-          className={`text-sm font-bold tabular-nums ${
-            isPositive ? 'text-emerald-600' : 'text-rose-600'
-          }`}
-        >
-          {fmtCompactINR(totalNetProfit)}
-        </span>
+        <div className="text-right tabular-nums shrink-0">
+          <p className="text-sm font-bold text-emerald-600">
+            {totalDispatchedUnits} {t('common.pcs')}
+          </p>
+          <p className="text-[11px] font-medium text-slate-500">
+            {t('dashboard.chartBankShort', { amount: fmtCompactINR(totalBankReceived) })}
+          </p>
+        </div>
       </div>
 
       <div className="mt-4 flex-1 flex flex-col justify-end">
@@ -109,7 +120,7 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-44 overflow-visible"
           role="img"
-          aria-label="Daily Profit Trend Chart"
+          aria-label={t('dashboard.profitChartAria')}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -156,7 +167,8 @@ export default function DailyProfitAreaChart({ trendSeries = [], totalNetProfit 
                     strokeWidth="2"
                   />
                   <title>
-                    {fmtShortDate(pt.date)}: {fmtCompactINR(pt.netProfit)} ({pt.ordersCount} orders)
+                    {fmtShortDate(pt.date)}: {pt.dispatchedUnits || 0} {t('common.pcs')} •{' '}
+                    {t('dashboard.chartBankShort', { amount: fmtCompactINR(pt.bankReceived || 0) })}
                   </title>
                 </g>
               ) : null

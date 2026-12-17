@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 export default function StockAdjustModal({ context, onClose, onConfirm }) {
+  const { t, tEnum } = useLanguage();
   const [qty, setQty] = useState(10);
   const [unitOrBundleCost, setUnitOrBundleCost] = useState('');
   const [reason, setReason] = useState('');
@@ -37,12 +39,14 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
   const isVariantAdjust = context.mode === 'variant-adjust';
 
   const title = isBundle
-    ? `Add Bundle Purchase — ${context.item.name}`
+    ? t('modals.stockAdjust.titleBundle', { name: context.item.name })
     : isWastage
-      ? `Log Wastage / Damage — ${context.item.name}`
+      ? t('modals.stockAdjust.titleWastage', { name: context.item.name })
       : isVariantRestock
-        ? `Restock SKU — ${context.variant.sku}`
-        : `Deduct / Adjust SKU — ${context.variant.sku}`;
+        ? t('modals.stockAdjust.titleRestock', { sku: context.variant.sku })
+        : t('modals.stockAdjust.titleAdjust', { sku: context.variant.sku });
+
+  const unitLabel = context.item ? tEnum('unit', context.item.unit) : t('common.pcs');
 
   const previewPerUnit =
     isBundle && Number(qty) > 0 && Number(unitOrBundleCost) > 0
@@ -55,7 +59,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
 
     const numericQty = Number(qty);
     if (!Number.isFinite(numericQty) || numericQty <= 0) {
-      setError('Quantity must be greater than 0.');
+      setError(t('modals.stockAdjust.errQtyGt0'));
       return;
     }
 
@@ -69,7 +73,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
       });
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to update stock.');
+      setError(err?.response?.data?.error || err?.message || t('modals.stockAdjust.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -86,6 +90,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -100,21 +105,21 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           )}
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
-            Current Stock:{' '}
+            {t('modals.stockAdjust.currentStock')}{' '}
             <strong className="text-slate-900 tabular-nums">
               {context.variant
-                ? `${context.variant.stock} pcs`
-                : `${context.item.currentStock} ${context.item.unit}`}
+                ? `${context.variant.stock} ${t('common.pcs')}`
+                : `${context.item.currentStock} ${unitLabel}`}
             </strong>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
               {isBundle
-                ? `Bundle Quantity (${context.item.unit}) *`
+                ? t('modals.stockAdjust.qtyBundle', { unit: unitLabel })
                 : isWastage || isVariantAdjust
-                  ? 'Quantity to Deduct *'
-                  : 'Quantity to Add *'}
+                  ? t('modals.stockAdjust.qtyDeduct')
+                  : t('modals.stockAdjust.qtyAdd')}
             </label>
             <input
               type="number"
@@ -130,7 +135,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           {(isBundle || isVariantRestock) && (
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                {isBundle ? 'Total Bundle Cost (₹) *' : 'Purchase Cost / Pc (₹)'}
+                {isBundle ? t('modals.stockAdjust.costBundle') : t('modals.stockAdjust.costUnit')}
               </label>
               <input
                 type="number"
@@ -138,13 +143,16 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
                 step="0.01"
                 value={unitOrBundleCost}
                 onChange={(e) => setUnitOrBundleCost(e.target.value)}
-                placeholder={isBundle ? 'e.g. 240' : 'Optional'}
+                placeholder={isBundle ? 'e.g. 240' : t('common.optional')}
                 required={isBundle}
                 className={`${inputCls} tabular-nums font-semibold`}
               />
               {previewPerUnit && (
                 <p className="mt-1 text-xs font-semibold text-emerald-700 tabular-nums">
-                  Bundle Rate: ₹{previewPerUnit} / {context.item.unit}
+                  {t('modals.stockAdjust.bundleRate', {
+                    rate: previewPerUnit,
+                    unit: unitLabel,
+                  })}
                 </p>
               )}
             </div>
@@ -152,7 +160,9 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              {isWastage || isVariantAdjust ? 'Reason / Damage Note' : 'Purchase Note (Optional)'}
+              {isWastage || isVariantAdjust
+                ? t('modals.stockAdjust.reasonWastageOrAdjust')
+                : t('modals.stockAdjust.reasonPurchase')}
             </label>
             <input
               type="text"
@@ -160,10 +170,10 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
               onChange={(e) => setReason(e.target.value)}
               placeholder={
                 isWastage
-                  ? 'e.g. Torn pouches / printer jam'
+                  ? t('modals.stockAdjust.placeholderWastage')
                   : isVariantAdjust
-                    ? 'e.g. Defective piece removed / sample'
-                    : 'e.g. Wholesale market restock'
+                    ? t('modals.stockAdjust.placeholderAdjust')
+                    : t('modals.stockAdjust.placeholderRestock')
               }
               className={inputCls}
             />
@@ -175,7 +185,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -187,7 +197,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
               }`}
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Confirm Update
+              {t('modals.stockAdjust.confirmBtn')}
             </button>
           </div>
         </form>

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
+import InfoTooltip from '../ui/InfoTooltip';
 
 const PLATFORMS = [
   { id: 'Meesho', defaultComm: 0 },
@@ -21,6 +23,7 @@ function fmtINR(value) {
 }
 
 export default function ListingPriceCalculator({ calculatorDefaults }) {
+  const { t, tEnum } = useLanguage();
   const defaultBuf = calculatorDefaults?.defaultBufferSettings || {
     packagingCostPerOrder: 7.5,
     returnBufferPct: 12,
@@ -112,17 +115,17 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-1.5">
-              <Calculator className="h-4 w-4 text-emerald-600" />
-              Quick Price Calculator
+              <Calculator className="h-4 w-4 text-emerald-600 shrink-0" />
+              {t('dashboard.calculatorTitle')}
             </h3>
             <p className="text-xs text-slate-500">
-              Simulate margins based on current operational buffers
+              {t('dashboard.calculatorSub')}
             </p>
           </div>
         </div>
 
         {/* Platform Switcher Pills */}
-        <div className="mt-3 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+        <div className="mt-3 inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1">
           {PLATFORMS.map((plat) => (
             <button
               key={plat.id}
@@ -134,7 +137,7 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {plat.id}
+              {tEnum('platform', plat.id)}
             </button>
           ))}
         </div>
@@ -145,10 +148,10 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             <select
               value={selectedVariantKey}
               onChange={(e) => handleVariantPick(e.target.value)}
-              aria-label="Pick product design or custom"
+              aria-label={t('dashboard.pickDesignAria')}
               className="block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
             >
-              <option value="custom">Custom Cost Entry</option>
+              <option value="custom">{t('dashboard.customCostEntry')}</option>
               {variantOptions.map((opt) => (
                 <option key={opt.key} value={opt.key}>
                   {opt.label} (₹{opt.costPrice})
@@ -158,7 +161,9 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
           </div>
 
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">Cost (₹)</label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">
+              {t('dashboard.costLabel')}
+            </label>
             <input
               type="number"
               min="0"
@@ -169,7 +174,10 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">Pack (₹)</label>
+            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+              <span>{t('dashboard.packLabel')}</span>
+              <InfoTooltip text={t('tooltips.packCost')} />
+            </label>
             <input
               type="number"
               min="0"
@@ -180,7 +188,10 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">RTO %</label>
+            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+              <span>{t('dashboard.rtoPctLabel')}</span>
+              <InfoTooltip text={t('tooltips.returnBuffer')} />
+            </label>
             <input
               type="number"
               min="0"
@@ -192,7 +203,10 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">GST %</label>
+            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+              <span>{t('dashboard.gstPctLabel')}</span>
+              <InfoTooltip text={t('tooltips.gst')} />
+            </label>
             <input
               type="number"
               min="0"
@@ -204,7 +218,9 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">Comm %</label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">
+              {t('dashboard.commPctLabel')}
+            </label>
             <input
               type="number"
               min="0"
@@ -216,7 +232,9 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">Margin %</label>
+            <label className="block text-[10.5px] font-semibold text-slate-500">
+              {t('dashboard.marginPctLabel')}
+            </label>
             <input
               type="number"
               min="0"
@@ -232,25 +250,33 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
 
       {/* Emerald Highlighted Result Strip */}
       <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 tabular-nums">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-baseline justify-between gap-2 flex-wrap">
           <span className="text-xs font-semibold text-slate-700">
-            Recommended Price:{' '}
+            {t('dashboard.recommendedPrice')}{' '}
             <strong className="text-base font-extrabold text-slate-900">
               ₹{recommendedListingPrice.toLocaleString('en-IN')}
             </strong>
           </span>
           {denom <= 0.08 && (
             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-              Capped
+              {t('dashboard.cappedBadge')}
             </span>
           )}
         </div>
         <p className="mt-1 text-xs font-semibold text-emerald-700">
-          Net Profit: {netProfitDelivered >= 0 ? `+${fmtINR(netProfitDelivered)}` : fmtINR(netProfitDelivered)}
-          /order ({netMarginPct}% margin)
+          {t('dashboard.netProfitPerOrder', {
+            amount:
+              netProfitDelivered >= 0
+                ? `+${fmtINR(netProfitDelivered)}`
+                : fmtINR(netProfitDelivered),
+            pct: netMarginPct,
+          })}
         </p>
         <p className="mt-0.5 text-[11px] text-slate-500">
-          GST −{fmtINR(gstDeduction)} • RTO Buffer −{fmtINR(returnBufferReserve)}
+          {t('dashboard.gstAndRtoBreakdown', {
+            gst: fmtINR(gstDeduction),
+            rto: fmtINR(returnBufferReserve),
+          })}
         </p>
       </div>
     </section>

@@ -55,12 +55,23 @@ router.get('/overview', async (req, res, next) => {
     const orderDateFilter = startDate ? { orderDate: { $gte: startDate } } : {};
     const expenseDateFilter = startDate ? { expenseDate: { $gte: startDate } } : {};
     const settlementDateFilter = startDate ? { settlementDate: { $gte: startDate } } : {};
+    const restockedHoldFilter = startDate
+      ? {
+          user: req.user._id,
+          status: 'Restocked',
+          $or: [
+            { resolvedAt: { $gte: startDate } },
+            { resolvedAt: null, returnDate: { $gte: startDate } },
+          ],
+        }
+      : { user: req.user._id, status: 'Restocked' };
 
     const [
       orders,
       unsettledDeliveredOrders,
       expenses,
       settlements,
+      restockedHolds,
       products,
       packagingItems,
       recipesRaw,
@@ -77,6 +88,7 @@ router.get('/overview', async (req, res, next) => {
       }).select('financials.expectedSettlement'),
       Expense.find({ user: req.user._id, ...expenseDateFilter }),
       Settlement.find({ user: req.user._id, ...settlementDateFilter }),
+      ReturnHold.find(restockedHoldFilter).select('platform qty unitCost resolvedAt returnDate'),
       Product.find({ user: req.user._id, isActive: { $ne: false } }).sort({ title: 1 }),
       PackagingItem.find({ user: req.user._id }).sort({ name: 1 }),
       PackingRecipe.find({ user: req.user._id }).populate('items.packagingItem'),
@@ -92,27 +104,54 @@ router.get('/overview', async (req, res, next) => {
       }),
     ]);
 
-    // 1. Order Aggregates & Platform Breakdown & Daily Trend
+    // 1. Cash-Accurate Order Aggregates, Platform Breakdown & Activity Trend
     const platforms = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
     const platformMap = new Map(
       platforms.map((p) => [
         p,
         {
           platform: p,
+          dispatchedUnits: 0,
+          deliveredUnits: 0,
+          returnUnits: 0,
           totalOrders: 0,
           deliveredCount: 0,
           returnCount: 0,
           returnRatePct: 0,
-          totalSettlement: 0,
+          dispatchedGarmentCost: 0,
+          restockedReturnCost: 0,
+          garmentCostUsed: 0,
           totalPackagingCost: 0,
+          extraExpenses: 0,
+          bankReceived: 0,
+          totalSettlement: 0,
+          realProfit: 0,
           netProfit: 0,
         },
       ])
     );
 
     const trendMap = new Map();
+    const ensureDayEntry = (dayKey) => {
+      if (!trendMap.has(dayKey)) {
+        trendMap.set(dayKey, {
+          date: dayKey,
+          ordersCount: 0,
+          dispatchedUnits: 0,
+          bankReceived: 0,
+          stockOutCost: 0,
+          revenue: 0,
+          netProfit: 0,
+        });
+      }
+      return trendMap.get(dayKey);
+    };
 
-    let grossOrderProfit = 0;
+    let dispatchedGarmentCost = 0;
+    let packagingUsedCost = 0;
+    let totalDispatchedUnits = 0;
+    let totalDeliveredUnits = 0;
+    let totalReturnedUnits = 0;
     let totalRevenue = 0;
     let totalGstCollected = 0;
 
@@ -120,54 +159,72 @@ router.get('/overview', async (req, res, next) => {
       if (o.status === 'Cancelled') continue;
 
       const fin = o.financials || {};
-      const netProfit = Number(fin.netProfit) || 0;
+      const prodCost = Number(fin.productCostTotal) || 0;
+      const packCost = Number(fin.packagingCostTotal) || 0;
       const sellingPrice = Number(fin.sellingPrice) || 0;
       const gstAmt = Number(fin.gstAmount) || 0;
-      const packCost = Number(fin.packagingCostTotal) || 0;
+      const itemQty = (o.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
       const isReturn =
         o.status === 'RTO (Courier Return)' || o.status === 'Customer Return';
-      const settleVal = isReturn
-        ? Number(fin.actualSettlement) || 0
-        : Number(fin.actualSettlement) > 0
-          ? Number(fin.actualSettlement)
-          : Number(fin.expectedSettlement) || 0;
+      const isDispatchOutflow = o.entryMode !== 'daily-return' && o.status !== 'Pending';
 
-      grossOrderProfit = round2(grossOrderProfit + netProfit);
       totalRevenue = round2(totalRevenue + sellingPrice);
       totalGstCollected = round2(totalGstCollected + gstAmt);
 
+      if (isDispatchOutflow) {
+        dispatchedGarmentCost = round2(dispatchedGarmentCost + prodCost);
+        packagingUsedCost = round2(packagingUsedCost + packCost);
+        totalDispatchedUnits += itemQty;
+      }
+      if (o.status === 'Delivered') {
+        totalDeliveredUnits += itemQty;
+      }
+      if (isReturn) {
+        totalReturnedUnits += itemQty;
+      }
+
       const pBucket = platformMap.get(o.platform);
       if (pBucket) {
-        pBucket.totalOrders += 1;
-        if (o.status === 'Delivered') pBucket.deliveredCount += 1;
-        if (isReturn) pBucket.returnCount += 1;
-        pBucket.totalSettlement = round2(pBucket.totalSettlement + settleVal);
-        pBucket.totalPackagingCost = round2(pBucket.totalPackagingCost + packCost);
-        pBucket.netProfit = round2(pBucket.netProfit + netProfit);
+        if (isDispatchOutflow) {
+          pBucket.dispatchedUnits += itemQty;
+          pBucket.totalOrders += itemQty;
+          pBucket.dispatchedGarmentCost = round2(pBucket.dispatchedGarmentCost + prodCost);
+          pBucket.totalPackagingCost = round2(pBucket.totalPackagingCost + packCost);
+        }
+        if (o.status === 'Delivered') {
+          pBucket.deliveredUnits += itemQty;
+          pBucket.deliveredCount += itemQty;
+        }
+        if (isReturn) {
+          pBucket.returnUnits += itemQty;
+          pBucket.returnCount += itemQty;
+        }
       }
 
       const dayKey = formatDateIso(o.orderDate) || formatDateIso(o.createdAt);
-      if (!trendMap.has(dayKey)) {
-        trendMap.set(dayKey, { date: dayKey, ordersCount: 0, revenue: 0, netProfit: 0 });
+      const dayEntry = ensureDayEntry(dayKey);
+      if (isDispatchOutflow) {
+        dayEntry.ordersCount += 1;
+        dayEntry.dispatchedUnits += itemQty;
+        dayEntry.stockOutCost = round2(dayEntry.stockOutCost + prodCost + packCost);
       }
-      const dayEntry = trendMap.get(dayKey);
-      dayEntry.ordersCount += 1;
       dayEntry.revenue = round2(dayEntry.revenue + sellingPrice);
-      dayEntry.netProfit = round2(dayEntry.netProfit + netProfit);
     }
 
-    const platformPerformance = Array.from(platformMap.values()).map((row) => ({
-      ...row,
-      returnRatePct:
-        row.totalOrders > 0 ? round2((row.returnCount / row.totalOrders) * 100) : 0,
-    }));
+    // Restocked return cost (only Restocked ReturnHold entries offset dispatched garment cost)
+    let restockedReturnCost = 0;
+    for (const h of restockedHolds) {
+      const val = round2((Number(h.qty) || 0) * (Number(h.unitCost) || 0));
+      restockedReturnCost = round2(restockedReturnCost + val);
+      const pBucket = platformMap.get(h.platform);
+      if (pBucket) {
+        pBucket.restockedReturnCost = round2(pBucket.restockedReturnCost + val);
+      }
+    }
+    const netGarmentCostUsed = Math.max(0, round2(dispatchedGarmentCost - restockedReturnCost));
 
-    const trendSeries = Array.from(trendMap.values())
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-14);
-
-    // 2. Expenses & Settlements (avoiding COGS double counting)
-    let expenseOverheads = 0;
+    // 2. Expenses & Lump-Sum Bank Settlements (without COGS or TDS/Ads double-counting)
+    let extraExpenses = 0;
     let totalStockPurchases = 0;
     let totalGstItc = 0;
 
@@ -177,7 +234,11 @@ router.get('/overview', async (req, res, next) => {
       if (exp.category === 'Garment Purchase' || exp.category === 'Packaging Purchase') {
         totalStockPurchases = round2(totalStockPurchases + amt);
       } else {
-        expenseOverheads = round2(expenseOverheads + amt);
+        extraExpenses = round2(extraExpenses + amt);
+        const pBucket = platformMap.get(exp.platform);
+        if (pBucket) {
+          pBucket.extraExpenses = round2(pBucket.extraExpenses + amt);
+        }
       }
     }
 
@@ -186,15 +247,61 @@ router.get('/overview', async (req, res, next) => {
     let settlementDeductions = 0;
 
     for (const s of settlements) {
-      totalBankReceived = round2(totalBankReceived + (Number(s.totalAmount) || 0));
+      const bankAmt = Number(s.totalAmount) || 0;
+      totalBankReceived = round2(totalBankReceived + bankAmt);
       totalTdsDeducted = round2(totalTdsDeducted + (Number(s.tdsDeducted) || 0));
       settlementDeductions = round2(
         settlementDeductions + (Number(s.adsOrPenaltyDeduction) || 0)
       );
+
+      const pBucket = platformMap.get(s.platform);
+      if (pBucket) {
+        pBucket.bankReceived = round2(pBucket.bankReceived + bankAmt);
+        pBucket.totalSettlement = pBucket.bankReceived;
+      }
+
+      const dayKey = formatDateIso(s.settlementDate) || formatDateIso(s.createdAt);
+      const dayEntry = ensureDayEntry(dayKey);
+      dayEntry.bankReceived = round2(dayEntry.bankReceived + bankAmt);
     }
 
-    const operatingOverheads = round2(expenseOverheads + settlementDeductions);
-    const trueNetProfit = round2(grossOrderProfit - operatingOverheads);
+    const platformPerformance = Array.from(platformMap.values()).map((row) => {
+      const garmentUsed = Math.max(
+        0,
+        round2(row.dispatchedGarmentCost - row.restockedReturnCost)
+      );
+      const platProfit = round2(
+        row.bankReceived - garmentUsed - row.totalPackagingCost - row.extraExpenses
+      );
+      return {
+        ...row,
+        garmentCostUsed: garmentUsed,
+        realProfit: platProfit,
+        netProfit: platProfit,
+        returnRatePct:
+          row.dispatchedUnits > 0
+            ? round2((row.returnUnits / row.dispatchedUnits) * 100)
+            : row.returnUnits > 0
+              ? 100
+              : 0,
+      };
+    });
+
+    const trendSeries = Array.from(trendMap.values())
+      .map((pt) => ({
+        ...pt,
+        netProfit: round2(pt.bankReceived - pt.stockOutCost),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
+
+    const hasBankPayouts = totalBankReceived > 0;
+    const operatingOverheads = extraExpenses;
+    const trueNetProfit = round2(
+      totalBankReceived - netGarmentCostUsed - packagingUsedCost - extraExpenses
+    );
+    const cashflowNet = round2(totalBankReceived - (totalStockPurchases + extraExpenses));
+    const grossOrderProfit = round2(totalBankReceived - netGarmentCostUsed - packagingUsedCost);
 
     const pendingReceivable = round2(
       unsettledDeliveredOrders.reduce(
@@ -285,7 +392,18 @@ router.get('/overview', async (req, res, next) => {
       metrics: {
         grossOrderProfit,
         operatingOverheads,
+        extraExpenses,
         trueNetProfit,
+        cashflowNet,
+        hasBankPayouts,
+        bankReceived: totalBankReceived,
+        dispatchedGarmentCost,
+        restockedReturnCost,
+        netGarmentCostUsed,
+        packagingUsedCost,
+        totalDispatchedUnits,
+        totalDeliveredUnits,
+        totalReturnedUnits,
         totalRevenue,
         totalBankReceived,
         pendingReceivable,
@@ -294,6 +412,7 @@ router.get('/overview', async (req, res, next) => {
         totalGstCollected,
         totalGstItc,
         totalTdsDeducted,
+        settlementDeductions,
         garmentStockUnits,
         garmentStockValue,
         packagingStockValue,
@@ -359,45 +478,42 @@ router.get('/export/:type', async (req, res, next) => {
     if (type === 'orders') {
       const orders = await Order.find({ user: req.user._id }).sort({ orderDate: -1 });
       headers = [
-        'Order ID',
+        'Batch / Order ID',
         'Platform',
-        'Order Date',
+        'Date',
+        'Entry Type',
         'Status',
-        'Settlement Status',
-        'SKUs',
-        'Customer Name',
-        'City',
-        'Selling Price',
-        'Expected Settlement',
-        'Actual Settlement',
-        'GST',
-        'Garment Cost',
-        'Packaging Cost',
-        'Return Penalty',
-        'Net Profit',
+        'SKUs & Sizes',
+        'Total Qty (pcs)',
+        'Garment Cost (INR)',
+        'Packaging Cost (INR)',
+        'Total Stock+Pack Cost (INR)',
+        'Linked Payout Status',
+        'Linked Payout Amount (INR)',
+        'Notes',
       ];
       rows = orders.map((o) => {
         const fin = o.financials || {};
         const skuSummary = (o.items || [])
           .map((i) => `${i.sku} (${i.color}/${i.size} x${i.quantity})`)
           .join(' | ');
+        const totalQty = (o.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+        const garmentCost = Number(fin.productCostTotal) || 0;
+        const packCost = Number(fin.packagingCostTotal) || 0;
         return [
           o.orderNumber,
           o.platform,
           formatDateIso(o.orderDate),
+          o.entryMode || 'single',
           o.status,
-          o.settlementStatus,
           skuSummary,
-          o.customerName || '',
-          o.customerCity || '',
-          fin.sellingPrice || 0,
-          fin.expectedSettlement || 0,
+          totalQty,
+          garmentCost,
+          packCost,
+          round2(garmentCost + packCost),
+          o.settlementStatus,
           fin.actualSettlement || 0,
-          fin.gstAmount || 0,
-          fin.productCostTotal || 0,
-          fin.packagingCostTotal || 0,
-          fin.returnPenaltyFee || 0,
-          fin.netProfit || 0,
+          o.notes || '',
         ];
       });
     } else if (type === 'inventory') {

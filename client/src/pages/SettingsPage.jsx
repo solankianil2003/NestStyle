@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Loader2,
   Save,
@@ -13,9 +14,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
+import { useLanguage } from '../hooks/useLanguage';
 import api, { extractApiError } from '../lib/api';
 import brand from '../config/brand';
 import PlatformBadge from '../components/ui/PlatformBadge';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher';
+import InfoTooltip from '../components/ui/InfoTooltip';
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -65,6 +69,7 @@ function round2(n) {
 export default function SettingsPage() {
   const { user, updateProfile } = useAuth();
   const { showSuccess, showError } = useToast();
+  const { t, currentLanguage, languages, lang, setLang } = useLanguage();
 
   const [form, setForm] = useState({
     name: '',
@@ -109,21 +114,21 @@ export default function SettingsPage() {
 
   const validate = () => {
     const next = {};
-    if (!form.name.trim()) next.name = 'Owner name is required.';
-    if (!form.businessName.trim()) next.businessName = 'Business name is required.';
-    if (!form.brandName.trim()) next.brandName = 'Brand name is required.';
+    if (!form.name.trim()) next.name = t('settings.errOwnerReq');
+    if (!form.businessName.trim()) next.businessName = t('settings.errBizReq');
+    if (!form.brandName.trim()) next.brandName = t('settings.errBrandReq');
     const gst = form.gstNumber.trim().toUpperCase();
     if (gst && !GSTIN_REGEX.test(gst)) {
-      next.gstNumber = `Invalid GSTIN format (15 characters expected, e.g. ${brand.sampleGstin}).`;
+      next.gstNumber = t('settings.errGstinInvalid', { sample: brand.sampleGstin });
     }
     if (Number(form.packagingCostPerOrder) < 0) {
-      next.packagingCostPerOrder = 'Packaging buffer cannot be negative.';
+      next.packagingCostPerOrder = t('settings.errPackNeg');
     }
     if (Number(form.returnBufferPct) < 0 || Number(form.returnBufferPct) > 100) {
-      next.returnBufferPct = 'Return buffer must be between 0% and 100%.';
+      next.returnBufferPct = t('settings.errRetRange');
     }
     if (Number(form.targetMarginPct) < 0 || Number(form.targetMarginPct) > 100) {
-      next.targetMarginPct = 'Target margin must be between 0% and 100%.';
+      next.targetMarginPct = t('settings.errMarginRange');
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -146,9 +151,9 @@ export default function SettingsPage() {
           targetMarginPct: Number(form.targetMarginPct) || 0,
         },
       });
-      showSuccess('Business profile & buffer settings saved.');
+      showSuccess(t('settings.toastProfileSaved'));
     } catch (err) {
-      showError(extractApiError(err, 'Failed to update profile settings.'));
+      showError(extractApiError(err, t('settings.profileUpdateFailed')));
     } finally {
       setSaving(false);
     }
@@ -159,19 +164,19 @@ export default function SettingsPage() {
     setPwError('');
 
     if (user?.isDemo) {
-      setPwError('Password changes are disabled on the shared demo account.');
+      setPwError(t('settings.errDemoPw'));
       return;
     }
     if (!pwForm.currentPassword) {
-      setPwError('Please enter your current password.');
+      setPwError(t('settings.errCurPwReq'));
       return;
     }
     if (pwForm.newPassword.length < 8) {
-      setPwError('New password must be at least 8 characters long.');
+      setPwError(t('settings.errNewPwMin8'));
       return;
     }
     if (pwForm.newPassword !== pwForm.confirmPassword) {
-      setPwError('New password and confirmation do not match.');
+      setPwError(t('settings.errPwMismatch'));
       return;
     }
 
@@ -182,9 +187,9 @@ export default function SettingsPage() {
         newPassword: pwForm.newPassword,
       });
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      showSuccess('Password updated successfully.');
+      showSuccess(t('settings.toastPwUpdated'));
     } catch (err) {
-      const msg = extractApiError(err, 'Unable to update password.');
+      const msg = extractApiError(err, t('settings.pwUpdateFailed'));
       setPwError(msg);
       showError(msg);
     } finally {
@@ -197,8 +202,8 @@ export default function SettingsPage() {
   const gstStateCode = isValidGst ? normalizedGst.slice(0, 2) : '';
   const gstStateName = gstStateCode ? GST_STATE_CODES[gstStateCode] : '';
   const gstBadgeLabel = gstStateName
-    ? `${gstStateName} (${gstStateCode}) • Active`
-    : 'Valid GSTIN • Active';
+    ? t('settings.stateActive', { state: gstStateName, code: gstStateCode })
+    : t('settings.validGstinActive');
 
   const sampleBaseCost = 170;
   const pCost = Math.max(0, Number(form.packagingCostPerOrder) || 0);
@@ -227,10 +232,10 @@ export default function SettingsPage() {
       {/* Page Header */}
       <section>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-          Business Profile &amp; Defaults
+          {t('settings.title')}
         </h2>
         <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
-          Configure brand identity, GST details, and global packaging/return buffer assumptions
+          {t('settings.subtitle')}
         </p>
       </section>
 
@@ -242,28 +247,30 @@ export default function SettingsPage() {
           {/* Card 1: Business & Brand Identity */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                   <Building2 className="h-4 w-4" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Business &amp; Brand Identity</h3>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {t('settings.identityTitle')}
+                  </h3>
                   <p className="text-xs text-slate-500">
-                    Official owner and legal tax credentials
+                    {t('settings.identitySub')}
                   </p>
                 </div>
               </div>
 
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Verified Account
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {t('settings.verifiedAccount')}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="set-name" className="block text-xs font-semibold text-slate-700">
-                  Owner Name
+                  {t('settings.ownerName')}
                 </label>
                 <input
                   id="set-name"
@@ -282,7 +289,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="set-email" className="block text-xs font-semibold text-slate-700">
-                  Account Email
+                  {t('settings.accountEmail')}
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -293,7 +300,7 @@ export default function SettingsPage() {
                     className="block w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-20 text-sm text-slate-500 cursor-not-allowed"
                   />
                   <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-slate-500">
-                    Login ID
+                    {t('settings.loginId')}
                   </span>
                 </div>
               </div>
@@ -303,7 +310,7 @@ export default function SettingsPage() {
                   htmlFor="set-business"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Legal / GST Name
+                  {t('settings.legalName')}
                 </label>
                 <input
                   id="set-business"
@@ -322,7 +329,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="set-brand" className="block text-xs font-semibold text-slate-700">
-                  Store / Brand Name
+                  {t('settings.brandName')}
                 </label>
                 <input
                   id="set-brand"
@@ -340,8 +347,12 @@ export default function SettingsPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="set-gst" className="block text-xs font-semibold text-slate-700">
-                  GSTIN <span className="font-normal text-slate-400">(Optional)</span>
+                <label htmlFor="set-gst" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <span>
+                    {t('settings.gstinOptional')}{' '}
+                    <span className="font-normal text-slate-400">({t('common.optional')})</span>
+                  </span>
+                  <InfoTooltip text={t('tooltips.gst')} />
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -369,7 +380,7 @@ export default function SettingsPage() {
                   <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.gstNumber}</p>
                 ) : (
                   <p className="mt-1.5 text-xs text-slate-500">
-                    Used on GST invoices, ITC summaries, and marketplace reconciliation exports.
+                    {t('settings.gstHelper')}
                   </p>
                 )}
               </div>
@@ -384,18 +395,19 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Default Pricing &amp; Buffer Rules
+                  {t('settings.bufferRulesTitle')}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Global defaults used for calculators and profit formulas
+                  {t('settings.bufferRulesSub')}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="set-pkg" className="block text-xs font-semibold text-slate-700">
-                  Default Packaging / Order
+                <label htmlFor="set-pkg" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                  <span>{t('settings.defaultPackOrder')}</span>
+                  <InfoTooltip text={t('tooltips.packCost')} />
                 </label>
                 <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
@@ -419,8 +431,9 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label htmlFor="set-ret" className="block text-xs font-semibold text-slate-700">
-                  Default Return Buffer
+                <label htmlFor="set-ret" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                  <span>{t('settings.defaultReturnBuffer')}</span>
+                  <InfoTooltip text={t('tooltips.returnBuffer')} />
                 </label>
                 <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
@@ -446,7 +459,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="set-margin" className="block text-xs font-semibold text-slate-700">
-                  Target Net Margin
+                  {t('settings.targetMargin')}
                 </label>
                 <div className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15">
                   <input
@@ -473,7 +486,7 @@ export default function SettingsPage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-5">
               <span className="text-xs text-slate-500">
-                Changes apply instantly to calculators and profit reports.
+                {t('settings.bufferHelper')}
               </span>
               <button
                 type="submit"
@@ -485,11 +498,62 @@ export default function SettingsPage() {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                {saving ? 'Saving...' : 'Save Business Profile'}
+                {saving ? t('common.saving') : t('settings.saveProfileBtn')}
               </button>
             </div>
           </section>
         </form>
+
+          {/* Language & Easy Terms Card */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
+                  <Globe className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {t('settings.languageTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-500">{t('settings.languageSub')}</p>
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                {t('settings.activeLangBadge', { lang: currentLanguage.nativeLabel })}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  {t('settings.hubCoverageLabel', { hub: currentLanguage.hubNote })}
+                </p>
+                <p className="text-[11px] text-slate-500">{t('settings.langSavedClientNote')}</p>
+              </div>
+              <LanguageSwitcher variant="header" align="right" />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {languages.map((item) => {
+                const selected = item.code === lang;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => setLang(item.code)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      selected
+                        ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {item.nativeLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Card 3: Account Security / Change Password */}
           <form
@@ -497,37 +561,36 @@ export default function SettingsPage() {
             className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                   <KeyRound className="h-4 w-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-slate-900">
-                    Account Security &amp; Password
+                    {t('settings.securityTitle')}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Change your workspace login password (minimum 8 characters)
+                    {t('settings.securitySub')}
                   </p>
                 </div>
               </div>
 
               {user?.isDemo ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Demo Sandbox Locked
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  {t('settings.demoSandboxLocked')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  bcrypt Protected
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {t('settings.bcryptProtected')}
                 </span>
               )}
             </div>
 
             {user?.isDemo && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
-                Password updates are disabled on the shared demo account. Register your own free
-                seller account to manage security credentials.
+                {t('settings.demoPwNotice')}
               </div>
             )}
 
@@ -540,7 +603,7 @@ export default function SettingsPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="pw-current" className="block text-xs font-semibold text-slate-700">
-                  Current Password
+                  {t('settings.currentPassword')}
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -551,7 +614,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, currentPassword: e.target.value }))
                     }
-                    placeholder="Current password"
+                    placeholder={t('settings.currentPwPlaceholder')}
                     className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
                   />
                   <button
@@ -559,7 +622,7 @@ export default function SettingsPage() {
                     disabled={Boolean(user?.isDemo)}
                     onClick={() => setShowPw((p) => ({ ...p, current: !p.current }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
-                    aria-label={showPw.current ? 'Hide current password' : 'Show current password'}
+                    aria-label={showPw.current ? t('auth.hidePassword') : t('auth.showPassword')}
                   >
                     {showPw.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -568,7 +631,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="pw-new" className="block text-xs font-semibold text-slate-700">
-                  New Password
+                  {t('settings.newPassword')}
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -579,7 +642,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, newPassword: e.target.value }))
                     }
-                    placeholder="Min 8 characters"
+                    placeholder={t('settings.min8Placeholder')}
                     className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
                   />
                   <button
@@ -587,7 +650,7 @@ export default function SettingsPage() {
                     disabled={Boolean(user?.isDemo)}
                     onClick={() => setShowPw((p) => ({ ...p, next: !p.next }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
-                    aria-label={showPw.next ? 'Hide new password' : 'Show new password'}
+                    aria-label={showPw.next ? t('auth.hidePassword') : t('auth.showPassword')}
                   >
                     {showPw.next ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -596,7 +659,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="pw-confirm" className="block text-xs font-semibold text-slate-700">
-                  Confirm New Password
+                  {t('settings.confirmPassword')}
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -607,7 +670,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
                     }
-                    placeholder="Repeat new password"
+                    placeholder={t('settings.repeatPwPlaceholder')}
                     className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
                   />
                   <button
@@ -615,7 +678,7 @@ export default function SettingsPage() {
                     disabled={Boolean(user?.isDemo)}
                     onClick={() => setShowPw((p) => ({ ...p, confirm: !p.confirm }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
-                    aria-label={showPw.confirm ? 'Hide confirmed password' : 'Show confirmed password'}
+                    aria-label={showPw.confirm ? t('auth.hidePassword') : t('auth.showPassword')}
                   >
                     {showPw.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -625,7 +688,7 @@ export default function SettingsPage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-5">
               <span className="text-xs text-slate-500">
-                Use a mix of letters and numbers for stronger workspace security.
+                {t('settings.securityHelper')}
               </span>
               <button
                 type="submit"
@@ -637,7 +700,7 @@ export default function SettingsPage() {
                 ) : (
                   <KeyRound className="h-4 w-4" />
                 )}
-                {pwSaving ? 'Updating...' : 'Update Password'}
+                {pwSaving ? t('settings.updating') : t('settings.updatePasswordBtn')}
               </button>
             </div>
           </form>
@@ -646,7 +709,9 @@ export default function SettingsPage() {
         {/* Right Column (4 Cols): Live Preview + Simulation */}
         <aside className="space-y-6 lg:col-span-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
-            <h3 className="text-sm font-bold text-slate-900">Seller Identity Preview</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              {t('settings.identityPreviewTitle')}
+            </h3>
 
             <div className="flex items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-lg font-bold text-white shadow-sm">
@@ -655,15 +720,15 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <p className="text-base font-bold text-slate-900 truncate">{displayBrand}</p>
                 <p className="text-xs text-slate-500 truncate">
-                  Legal: {displayBusiness}
-                  {normalizedGst ? ` • GST ${normalizedGst}` : ''}
+                  {t('settings.legalLine', { business: displayBusiness })}
+                  {normalizedGst ? ` • ${t('settings.gstLine', { gst: normalizedGst })}` : ''}
                 </p>
               </div>
             </div>
 
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                Connected Marketplaces
+                {t('settings.connectedChannels')}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <PlatformBadge platform="Meesho" />
@@ -675,7 +740,7 @@ export default function SettingsPage() {
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Status: Active Seller
+                {t('settings.statusActiveSeller')}
               </span>
             </div>
           </div>
@@ -687,42 +752,50 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Live Buffer Simulation (₹{sampleBaseCost} Cost)
+                  {t('settings.liveSimTitle', { cost: sampleBaseCost })}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  How defaults apply to a ₹{sampleBaseCost} track pant cost
+                  {t('settings.liveSimSub', { cost: sampleBaseCost })}
                 </p>
               </div>
             </div>
 
             <div className="space-y-2.5 text-xs tabular-nums">
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">Base Wholesale</span>
+                <span className="text-slate-600">{t('settings.baseWholesale')}</span>
                 <span className="font-semibold text-slate-900">₹{sampleBaseCost.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">Packaging Buffer</span>
+                <span className="text-slate-600">{t('settings.packBuffer')}</span>
                 <span className="font-semibold text-slate-900">₹{pCost.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">Return Buffer ({retBufRate}%)</span>
+                <span className="text-slate-600">
+                  {t('settings.returnBufferPct', { pct: retBufRate })}
+                </span>
                 <span className="font-semibold text-slate-900">
                   ₹{returnBufferReserve.toFixed(2)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">GST Output ({gstRate}%)</span>
+                <span className="text-slate-600">
+                  {t('settings.gstOutputPct', { pct: gstRate })}
+                </span>
                 <span className="font-semibold text-slate-900">₹{gstOutput.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="border-t border-emerald-200 pt-4 space-y-2 tabular-nums">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-600">Recommended Price</span>
+                <span className="text-xs font-semibold text-slate-600">
+                  {t('settings.recommendedPrice')}
+                </span>
                 <span className="text-lg font-extrabold text-slate-900">₹{recommendedPrice}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-800">Net Profit / Order</span>
+                <span className="text-xs font-bold text-emerald-800">
+                  {t('settings.netProfitOrder')}
+                </span>
                 <span className="text-sm font-bold text-emerald-700">
                   +₹{netProfitPerOrder.toFixed(2)}
                 </span>

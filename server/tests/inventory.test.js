@@ -9,6 +9,7 @@ const PackagingItem = require('../src/models/PackagingItem');
 const PackingRecipe = require('../src/models/PackingRecipe');
 const StockMovement = require('../src/models/StockMovement');
 const ReturnHold = require('../src/models/ReturnHold');
+const Order = require('../src/models/Order');
 
 test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes, and StockMovements', async () => {
   await connectTestDB();
@@ -251,9 +252,87 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     const { ledger } = await ledgerRes.json();
     assert.ok(ledger.length >= 2);
     assert.equal(ledger[ledger.length - 1].balanceLeft, 65);
+
+    // 9. Multi-color inventory visibility & Date-Wise Ledger per-color breakdown
+    const mcRes = await fetch(`${baseUrl}/api/products`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        title: 'Track Pant',
+        supplierName: 'Surat Mills',
+        purchaseDate: '2026-12-17',
+        costPrice: 170,
+        colorSizes: [{ color: 'White', sizes: { M: 3, L: 3, XL: 3, XXL: 3 } }],
+      }),
+    });
+    assert.equal(mcRes.status, 201);
+    const { product: mcProd } = await mcRes.json();
+    assert.equal(mcProd.totalStock, 12);
+
+    const wM = mcProd.variants.find((v) => v.color === 'White' && v.size === 'M');
+    const wL = mcProd.variants.find((v) => v.color === 'White' && v.size === 'L');
+    const wXL = mcProd.variants.find((v) => v.color === 'White' && v.size === 'XL');
+    const wXXL = mcProd.variants.find((v) => v.color === 'White' && v.size === 'XXL');
+
+    const dispRes = await fetch(`${baseUrl}/api/orders/daily-dispatch`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        platform: 'Meesho',
+        orderDate: '2026-12-17T12:00:00.000Z',
+        items: [
+          { productId: mcProd._id, variantId: wM._id, quantity: 1 },
+          { productId: mcProd._id, variantId: wL._id, quantity: 2 },
+          { productId: mcProd._id, variantId: wXL._id, quantity: 1 },
+          { productId: mcProd._id, variantId: wXXL._id, quantity: 1 },
+        ],
+      }),
+    });
+    assert.equal(dispRes.status, 201);
+
+    const blackLotRes = await fetch(`${baseUrl}/api/products/${mcProd._id}/lots`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        lotDate: '2026-12-18',
+        supplierName: 'Surat Mills',
+        costPrice: 170,
+        colorSizes: [{ color: 'Black', sizes: { M: 4, L: 2, XL: 3, XXL: 3 } }],
+      }),
+    });
+    assert.equal(blackLotRes.status, 201);
+    const { product: mcAfter } = await blackLotRes.json();
+
+    assert.equal(mcAfter.totalStock, 19);
+    const whiteStock = mcAfter.colorStocks.find((c) => c.color === 'White');
+    const blackStock = mcAfter.colorStocks.find((c) => c.color === 'Black');
+    assert.equal(whiteStock?.totalStock, 7);
+    assert.equal(blackStock?.totalStock, 12);
+    assert.equal(mcAfter.ledger.length, 3);
+
+    const [row1, row2, row3] = mcAfter.ledger;
+    assert.equal(row1.activityType, 'LOT_INWARD');
+    assert.equal(row1.colorBreakdown[0].color, 'White');
+    assert.equal(row1.colorBreakdown[0].balanceAfter, 12);
+
+    assert.equal(row2.activityType, 'DAILY_ORDERS');
+    assert.equal(row2.platform, 'Meesho');
+    assert.equal(row2.colorBreakdown[0].color, 'White');
+    assert.equal(row2.colorBreakdown[0].delta, -5);
+    assert.equal(row2.colorBreakdown[0].balanceAfter, 7);
+    assert.equal(row2.balanceLeft, 7);
+
+    assert.equal(row3.activityType, 'LOT_INWARD');
+    assert.equal(row3.colorBreakdown[0].color, 'Black');
+    assert.equal(row3.colorBreakdown[0].delta, 12);
+    assert.equal(row3.colorBreakdown[0].balanceAfter, 12);
+    assert.equal(row3.balanceAfterByColor.White, 7);
+    assert.equal(row3.balanceAfterByColor.Black, 12);
+    assert.equal(row3.balanceLeft, 19);
   } finally {
     if (userId) {
       await Promise.all([
+        Order.deleteMany({ user: userId }),
         ReturnHold.deleteMany({ user: userId }),
         Product.deleteMany({ user: userId }),
         PackagingItem.deleteMany({ user: userId }),

@@ -187,6 +187,34 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(ordReverted.settlementStatus, 'Unsettled');
     assert.equal(ordReverted.financials.actualSettlement, 0);
     assert.equal(ordReverted.financials.netProfit, 135);
+
+    // 5. Lump-sum Settlement (no linkedOrders & blank settlementRef auto-generates)
+    const lumpRes = await fetch(`${baseUrl}/api/settlements`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        platform: 'Meesho',
+        totalAmount: 4250,
+        linkedOrders: [],
+        notes: 'Dec 1-7 weekly payout',
+      }),
+    });
+    assert.equal(lumpRes.status, 201);
+    const { settlement: lumpSet } = await lumpRes.json();
+    assert.match(lumpSet.settlementRef, /^MEE-PAY-/);
+    assert.equal(lumpSet.linkedOrders.length, 0);
+    assert.equal(lumpSet.totalAmount, 4250);
+
+    const sumLump = await (await fetch(`${baseUrl}/api/settlements`, { headers: authHeaders })).json();
+    assert.equal(sumLump.summary.totalBankReceived, 4250);
+
+    const delLumpRes = await fetch(`${baseUrl}/api/settlements/${lumpSet._id}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    assert.equal(delLumpRes.status, 200);
+    const sumAfterDelLump = await (await fetch(`${baseUrl}/api/settlements`, { headers: authHeaders })).json();
+    assert.equal(sumAfterDelLump.summary.totalBankReceived, 0);
   } finally {
     if (userId) {
       await Promise.all([

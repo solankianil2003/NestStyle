@@ -37,7 +37,7 @@ const settlementSchema = new mongoose.Schema(
     },
     settlementRef: {
       type: String,
-      required: [true, 'Bank UTR / Reference ID is required'],
+      default: '',
       trim: true,
       maxlength: 100,
     },

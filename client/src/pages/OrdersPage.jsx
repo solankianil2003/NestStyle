@@ -4,7 +4,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  IndianRupee,
   Loader2,
   PackageCheck,
   Plus,
@@ -16,19 +15,21 @@ import {
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
 import { useToast } from '../hooks/useToast';
+import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
+import InfoTooltip from '../components/ui/InfoTooltip';
 import OrderModal from '../components/orders/OrderModal';
 import ReturnStatusModal from '../components/orders/ReturnStatusModal';
 
 const PLATFORM_FILTERS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const STATUS_PILLS = [
-  { id: 'All', label: 'All' },
-  { id: 'Packed/Dispatched', label: 'Dispatched' },
-  { id: 'Delivered', label: 'Delivered' },
-  { id: 'RTO (Courier Return)', label: 'RTO' },
-  { id: 'Customer Return', label: 'Customer Return' },
-  { id: 'Pending', label: 'Pending' },
-  { id: 'Cancelled', label: 'Cancelled' },
+  { id: 'All', labelKey: 'orders.statusAll' },
+  { id: 'Packed/Dispatched', labelKey: 'orders.statusDispatched' },
+  { id: 'Delivered', labelKey: 'orders.statusDelivered' },
+  { id: 'RTO (Courier Return)', labelKey: 'orders.statusRto' },
+  { id: 'Customer Return', labelKey: 'orders.statusCustReturn' },
+  { id: 'Pending', labelKey: 'orders.statusPending' },
+  { id: 'Cancelled', labelKey: 'orders.statusCancelled' },
 ];
 
 function fmtINR(value) {
@@ -38,19 +39,6 @@ function fmtINR(value) {
     currency: 'INR',
     maximumFractionDigits: num % 1 === 0 ? 0 : 2,
   }).format(num);
-}
-
-function fmtSignedINR(value) {
-  const num = Number(value) || 0;
-  const formatted = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(num));
-  if (num > 0) return `+${formatted}`;
-  if (num < 0) return `-${formatted}`;
-  return formatted;
 }
 
 function fmtDate(iso) {
@@ -100,20 +88,23 @@ function getStatusDisplay(status) {
 
 export default function OrdersPage() {
   const { showSuccess, showError } = useToast();
+  const { t, tEnum } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [summary, setSummary] = useState({
     totalOrders: 0,
+    dispatchedAndDeliveredPcs: 0,
     inTransitCount: 0,
+    inTransitPcs: 0,
     deliveredCount: 0,
+    deliveredPcs: 0,
     returnCount: 0,
+    returnedPcs: 0,
     returnRatePct: 0,
-    totalExpectedSettlement: 0,
-    deliveredNetProfit: 0,
-    totalNetProfit: 0,
-    totalReturnLoss: 0,
+    returnRatePcsPct: 0,
     platformBreakdown: { Meesho: 0, Flipkart: 0, Amazon: 0, 'Offline/Other': 0 },
+    platformUnitsBreakdown: { Meesho: 0, Flipkart: 0, Amazon: 0, 'Offline/Other': 0 },
   });
 
   const [products, setProducts] = useState([]);
@@ -141,11 +132,11 @@ export default function OrdersPage() {
       setOrders(data.orders || []);
       if (data.summary) setSummary(data.summary);
     } catch (err) {
-      showError(extractApiError(err, 'Failed to load orders.'));
+      showError(extractApiError(err, t('orders.loadFailed')));
     } finally {
       setLoading(false);
     }
-  }, [platformFilter, search, fromDate, toDate, showError]);
+  }, [platformFilter, search, fromDate, toDate, showError, t]);
 
   const loadInventoryContext = useCallback(async () => {
     try {
@@ -197,7 +188,11 @@ export default function OrdersPage() {
   const handleSaveDailyDispatch = async (payload) => {
     const { data } = await api.post('/api/orders/daily-dispatch', payload);
     showSuccess(
-      `Dispatched ${data.totalUnits || 0} pcs (${payload.platform}) — batch #${data.order?.orderNumber} saved.`
+      t('orders.toastDispatched', {
+        units: data.totalUnits || 0,
+        platform: tEnum('platform', payload.platform),
+        orderNumber: data.order?.orderNumber || '',
+      })
     );
     await Promise.all([loadOrders(), loadInventoryContext()]);
   };
@@ -206,7 +201,11 @@ export default function OrdersPage() {
     const { data } = await api.post('/api/orders/daily-return', payload);
     const sum = data.summary || {};
     showSuccess(
-      `Logged ${payload.returnType} (${payload.platform}): ${sum.totalReturnedQty ?? 0} pcs sent to Return QC Queue.`
+      t('orders.toastReturnLogged', {
+        type: tEnum('returnType', payload.returnType),
+        platform: tEnum('platform', payload.platform),
+        qty: sum.totalReturnedQty ?? 0,
+      })
     );
     await Promise.all([loadOrders(), loadInventoryContext()]);
   };
@@ -214,10 +213,15 @@ export default function OrdersPage() {
   const handleQuickStatus = async (order, nextStatus) => {
     try {
       await api.patch(`/api/orders/${order._id}/status`, { status: nextStatus });
-      showSuccess(`Batch #${order.orderNumber} marked ${nextStatus}.`);
+      showSuccess(
+        t('orders.toastMarkedStatus', {
+          orderNumber: order.orderNumber,
+          status: tEnum('orderStatus', nextStatus),
+        })
+      );
       await Promise.all([loadOrders(), loadInventoryContext()]);
     } catch (err) {
-      showError(extractApiError(err, 'Failed to update status.'));
+      showError(extractApiError(err, t('orders.statusFailed')));
     }
   };
 
@@ -236,24 +240,26 @@ export default function OrdersPage() {
       returnPenaltyFee,
       notes,
     });
-    showSuccess(`Updated batch to ${status} (held in Return QC Queue).`);
+    showSuccess(
+      t('orders.toastUpdatedReturn', { status: tEnum('orderStatus', status) })
+    );
     await Promise.all([loadOrders(), loadInventoryContext()]);
   };
 
   const handleDeleteOrder = async (order) => {
     if (
       !window.confirm(
-        `Delete batch #${order.orderNumber}? Stock movements for this entry will be reverted.`
+        t('orders.confirmDeleteBatch', { orderNumber: order.orderNumber })
       )
     ) {
       return;
     }
     try {
       await api.delete(`/api/orders/${order._id}`);
-      showSuccess(`Batch #${order.orderNumber} deleted.`);
+      showSuccess(t('orders.toastBatchDeleted', { orderNumber: order.orderNumber }));
       await Promise.all([loadOrders(), loadInventoryContext()]);
     } catch (err) {
-      showError(extractApiError(err, 'Failed to delete entry.'));
+      showError(extractApiError(err, t('orders.deleteFailed')));
     }
   };
 
@@ -262,7 +268,7 @@ export default function OrdersPage() {
       <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
         <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
           <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          Loading Daily Orders &amp; Returns...
+          {t('orders.loading')}
         </div>
       </div>
     );
@@ -274,10 +280,10 @@ export default function OrdersPage() {
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Orders &amp; Packing
+            {t('orders.title')}
           </h2>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
-            Simple product-wise daily order batches with automatic garment and packaging deduction
+            {t('orders.subtitle')}
           </p>
         </div>
 
@@ -287,84 +293,99 @@ export default function OrdersPage() {
             onClick={() => openDailyModal('return')}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
-            Log Return / RTO
+            <RotateCcw className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            {t('orders.logReturnRto')}
           </button>
           <button
             type="button"
             onClick={() => openDailyModal('dispatch')}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
           >
-            <Plus className="h-4 w-4" />
-            Log Daily Orders
+            <Plus className="h-4 w-4 shrink-0" />
+            {t('orders.logDailyOrders')}
           </button>
         </div>
       </section>
 
-      {/* Top 4 KPI Cards */}
+      {/* Top 4 KPI Cards (Stock-Accurate) */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">Total Orders</p>
+            <p className="text-xs font-semibold text-slate-500">{t('orders.totalOrders')}</p>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
               <Box className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {summary.totalOrders}
+            {summary.dispatchedAndDeliveredPcs ?? summary.totalOrders}{' '}
+            <span className="text-sm font-semibold text-slate-500">{t('common.pcs')}</span>
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold tabular-nums">
             <span className="rounded-full bg-pink-50 border border-pink-200 px-2 py-0.5 text-pink-700">
-              Meesho {summary.platformBreakdown?.Meesho || 0}
+              Meesho {summary.platformUnitsBreakdown?.Meesho ?? summary.platformBreakdown?.Meesho ?? 0}
             </span>
             <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-blue-700">
-              FK {summary.platformBreakdown?.Flipkart || 0}
+              FK {summary.platformUnitsBreakdown?.Flipkart ?? summary.platformBreakdown?.Flipkart ?? 0}
             </span>
             <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-700">
-              AMZ {summary.platformBreakdown?.Amazon || 0}
+              AMZ {summary.platformUnitsBreakdown?.Amazon ?? summary.platformBreakdown?.Amazon ?? 0}
             </span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">In-Transit / Dispatched</p>
+            <p className="text-xs font-semibold text-slate-500">
+              {t('orders.inTransitDispatched')}
+            </p>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
               <Truck className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
-            {summary.inTransitCount}
+            {summary.inTransitPcs ?? summary.inTransitCount}{' '}
+            <span className="text-sm font-semibold text-indigo-400">{t('common.pcs')}</span>
           </p>
-          <p className="mt-1 text-xs text-slate-500">Auto-deducted from stock</p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {t('orders.batchesCountSub', { count: summary.inTransitCount || 0 })}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">Delivered Net Profit</p>
+            <p className="text-xs font-semibold text-slate-500">
+              {t('orders.deliveredQty')}
+            </p>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <IndianRupee className="h-4 w-4" />
+              <PackageCheck className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
-            {fmtINR(summary.deliveredNetProfit)}
+            {summary.deliveredPcs ?? summary.deliveredCount}{' '}
+            <span className="text-sm font-semibold text-emerald-500">{t('common.pcs')}</span>
           </p>
-          <p className="mt-1 text-xs text-slate-500">After pack, GST &amp; cost</p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {t('orders.deliveredBatchesSub', { count: summary.deliveredCount || 0 })}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">RTO &amp; Return Loss</p>
+            <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+              <span>{t('orders.returnsRtoPcs')}</span>
+              <InfoTooltip text={t('tooltips.rto')} />
+            </p>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <RotateCcw className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-rose-600 tabular-nums">
-            {fmtINR(summary.totalReturnLoss)}
+            {summary.returnedPcs ?? summary.returnCount}{' '}
+            <span className="text-sm font-semibold text-rose-400">{t('common.pcs')}</span>
           </p>
           <div className="mt-1.5">
             <span className="inline-block rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums">
-              {summary.returnRatePct}% return rate
+              {t('orders.returnRate', { pct: summary.returnRatePcsPct ?? summary.returnRatePct })}
             </span>
           </div>
         </div>
@@ -385,7 +406,7 @@ export default function OrdersPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {plat === 'Offline/Other' ? 'Offline' : plat}
+                {tEnum('platform', plat)}
               </button>
             ))}
           </div>
@@ -397,7 +418,7 @@ export default function OrdersPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search batch ID, design, or size..."
+                placeholder={t('orders.searchPlaceholder')}
                 className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -407,14 +428,14 @@ export default function OrdersPage() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                aria-label="From date"
+                aria-label={t('orders.fromDateLabel')}
                 className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
               <input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                aria-label="To date"
+                aria-label={t('orders.toDateLabel')}
                 className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -437,7 +458,7 @@ export default function OrdersPage() {
                     : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                <span>{st.label}</span>
+                <span>{t(st.labelKey)}</span>
                 <span
                   className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
                     active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
@@ -458,11 +479,10 @@ export default function OrdersPage() {
             <PackageCheck className="h-6 w-6" />
           </div>
           <h3 className="mt-4 text-base font-bold text-slate-900">
-            No daily orders or returns logged
+            {t('orders.emptyTitle')}
           </h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Enter today&apos;s Meesho, Flipkart, or Amazon product-wise order counts or returns in
-            seconds — no AWB or Sub-Order ID required.
+            {t('orders.emptySub')}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
@@ -470,14 +490,14 @@ export default function OrdersPage() {
               onClick={() => openDailyModal('dispatch')}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Log First Daily Batch
+              <Plus className="h-4 w-4" /> {t('orders.logFirstBatch')}
             </button>
             <button
               type="button"
               onClick={() => openDailyModal('return')}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <RotateCcw className="h-4 w-4 text-amber-600" /> Log Return / RTO
+              <RotateCcw className="h-4 w-4 text-amber-600" /> {t('orders.logReturnRto')}
             </button>
           </div>
         </div>
@@ -489,24 +509,21 @@ export default function OrdersPage() {
               <table className="min-w-full divide-y divide-slate-100 text-xs">
                 <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
                   <tr>
-                    <th className="px-5 py-3.5">Date &amp; Batch</th>
-                    <th className="px-4 py-3.5">Platform</th>
-                    <th className="px-4 py-3.5">Design &amp; Sizes</th>
-                    <th className="px-4 py-3.5">Packing Kit</th>
-                    <th className="px-4 py-3.5 text-right">Payout / Cost</th>
-                    <th className="px-4 py-3.5 text-right">Net Profit</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-5 py-3.5">{t('orders.colDateBatch')}</th>
+                    <th className="px-4 py-3.5">{t('orders.colPlatform')}</th>
+                    <th className="px-4 py-3.5">{t('orders.colDesignSizes')}</th>
+                    <th className="px-4 py-3.5">{t('orders.colPackingKit')}</th>
+                    <th className="px-4 py-3.5 text-right">{t('orders.colCostOut')}</th>
+                    <th className="px-4 py-3.5">{t('orders.colStatus')}</th>
+                    <th className="px-5 py-3.5 text-right">{t('orders.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
                   {visibleOrders.map((order) => {
                     const fin = order.financials || {};
-                    const totalCost =
-                      (Number(fin.productCostTotal) || 0) +
-                      (Number(fin.packagingCostTotal) || 0) +
-                      (Number(fin.gstAmount) || 0);
-                    const net = Number(fin.netProfit) || 0;
+                    const stockCost = Number(fin.productCostTotal) || 0;
+                    const packCost = Number(fin.packagingCostTotal) || 0;
+                    const totalCostOut = order.status === 'Cancelled' ? 0 : stockCost + packCost;
                     const isReturn =
                       order.status === 'RTO (Courier Return)' ||
                       order.status === 'Customer Return';
@@ -547,35 +564,29 @@ export default function OrdersPage() {
                         <td className="px-4 py-4 align-top whitespace-nowrap">
                           {isReturn ? (
                             <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
-                              Sunk pack {fmtINR(fin.packagingCostTotal || 0)}
+                              {t('orders.sunkPack', {
+                                amount: fmtINR(packCost),
+                              })}
                             </span>
                           ) : (
                             <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                              {totalUnits} {totalUnits === 1 ? 'kit' : 'kits'} •{' '}
-                              {fmtINR(fin.packagingCostTotal || 0)}
+                              {totalUnits}{' '}
+                              {totalUnits === 1 ? t('common.kit') : t('common.kits')} •{' '}
+                              {fmtINR(packCost)}
                             </span>
                           )}
                         </td>
 
                         <td className="px-4 py-4 align-top text-right whitespace-nowrap">
-                          <span className="font-bold text-slate-900">
-                            {isReturn ? '₹0' : fmtINR(fin.expectedSettlement)}
-                          </span>
-                          <span className="text-slate-400"> / {fmtINR(totalCost)}</span>
-                        </td>
-
-                        <td className="px-4 py-4 align-top text-right whitespace-nowrap">
-                          <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              order.status === 'Cancelled'
-                                ? 'bg-slate-100 text-slate-500'
-                                : net >= 0
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-rose-600 text-white'
-                            }`}
-                          >
-                            {fmtSignedINR(net)}
-                          </span>
+                          <p className="font-bold text-slate-900">{fmtINR(totalCostOut)}</p>
+                          {order.status !== 'Cancelled' && (
+                            <p className="text-[11px] text-slate-400">
+                              {t('orders.costOutSub', {
+                                stock: fmtINR(stockCost),
+                                pack: fmtINR(packCost),
+                              })}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-4 py-4 align-top whitespace-nowrap">
@@ -583,19 +594,19 @@ export default function OrdersPage() {
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusCls}`}
                           >
                             <StatusIcon className="h-3 w-3 shrink-0" />
-                            {order.status === 'Packed/Dispatched' ? 'Dispatched' : order.status}
+                            {tEnum('orderStatus', order.status)}
                           </span>
                         </td>
 
                         <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             {order.status === 'Pending' && (
                               <button
                                 type="button"
                                 onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
                                 className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                               >
-                                <Truck className="h-3 w-3" /> Dispatch
+                                <Truck className="h-3 w-3" /> {t('orders.dispatchBtn')}
                               </button>
                             )}
                             {(order.status === 'Pending' ||
@@ -605,7 +616,7 @@ export default function OrdersPage() {
                                 onClick={() => handleQuickStatus(order, 'Delivered')}
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                               >
-                                <Check className="h-3 w-3" /> Mark Delivered
+                                <Check className="h-3 w-3" /> {t('orders.markDelivered')}
                               </button>
                             )}
                             {!isReturn && order.status !== 'Cancelled' && (
@@ -620,7 +631,7 @@ export default function OrdersPage() {
                                   }
                                   className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
                                 >
-                                  RTO
+                                  {t('orders.rtoBtn')}
                                 </button>
                                 <button
                                   type="button"
@@ -632,27 +643,23 @@ export default function OrdersPage() {
                                   }
                                   className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
                                 >
-                                  Return
+                                  {t('orders.returnBtn')}
                                 </button>
                               </>
                             )}
-                            {order.status === 'Delivered' && (
-                              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500">
-                                {order.settlementStatus === 'Settled'
-                                  ? 'Settled'
-                                  : 'Pending Payout'}
-                              </span>
-                            )}
                             {isReturn && (
                               <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
-                                {order.returnRestocked ? 'Restocked' : 'In QC Queue'}
+                                {order.returnRestocked
+                                  ? t('orders.restockedLabel')
+                                  : t('orders.inQcQueueLabel')}
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => handleDeleteOrder(order)}
                               className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                              title="Delete Entry"
+                              title={t('common.delete')}
+                              aria-label={t('common.delete')}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -670,7 +677,9 @@ export default function OrdersPage() {
           <div className="space-y-3 md:hidden">
             {visibleOrders.map((order) => {
               const fin = order.financials || {};
-              const net = Number(fin.netProfit) || 0;
+              const stockCost = Number(fin.productCostTotal) || 0;
+              const packCost = Number(fin.packagingCostTotal) || 0;
+              const totalCostOut = order.status === 'Cancelled' ? 0 : stockCost + packCost;
               const isReturn =
                 order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
               const { cls: statusCls, Icon: StatusIcon } = getStatusDisplay(order.status);
@@ -696,7 +705,7 @@ export default function OrdersPage() {
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusCls}`}
                     >
                       <StatusIcon className="h-3 w-3 shrink-0" />
-                      {order.status === 'Packed/Dispatched' ? 'Dispatched' : order.status}
+                      {tEnum('orderStatus', order.status)}
                     </span>
                   </div>
 
@@ -710,14 +719,15 @@ export default function OrdersPage() {
 
                   <div className="flex items-center justify-between text-xs tabular-nums pt-1 border-t border-slate-100">
                     <span className="text-slate-500">
-                      Payout: {isReturn ? '₹0' : fmtINR(fin.expectedSettlement)}
+                      {t('orders.costOutMobileLabel', {
+                        amount: fmtINR(totalCostOut),
+                      })}
                     </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 font-bold ${
-                        net >= 0 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
-                      }`}
-                    >
-                      {fmtSignedINR(net)}
+                    <span className="text-[11px] text-slate-400">
+                      {t('orders.costOutSub', {
+                        stock: fmtINR(stockCost),
+                        pack: fmtINR(packCost),
+                      })}
                     </span>
                   </div>
 
@@ -728,7 +738,7 @@ export default function OrdersPage() {
                         onClick={() => handleQuickStatus(order, 'Delivered')}
                         className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
                       >
-                        Mark Delivered
+                        {t('orders.markDelivered')}
                       </button>
                     )}
                     {!isReturn && order.status !== 'Cancelled' && (
@@ -739,7 +749,7 @@ export default function OrdersPage() {
                         }
                         className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
                       >
-                        RTO / Return
+                        {t('orders.rtoOrReturnBtn')}
                       </button>
                     )}
                     <button
@@ -747,7 +757,7 @@ export default function OrdersPage() {
                       onClick={() => handleDeleteOrder(order)}
                       className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
                     >
-                      Delete
+                      {t('common.delete')}
                     </button>
                   </div>
                 </div>

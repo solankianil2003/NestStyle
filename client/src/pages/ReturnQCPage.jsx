@@ -13,14 +13,16 @@ import {
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
 import { useToast } from '../hooks/useToast';
+import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
+import InfoTooltip from '../components/ui/InfoTooltip';
 import OrderModal from '../components/orders/OrderModal';
 
 const QUEUE_TABS = [
-  { id: 'Pending QC', label: 'Pending Inspection' },
-  { id: 'Needs Wash', label: 'In Wash / Repack' },
-  { id: 'Damaged', label: 'Damaged Loss' },
-  { id: 'Resolved', label: 'Resolved History' },
+  { id: 'Pending QC', labelKey: 'returnQc.tabPending' },
+  { id: 'Needs Wash', labelKey: 'returnQc.tabWash' },
+  { id: 'Damaged', labelKey: 'returnQc.tabDamaged' },
+  { id: 'Resolved', labelKey: 'returnQc.tabResolved' },
 ];
 
 const PLATFORMS = ['All', 'Meesho', 'Flipkart', 'Amazon'];
@@ -65,6 +67,7 @@ function fmtINR(val) {
 
 export default function ReturnQCPage() {
   const { showSuccess, showError } = useToast();
+  const { t, tEnum } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
@@ -97,11 +100,11 @@ export default function ReturnQCPage() {
       setProducts(prodRes.data.products || []);
       setRecipes(recRes.data.recipes || []);
     } catch (err) {
-      showError(extractApiError(err, 'Failed to load Return QC Queue.'));
+      showError(extractApiError(err, t('returnQc.loadFailed')));
     } finally {
       setLoading(false);
     }
-  }, [showError]);
+  }, [showError, t]);
 
   useEffect(() => {
     loadData();
@@ -147,15 +150,15 @@ export default function ReturnQCPage() {
     try {
       await api.patch(`/api/return-holds/${holdId}/resolve`, { action });
       const msgMap = {
-        ADD_TO_STOCK: 'Piece verified & added back to sellable stock.',
-        MOVE_TO_WASH: 'Moved to Wash / Repack queue.',
-        WASHED_ADD_TO_STOCK: 'Washed, repacked & added to sellable stock.',
-        MARK_DAMAGED: 'Marked as Damaged (excluded from sellable stock).',
+        ADD_TO_STOCK: t('returnQc.toastApproved'),
+        MOVE_TO_WASH: t('returnQc.toastMovedWash'),
+        WASHED_ADD_TO_STOCK: t('returnQc.toastWashedRestocked'),
+        MARK_DAMAGED: t('returnQc.toastDamaged'),
       };
-      showSuccess(msgMap[action] || 'QC decision saved.');
+      showSuccess(msgMap[action] || t('returnQc.toastApproved'));
       await loadData();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to update QC item.'));
+      showError(extractApiError(err, t('returnQc.updateFailed')));
     } finally {
       setResolvingKey('');
     }
@@ -163,13 +166,13 @@ export default function ReturnQCPage() {
 
   const handleSaveReturn = async (payload) => {
     await api.post('/api/orders/daily-return', payload);
-    showSuccess('Return logged into QC Hold Queue.');
+    showSuccess(t('returnQc.toastReturnLogged'));
     await loadData();
   };
 
   const handleSaveDispatch = async (payload) => {
     await api.post('/api/orders/daily-dispatch', payload);
-    showSuccess('Daily orders dispatched & stock updated.');
+    showSuccess(t('returnQc.toastDispatchSaved'));
     await loadData();
   };
 
@@ -178,11 +181,13 @@ export default function ReturnQCPage() {
       <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
         <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
           <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          Loading Return QC &amp; Wash Queue...
+          {t('returnQc.loading')}
         </div>
       </div>
     );
   }
+
+  const activeTabLabel = t(QUEUE_TABS.find((tab) => tab.id === activeTab)?.labelKey || 'returnQc.tabPending');
 
   return (
     <div className="space-y-5">
@@ -190,11 +195,10 @@ export default function ReturnQCPage() {
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Return QC &amp; Wash Queue
+            {t('returnQc.title')}
           </h2>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
-            Inspect RTO and customer returns before manually approving items back into sellable
-            stock
+            {t('returnQc.subtitle')}
           </p>
         </div>
 
@@ -203,64 +207,70 @@ export default function ReturnQCPage() {
           onClick={() => setReturnModalOpen(true)}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
         >
-          <RotateCcw className="h-4 w-4" /> Log Daily Return
+          <RotateCcw className="h-4 w-4 shrink-0" /> {t('returnQc.logDailyReturn')}
         </button>
       </section>
 
       {/* 4 KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-start justify-between">
-            <p className="text-xs font-semibold text-slate-500">Pending Inspection</p>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500">
+              {t('returnQc.pendingInspection')}
+            </p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
               <AlertCircle className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {summary.pendingQcQty} pcs
+            {summary.pendingQcQty} {t('common.pcs')}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Not added to stock yet</p>
+          <p className="mt-1 text-xs text-slate-500">{t('returnQc.notAddedToStock')}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-start justify-between">
-            <p className="text-xs font-semibold text-slate-500">In Wash / Repack</p>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500">
+              {t('returnQc.inWashRepack')}
+            </p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
               <Droplets className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {summary.washHoldQty} pcs
+            {summary.washHoldQty} {t('common.pcs')}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Dust or trial wear</p>
+          <p className="mt-1 text-xs text-slate-500">{t('returnQc.dustOrTrial')}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-start justify-between">
-            <p className="text-xs font-semibold text-slate-500">Damaged / Defective</p>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500">
+              {t('returnQc.damagedDefective')}
+            </p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <Trash2 className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-rose-600 tabular-nums">
-            {summary.damagedQty} pcs
+            {summary.damagedQty} {t('common.pcs')}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Booked as {fmtINR(damagedLossValue)} loss
+            {t('returnQc.bookedAsLoss', { amount: fmtINR(damagedLossValue) })}
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-start justify-between">
-            <p className="text-xs font-semibold text-slate-500">Restocked</p>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500">{t('returnQc.restocked')}</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               <PackageCheck className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
-            {summary.restockedQty} pcs
+            {summary.restockedQty} {t('common.pcs')}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Verified sellable items</p>
+          <p className="mt-1 text-xs text-slate-500">{t('returnQc.verifiedSellable')}</p>
         </div>
       </section>
 
@@ -287,7 +297,7 @@ export default function ReturnQCPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
                 {count !== null ? ` (${count})` : ''}
               </button>
             );
@@ -295,7 +305,7 @@ export default function ReturnQCPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             {PLATFORMS.map((p) => (
               <button
                 key={p}
@@ -307,18 +317,18 @@ export default function ReturnQCPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {p}
+                {tEnum('platform', p)}
               </button>
             ))}
           </div>
 
-          <div className="relative flex-1 sm:w-56">
+          <div className="relative flex-1 sm:w-56 min-w-[160px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search design or note..."
+              placeholder={t('returnQc.searchPlaceholder')}
               className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
@@ -331,11 +341,10 @@ export default function ReturnQCPage() {
           <div className="p-10 text-center space-y-2">
             <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />
             <p className="text-sm font-bold text-slate-900">
-              No items in &ldquo;{QUEUE_TABS.find((t) => t.id === activeTab)?.label}&rdquo;
+              {t('returnQc.emptyTitle', { tab: activeTabLabel })}
             </p>
             <p className="text-xs text-slate-500">
-              When RTO or customer returns arrive, log them here so sellable stock stays 100%
-              accurate.
+              {t('returnQc.emptySub')}
             </p>
           </div>
         ) : (
@@ -344,12 +353,17 @@ export default function ReturnQCPage() {
               <table className="min-w-full divide-y divide-slate-100 text-xs">
                 <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
                   <tr>
-                    <th className="px-5 py-3">Date &amp; Type</th>
-                    <th className="px-4 py-3">Platform</th>
-                    <th className="px-4 py-3">Design / Color &amp; Size</th>
-                    <th className="px-4 py-3">Qty</th>
-                    <th className="px-4 py-3">Reason / Note</th>
-                    <th className="px-5 py-3 text-right">QC Decision</th>
+                    <th className="px-5 py-3">
+                      <span className="inline-flex items-center gap-1">
+                        {t('returnQc.colDateType')}
+                        <InfoTooltip text={t('tooltips.rto')} />
+                      </span>
+                    </th>
+                    <th className="px-4 py-3">{t('returnQc.colPlatform')}</th>
+                    <th className="px-4 py-3">{t('returnQc.colDesignColorSize')}</th>
+                    <th className="px-4 py-3">{t('returnQc.colQty')}</th>
+                    <th className="px-4 py-3">{t('returnQc.colReasonNote')}</th>
+                    <th className="px-5 py-3 text-right">{t('returnQc.colQcDecision')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -367,7 +381,7 @@ export default function ReturnQCPage() {
                                 : 'border-amber-200 bg-amber-50 text-amber-700'
                             }`}
                           >
-                            {h.returnType}
+                            {tEnum('returnType', h.returnType)}
                           </span>
                         </td>
 
@@ -389,11 +403,14 @@ export default function ReturnQCPage() {
                         </td>
 
                         <td className="px-4 py-3.5 font-bold text-slate-900 whitespace-nowrap">
-                          {qtyShown} {qtyShown === 1 ? 'pc' : 'pcs'}
+                          {qtyShown} {qtyShown === 1 ? t('common.pc') : t('common.pcs')}
                         </td>
 
                         <td className="px-4 py-3.5 text-slate-500 max-w-xs">
-                          {h.notes || (h.returnType === 'RTO' ? 'Courier return package' : 'Customer return check')}
+                          {h.notes ||
+                            (h.returnType === 'RTO'
+                              ? t('returnQc.defaultRtoNote')
+                              : t('returnQc.defaultCustNote'))}
                         </td>
 
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
@@ -405,7 +422,7 @@ export default function ReturnQCPage() {
                                 onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
                                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                               >
-                                Add to Stock
+                                {t('returnQc.addToStock')}
                               </button>
                               <button
                                 type="button"
@@ -413,7 +430,7 @@ export default function ReturnQCPage() {
                                 onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
                                 className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                               >
-                                Move to Wash
+                                {t('returnQc.moveToWash')}
                               </button>
                               <button
                                 type="button"
@@ -421,7 +438,7 @@ export default function ReturnQCPage() {
                                 onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
                                 className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                               >
-                                Damaged
+                                {t('returnQc.damagedScrap')}
                               </button>
                             </div>
                           )}
@@ -434,7 +451,7 @@ export default function ReturnQCPage() {
                                 onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                               >
-                                <Check className="h-3 w-3" /> Washed &amp; Add to Stock
+                                <Check className="h-3 w-3" /> {t('returnQc.washedAddToStock')}
                               </button>
                               <button
                                 type="button"
@@ -442,7 +459,7 @@ export default function ReturnQCPage() {
                                 onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
                                 className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                               >
-                                Damaged
+                                {t('returnQc.damagedScrap')}
                               </button>
                             </div>
                           )}
@@ -460,7 +477,7 @@ export default function ReturnQCPage() {
                               ) : (
                                 <X className="h-3 w-3" />
                               )}
-                              {h.status}
+                              {tEnum('qcStatus', h.status)}
                             </span>
                           )}
                         </td>
@@ -489,7 +506,7 @@ export default function ReturnQCPage() {
                                 : 'border-amber-200 bg-amber-50 text-amber-700'
                             }`}
                           >
-                            {h.returnType}
+                            {tEnum('returnType', h.returnType)}
                           </span>
                           <span className="text-[11px] font-medium text-slate-500">
                             {fmtDate(h.returnDate)}
@@ -500,7 +517,7 @@ export default function ReturnQCPage() {
                         </p>
                       </div>
                       <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900">
-                        {qtyShown} {qtyShown === 1 ? 'pc' : 'pcs'}
+                        {qtyShown} {qtyShown === 1 ? t('common.pc') : t('common.pcs')}
                       </span>
                     </div>
 
@@ -525,13 +542,16 @@ export default function ReturnQCPage() {
                           ) : (
                             <X className="h-3 w-3" />
                           )}
-                          {h.status}
+                          {tEnum('qcStatus', h.status)}
                         </span>
                       )}
                     </div>
 
                     <p className="text-[11px] text-slate-500">
-                      {h.notes || (h.returnType === 'RTO' ? 'Courier return package' : 'Customer return check')}
+                      {h.notes ||
+                        (h.returnType === 'RTO'
+                          ? t('returnQc.defaultRtoNote')
+                          : t('returnQc.defaultCustNote'))}
                     </p>
 
                     {h.status === 'Pending QC' && (
@@ -542,7 +562,7 @@ export default function ReturnQCPage() {
                           onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
                           className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                         >
-                          Add to Stock
+                          {t('returnQc.addToStock')}
                         </button>
                         <button
                           type="button"
@@ -550,7 +570,7 @@ export default function ReturnQCPage() {
                           onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
                           className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                         >
-                          Move to Wash
+                          {t('returnQc.moveToWash')}
                         </button>
                         <button
                           type="button"
@@ -558,7 +578,7 @@ export default function ReturnQCPage() {
                           onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
                           className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
-                          Damaged
+                          {t('returnQc.damagedScrap')}
                         </button>
                       </div>
                     )}
@@ -571,7 +591,7 @@ export default function ReturnQCPage() {
                           onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                         >
-                          <Check className="h-3.5 w-3.5" /> Washed &amp; Add to Stock
+                          <Check className="h-3.5 w-3.5" /> {t('returnQc.washedAddToStock')}
                         </button>
                         <button
                           type="button"
@@ -579,7 +599,7 @@ export default function ReturnQCPage() {
                           onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
                           className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
-                          Damaged
+                          {t('returnQc.damagedScrap')}
                         </button>
                       </div>
                     )}
@@ -591,13 +611,13 @@ export default function ReturnQCPage() {
         )}
       </div>
 
-      {/* Bottom In Wash / Repack Queue Quick Strip (shown when viewing Pending Inspection) */}
+      {/* Bottom In Wash / Repack Queue Quick Strip */}
       {activeTab === 'Pending QC' && washQueueItems.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-            <h3 className="text-sm font-bold text-slate-900">In Wash / Repack Queue</h3>
+            <h3 className="text-sm font-bold text-slate-900">{t('returnQc.washStripTitle')}</h3>
             <span className="text-xs font-semibold text-slate-500 tabular-nums">
-              {summary.washHoldQty} pcs in queue
+              {t('returnQc.pcsInQueue', { count: summary.washHoldQty })}
             </span>
           </div>
           <div className="divide-y divide-slate-100">
@@ -616,17 +636,19 @@ export default function ReturnQCPage() {
                       />
                       {w.color} • {w.size}
                     </span>
-                    <span className="font-bold text-slate-900">{w.remainingQty} pcs</span>
+                    <span className="font-bold text-slate-900">
+                      {w.remainingQty} {t('common.pcs')}
+                    </span>
                     <span className="text-slate-500">{w.notes || w.designTitle}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={Boolean(resolvingKey)}
                       onClick={() => handleResolve(w._id, 'WASHED_ADD_TO_STOCK')}
                       className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
-                      <Check className="h-3 w-3" /> Washed &amp; Add to Stock
+                      <Check className="h-3 w-3" /> {t('returnQc.washedAddToStock')}
                     </button>
                     <button
                       type="button"
@@ -634,7 +656,7 @@ export default function ReturnQCPage() {
                       onClick={() => handleResolve(w._id, 'MARK_DAMAGED')}
                       className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                     >
-                      Damaged
+                      {t('returnQc.damagedScrap')}
                     </button>
                   </div>
                 </div>

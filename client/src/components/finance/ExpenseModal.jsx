@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Receipt, Sparkles, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
+import InfoTooltip from '../ui/InfoTooltip';
 
 const CATEGORIES = [
   'Garment Purchase',
@@ -17,48 +19,48 @@ const PAYMENT_MODES = ['UPI', 'Bank Transfer', 'Cash', 'Card', 'Marketplace Dedu
 
 const QUICK_KHARCHA_PRESETS = [
   {
-    label: 'Stationery Labels',
-    title: 'Stationery Shipping Label Printouts',
+    labelKey: 'modals.expense.presetLabels',
+    titleKey: 'modals.expense.presetLabelsTitle',
     category: 'Packaging Purchase',
     platform: 'All',
     paymentMode: 'Cash',
     amount: '',
   },
   {
-    label: 'Tape / Stickers',
-    title: 'BOPP Tape & Size Stickers',
+    labelKey: 'modals.expense.presetTape',
+    titleKey: 'modals.expense.presetTapeTitle',
     category: 'Packaging Purchase',
     platform: 'All',
     paymentMode: 'UPI',
     amount: '',
   },
   {
-    label: 'Tempo / Auto',
-    title: 'Local Tempo / Lot Pickup Charge',
+    labelKey: 'modals.expense.presetTempo',
+    titleKey: 'modals.expense.presetTempoTitle',
     category: 'Shipping & Transport',
     platform: 'All',
     paymentMode: 'Cash',
     amount: '',
   },
   {
-    label: 'Helper / Tea',
-    title: 'Packing Helper / Daily Chai & Misc',
+    labelKey: 'modals.expense.presetHelper',
+    titleKey: 'modals.expense.presetHelperTitle',
     category: 'Office & Utilities',
     platform: 'All',
     paymentMode: 'Cash',
     amount: '',
   },
   {
-    label: 'Polybags Bundle',
-    title: 'Courier Polybags Bundle Purchase',
+    labelKey: 'modals.expense.presetPolybags',
+    titleKey: 'modals.expense.presetPolybagsTitle',
     category: 'Packaging Purchase',
     platform: 'Meesho',
     paymentMode: 'UPI',
     amount: '',
   },
   {
-    label: 'Meesho Ads',
-    title: 'Meesho Sponsored Catalog Ads',
+    labelKey: 'modals.expense.presetAds',
+    titleKey: 'modals.expense.presetAdsTitle',
     category: 'Marketplace Ads',
     platform: 'Meesho',
     paymentMode: 'Marketplace Deduction',
@@ -67,6 +69,7 @@ const QUICK_KHARCHA_PRESETS = [
 ];
 
 export default function ExpenseModal({ isOpen, initialExpense, initialPreset, onClose, onSave }) {
+  const { t, tEnum } = useLanguage();
   const isEditing = Boolean(initialExpense?._id);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -129,7 +132,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
   if (!isOpen) return null;
 
   const applyPreset = (preset) => {
-    setTitle(preset.title);
+    setTitle(t(preset.titleKey));
     setCategory(preset.category);
     setPlatform(preset.platform);
     setPaymentMode(preset.paymentMode);
@@ -140,12 +143,12 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
     setError('');
 
     if (!title.trim()) {
-      setError('Expense / bill title is required.');
+      setError(t('modals.expense.errTitleReq'));
       return;
     }
     const amt = Number(amount);
     if (!Number.isFinite(amt) || amt < 0) {
-      setError('Enter a valid non-negative amount.');
+      setError(t('modals.expense.errAmountValid'));
       return;
     }
 
@@ -168,7 +171,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
       );
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to save expense.');
+      setError(err?.response?.data?.error || err?.message || t('modals.expense.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -187,16 +190,15 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                {isEditing ? 'Edit Expense / Purchase Bill' : 'Add Expense / Daily Kharcha'}
+                {isEditing ? t('modals.expense.editTitle') : t('modals.expense.addTitle')}
               </h3>
-              <p className="text-xs text-slate-500">
-                Track both tiny daily spends (tape, printouts, tempo) &amp; large supplier bills.
-              </p>
+              <p className="text-xs text-slate-500">{t('modals.expense.subtitle')}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -208,17 +210,17 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                1-Tap Quick Kharcha Presets
+                {t('modals.expense.presetsTitle')}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_KHARCHA_PRESETS.map((preset) => (
                   <button
-                    key={preset.label}
+                    key={preset.labelKey}
                     type="button"
                     onClick={() => applyPreset(preset)}
                     className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                   >
-                    + {preset.label}
+                    + {t(preset.labelKey)}
                   </button>
                 ))}
               </div>
@@ -233,13 +235,13 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Expense / Bill Title *
+              {t('modals.expense.titleLabel')}
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Stationery Label Printouts / Surat Track Pant Lot"
+              placeholder={t('modals.expense.titlePlaceholder')}
               className={inputCls}
               required
             />
@@ -247,7 +249,9 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Category</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.categoryLabel')}
+              </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -255,13 +259,15 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {tEnum('expenseCategory', c)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Platform</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.platformLabel')}
+              </label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
@@ -269,7 +275,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               >
                 {PLATFORMS.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {tEnum('platform', p)}
                   </option>
                 ))}
               </select>
@@ -278,21 +284,24 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Amount (₹) *</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.amountLabel')}
+              </label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="e.g. 150"
+                placeholder={t('modals.expense.amountPlaceholder')}
                 required
                 className={`${inputCls} tabular-nums font-bold`}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                GST Input Credit (₹)
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-700">
+                <span>{t('modals.expense.gstItcLabel')}</span>
+                <InfoTooltip text={t('tooltips.itc')} />
               </label>
               <input
                 type="number"
@@ -304,7 +313,9 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Date</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.dateLabel')}
+              </label>
               <input
                 type="date"
                 value={expenseDate}
@@ -316,27 +327,33 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Vendor / Party</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.vendorLabel')}
+              </label>
               <input
                 type="text"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                placeholder="Optional"
+                placeholder={t('common.optional')}
                 className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Invoice / Ref No.</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.invoiceLabel')}
+              </label>
               <input
                 type="text"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                placeholder="Optional"
+                placeholder={t('common.optional')}
                 className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Payment Mode</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.expense.paymentModeLabel')}
+              </label>
               <select
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
@@ -344,7 +361,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               >
                 {PAYMENT_MODES.map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {tEnum('paymentMode', m)}
                   </option>
                 ))}
               </select>
@@ -352,12 +369,14 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              {t('modals.expense.notesLabel')}
+            </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Short remark"
+              placeholder={t('modals.expense.notesPlaceholder')}
               className={inputCls}
             />
           </div>
@@ -368,7 +387,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -376,7 +395,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditing ? 'Update Expense' : 'Save Expense'}
+              {isEditing ? t('modals.expense.updateBtn') : t('modals.expense.saveBtn')}
             </button>
           </div>
         </form>

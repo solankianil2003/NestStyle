@@ -1,3 +1,5 @@
+import { useLanguage } from '../../hooks/useLanguage';
+
 const BADGE_MAP = {
   Meesho: 'bg-pink-50 text-pink-700 border-pink-200',
   Flipkart: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -15,9 +17,10 @@ const DARK_BADGE_MAP = {
 };
 
 export default function PlatformBadge({ platform = 'All', dark = false, className = '' }) {
+  const { tEnum } = useLanguage();
   const map = dark ? DARK_BADGE_MAP : BADGE_MAP;
   const style = map[platform] || map['Offline/Other'];
-  const label = platform === 'Offline/Other' ? 'Offline' : platform;
+  const label = tEnum('platform', platform);
 
   return (
     <span

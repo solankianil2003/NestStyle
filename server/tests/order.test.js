@@ -271,7 +271,7 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
     const var2 = prod2.variants[0];
 
     // Dispatch 5 of Black/L + 3 of Grey/XL = 8 pcs total -> needs 8 bags & 8 tags
-    // Currently bagItem has 8 (10 - 1 - 1 + 1 canceled? Wait: 10 - 1(ord1) - 1(ord2) = 8 bags left!)
+    // Stock-only mode (no expectedPayoutPerUnit): netProfit must stay 0 (never fake negative)
     const dailyDispRes = await fetch(`${baseUrl}/api/orders/daily-dispatch`, {
       method: 'POST',
       headers: authHeaders,
@@ -279,8 +279,8 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
         platform: 'Meesho',
         orderDate: '2026-12-16',
         items: [
-          { productId: product._id, variantId: variant._id, quantity: 5, expectedPayoutPerUnit: 298, gstPct: 0 },
-          { productId: prod2._id, variantId: var2._id, quantity: 3, expectedPayoutPerUnit: 298, gstPct: 0 },
+          { productId: product._id, variantId: variant._id, quantity: 5 },
+          { productId: prod2._id, variantId: var2._id, quantity: 3 },
         ],
       }),
     });
@@ -289,10 +289,21 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
     assert.equal(dailyDispData.totalUnits, 8);
     assert.match(dailyDispData.order.orderNumber, /^MEE-20261216-/);
     assert.equal(dailyDispData.order.entryMode, 'daily-dispatch');
-    // Garment: 8 * 170 = 1360; Pack: 8 * 4 = 32; Payout: 8 * 298 = 2384; Net: 2384 - 1360 - 32 = 992
+    // Garment: 8 * 170 = 1360; Pack: 8 * 4 = 32; Payout: 0; Net Profit stays 0
+    assert.equal(dailyDispData.order.financials.expectedSettlement, 0);
+    assert.equal(dailyDispData.order.financials.gstAmount, 0);
     assert.equal(dailyDispData.order.financials.productCostTotal, 1360);
     assert.equal(dailyDispData.order.financials.packagingCostTotal, 32);
-    assert.equal(dailyDispData.order.financials.netProfit, 992);
+    assert.equal(dailyDispData.order.financials.netProfit, 0);
+
+    // Marking stock-only dispatch Delivered must also keep netProfit at 0
+    const markDelRes = await fetch(`${baseUrl}/api/orders/${dailyDispData.order._id}/status`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({ status: 'Delivered' }),
+    });
+    assert.equal(markDelRes.status, 200);
+    assert.equal((await markDelRes.json()).order.financials.netProfit, 0);
 
     // Check variant stocks updated (var1: 19 - 5 = 14, var2: 15 - 3 = 12) and bags = 0
     const prodsAfterDaily = await (await fetch(`${baseUrl}/api/products`, { headers: authHeaders })).json();

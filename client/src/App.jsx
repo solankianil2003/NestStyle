@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { LanguageProvider } from './i18n/LanguageContext';
 import AppShell from './components/AppShell';
 import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import LoginPage from './pages/LoginPage';
@@ -26,9 +27,10 @@ function PageLoader() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <Suspense fallback={<PageLoader />}>
+      <LanguageProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
@@ -49,9 +51,10 @@ export default function App() {
 
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
-          </Suspense>
-        </AuthProvider>
-      </ToastProvider>
+            </Suspense>
+          </AuthProvider>
+        </ToastProvider>
+      </LanguageProvider>
     </BrowserRouter>
   );
 }

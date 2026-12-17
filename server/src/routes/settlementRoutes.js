@@ -9,6 +9,21 @@ router.use(protect);
 
 const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 
+const PLAT_PREFIX = {
+  Meesho: 'MEE',
+  Flipkart: 'FLK',
+  Amazon: 'AMZ',
+  'Offline/Other': 'OFF',
+};
+
+function generatePayoutRef(platform, dateVal) {
+  const d = dateVal ? new Date(dateVal) : new Date();
+  const safeDate = Number.isNaN(d.getTime()) ? new Date() : d;
+  const ymd = safeDate.toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${PLAT_PREFIX[platform] || 'PAY'}-PAY-${ymd}-${rand}`;
+}
+
 function computeNetProfitForOrder(order, settlementAmt, useActual) {
   const fin = order.financials || {};
   const gst = Number(fin.gstAmount) || 0;
@@ -32,7 +47,7 @@ function computeNetProfitForOrder(order, settlementAmt, useActual) {
     return 0;
   }
 
-  return round2(baseAmt - gst - prodCost - packCost);
+  return baseAmt > 0 ? round2(baseAmt - gst - prodCost - packCost) : 0;
 }
 
 /**
@@ -113,16 +128,17 @@ router.get('/unsettled-orders', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const platform = req.body.platform;
-    const settlementRef = String(req.body.settlementRef || '').trim();
+    const settlementDate = req.body.settlementDate
+      ? new Date(req.body.settlementDate)
+      : new Date();
+    const rawRef = String(req.body.settlementRef || '').trim();
+    const settlementRef = rawRef || generatePayoutRef(platform, settlementDate);
     const totalAmount = Number(req.body.totalAmount);
 
     if (!['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(platform)) {
       return res.status(400).json({ error: 'Valid marketplace platform is required.' });
     }
-    if (!settlementRef) {
-      return res.status(400).json({ error: 'Bank UTR / Reference ID is required.' });
-    }
-    if (!Number.isFinite(totalAmount)) {
+    if (req.body.totalAmount === '' || req.body.totalAmount === undefined || !Number.isFinite(totalAmount)) {
       return res.status(400).json({ error: 'Valid bank credited amount is required.' });
     }
 
@@ -185,7 +201,7 @@ router.post('/', async (req, res, next) => {
       user: req.user._id,
       platform,
       settlementRef,
-      settlementDate: req.body.settlementDate ? new Date(req.body.settlementDate) : new Date(),
+      settlementDate,
       totalAmount: round2(totalAmount),
       tdsDeducted: Math.max(0, round2(req.body.tdsDeducted || 0)),
       adsOrPenaltyDeduction: Math.max(0, round2(req.body.adsOrPenaltyDeduction || 0)),

@@ -12,6 +12,7 @@ const brand = {
   storagePrefix,
   tokenStorageKey: `${storagePrefix}_auth_token`,
   sidebarStorageKey: `${storagePrefix}_sidebar_collapsed`,
+  langStorageKey: `${storagePrefix}_lang`,
   marketplaces: ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'],
   sampleOwnerName: 'Rahul Verma',
   sampleEmail: 'owner@example.com',

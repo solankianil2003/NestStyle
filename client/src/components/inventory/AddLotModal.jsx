@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, PackagePlus, Plus, Trash2, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 const PRESET_COLORS = ['Black', 'Grey', 'Navy', 'Olive', 'Maroon', 'White'];
 const STANDARD_SIZES = ['M', 'L', 'XL', 'XXL'];
@@ -48,6 +49,7 @@ export default function AddLotModal({
   onSaveLot,
   onSwitchToNewDesign,
 }) {
+  const { t } = useLanguage();
   const today = new Date().toISOString().slice(0, 10);
 
   const [productId, setProductId] = useState('');
@@ -150,7 +152,7 @@ export default function AddLotModal({
     setError('');
 
     if (!productId) {
-      setError('Please select a design first.');
+      setError(t('modals.addLot.errDesignReq'));
       return;
     }
 
@@ -166,7 +168,7 @@ export default function AddLotModal({
       .filter((r) => r.color && Object.keys(r.sizes).length > 0);
 
     if (cleanColorSizes.length === 0) {
-      setError('Enter at least one non-zero size quantity for this manufacturer lot.');
+      setError(t('modals.addLot.errQtyReq'));
       return;
     }
 
@@ -180,7 +182,7 @@ export default function AddLotModal({
       });
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to add manufacturer lot.');
+      setError(err?.response?.data?.error || err?.message || t('modals.addLot.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -199,17 +201,17 @@ export default function AddLotModal({
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Add Manufacturer Lot (Inward)
+                {t('modals.addLot.title')}
               </h3>
               <p className="text-xs text-slate-500">
-                Add incoming stock by date — auto-updates the Product Date Ledger.
+                {t('modals.addLot.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t('common.closeModal')}
             className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
@@ -225,8 +227,10 @@ export default function AddLotModal({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-700">Select Design *</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('modals.addLot.selectDesignLabel')}
+                </label>
                 {onSwitchToNewDesign && (
                   <button
                     type="button"
@@ -236,7 +240,7 @@ export default function AddLotModal({
                     }}
                     className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
                   >
-                    + New Design Instead
+                    {t('modals.addLot.newDesignInstead')}
                   </button>
                 )}
               </div>
@@ -247,14 +251,16 @@ export default function AddLotModal({
               >
                 {products.map((p) => (
                   <option key={p._id} value={p._id}>
-                    {p.title} ({p.totalStock} pcs in stock)
+                    {p.title} ({t('modals.addLot.inStockSuffix', { count: p.totalStock })})
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Lot Date *</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.addLot.lotDateLabel')}
+              </label>
               <input
                 type="date"
                 value={lotDate}
@@ -266,20 +272,20 @@ export default function AddLotModal({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Manufacturer / Lot Source
+                {t('modals.addLot.supplierLabel')}
               </label>
               <input
                 type="text"
                 value={supplierName}
                 onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="Surat Apparel Mills"
+                placeholder={t('modals.addLot.supplierPlaceholder')}
                 className={inputCls}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Wholesale Cost / pc (₹)
+                {t('modals.addLot.wholesaleCostLabel')}
               </label>
               <input
                 type="number"
@@ -295,7 +301,7 @@ export default function AddLotModal({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                Incoming Lot Color &amp; Size Quantities
+                {t('modals.addLot.sizesHeading')}
               </h4>
               <div className="flex items-center gap-2">
                 <button
@@ -307,14 +313,14 @@ export default function AddLotModal({
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  {includeFreeSize ? '✓ Free Size' : '+ Free Size'}
+                  {includeFreeSize ? `✓ ${t('common.freeSize')}` : `+ ${t('common.freeSize')}`}
                 </button>
                 <button
                   type="button"
                   onClick={handleAddColor}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Color
+                  <Plus className="h-3.5 w-3.5" /> {t('modals.addLot.addColorBtn')}
                 </button>
               </div>
             </div>
@@ -345,7 +351,7 @@ export default function AddLotModal({
                             prev.map((r, i) => (i === idx ? { ...r, color: e.target.value } : r))
                           )
                         }
-                        placeholder="Color"
+                        placeholder={t('modals.addLot.colorPlaceholder')}
                         className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none"
                       />
                     </div>
@@ -354,7 +360,7 @@ export default function AddLotModal({
                       {activeSizeKeys.map((sz) => (
                         <div key={sz} className="flex items-center gap-1.5">
                           <span className="text-[11px] font-semibold text-slate-500">
-                            {sz === 'Free Size' ? 'Free' : sz}
+                            {sz === 'Free Size' ? t('common.freeShort') : sz}
                           </span>
                           <input
                             type="number"
@@ -369,7 +375,7 @@ export default function AddLotModal({
 
                     <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 tabular-nums">
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                        +{rowTotal} pcs
+                        +{rowTotal} {t('common.pcs')}
                       </span>
                       {colorRows.length > 1 && (
                         <button
@@ -377,6 +383,7 @@ export default function AddLotModal({
                           onClick={() =>
                             setColorRows((prev) => prev.filter((_, i) => i !== idx))
                           }
+                          aria-label={t('common.delete')}
                           className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -391,21 +398,27 @@ export default function AddLotModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 tabular-nums">
             <div>
-              <p className="text-[11px] font-medium text-slate-500">Incoming Lot Qty</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.addLot.incomingQtyLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-emerald-700">
-                +{summary.addedQty} pcs
+                +{summary.addedQty} {t('common.pcs')}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-500">Lot Purchase Value</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.addLot.lotValueLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {fmtINR(summary.lotValue)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-500">New Design Balance</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.addLot.newBalanceLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
-                {summary.newTotalStock} pcs
+                {summary.newTotalStock} {t('common.pcs')}
               </p>
             </div>
           </div>
@@ -416,7 +429,7 @@ export default function AddLotModal({
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -428,7 +441,7 @@ export default function AddLotModal({
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              Save Manufacturer Lot
+              {t('modals.addLot.saveBtn')}
             </button>
           </div>
         </form>

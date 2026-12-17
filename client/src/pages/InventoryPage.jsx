@@ -21,6 +21,7 @@ import {
 import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
+import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
 import ProductModal from '../components/inventory/ProductModal';
 import AddLotModal from '../components/inventory/AddLotModal';
@@ -29,10 +30,10 @@ import StockAdjustModal from '../components/inventory/StockAdjustModal';
 import RecipeModal from '../components/inventory/RecipeModal';
 
 const TABS = [
-  { id: 'products', label: 'Products & Date Ledger' },
-  { id: 'packaging', label: 'Packaging & Consumables' },
-  { id: 'recipes', label: 'Packing Recipes' },
-  { id: 'history', label: 'Stock History' },
+  { id: 'products', labelKey: 'inventory.tabProducts' },
+  { id: 'packaging', labelKey: 'inventory.tabPackaging' },
+  { id: 'recipes', labelKey: 'inventory.tabRecipes' },
+  { id: 'history', labelKey: 'inventory.tabHistory' },
 ];
 
 const PACKAGING_PLATFORMS = ['All', 'Meesho', 'Flipkart', 'Amazon'];
@@ -55,6 +56,60 @@ const SIZE_DOT_CLASSES = {
   'Free Size': 'bg-amber-500',
 };
 
+const COLOR_DOT_MAP = [
+  { match: 'black', hex: '#0F172A', border: 'border-slate-400' },
+  { match: 'charcoal', hex: '#334155', border: 'border-slate-400' },
+  { match: 'grey', hex: '#64748B', border: 'border-slate-300' },
+  { match: 'gray', hex: '#64748B', border: 'border-slate-300' },
+  { match: 'navy', hex: '#1E3A8A', border: 'border-blue-300' },
+  { match: 'blue', hex: '#2563EB', border: 'border-blue-300' },
+  { match: 'olive', hex: '#3F6212', border: 'border-lime-200' },
+  { match: 'green', hex: '#15803D', border: 'border-emerald-200' },
+  { match: 'maroon', hex: '#7F1D1D', border: 'border-rose-200' },
+  { match: 'red', hex: '#DC2626', border: 'border-red-200' },
+  { match: 'white', hex: '#F8FAFC', border: 'border-slate-300' },
+  { match: 'beige', hex: '#D6C7B2', border: 'border-amber-200' },
+  { match: 'brown', hex: '#78350F', border: 'border-amber-300' },
+  { match: 'pink', hex: '#EC4899', border: 'border-pink-200' },
+  { match: 'purple', hex: '#7C3AED', border: 'border-violet-200' },
+];
+
+function getColorDot(colorName = '') {
+  const lower = String(colorName).toLowerCase();
+  return (
+    COLOR_DOT_MAP.find((c) => lower.includes(c.match)) || {
+      hex: '#059669',
+      border: 'border-emerald-200',
+    }
+  );
+}
+
+function getLedgerActivityLabel(row, t, tEnum, overrideQty = null) {
+  const qty = overrideQty !== null ? overrideQty : Number(row.qty ?? Math.abs(row.stockDelta || 0));
+  switch (row.activityType) {
+    case 'LOT_INWARD':
+      return t('inventory.ledgerActivityLotInward');
+    case 'DAILY_ORDERS':
+      return t('inventory.ledgerActivityDailyOrders', {
+        platform: tEnum('platform', row.platform || 'Offline/Other'),
+        count: qty,
+      });
+    case 'RTO_RETURN':
+      return t('inventory.ledgerActivityRto', { count: qty });
+    case 'CUSTOMER_RETURN':
+      return t('inventory.ledgerActivityCustomerReturn', { count: qty });
+    case 'RESTOCK':
+      return t('inventory.ledgerActivityRestock');
+    case 'MANUAL_ADJUST':
+      return t('inventory.ledgerActivityManualAdjust');
+    case 'WASTAGE_DAMAGE':
+      return t('inventory.ledgerActivityWastage');
+    default:
+      if (row.type === 'LOT_INWARD') return t('inventory.ledgerActivityLotInward');
+      return row.activity;
+  }
+}
+
 function fmtINR(value) {
   const num = Number(value) || 0;
   return new Intl.NumberFormat('en-IN', {
@@ -74,6 +129,7 @@ function fmtDate(iso) {
 }
 
 function StockHealthIndicator({ stock = 0, threshold = 5, unit = 'pcs' }) {
+  const { t, tEnum } = useLanguage();
   const qty = Number(stock) || 0;
   const alertAt = Math.max(1, Number(threshold) || 0);
   const healthyCap = Math.max(alertAt * 2.5, 100);
@@ -88,7 +144,11 @@ function StockHealthIndicator({ stock = 0, threshold = 5, unit = 'pcs' }) {
     : isNear
       ? 'bg-amber-50 text-amber-700 border-amber-200'
       : 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  const pillLabel = isLow ? 'Low' : isNear ? 'Alert' : 'Healthy';
+  const pillLabel = isLow
+    ? t('inventory.healthLow')
+    : isNear
+      ? t('inventory.healthAlert')
+      : t('inventory.healthHealthy');
 
   return (
     <div className="inline-flex items-center justify-end gap-2.5 tabular-nums">
@@ -96,7 +156,7 @@ function StockHealthIndicator({ stock = 0, threshold = 5, unit = 'pcs' }) {
         <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
       </div>
       <span className="text-xs font-bold text-slate-900">
-        {qty} {unit}
+        {qty} {tEnum('unit', unit)}
       </span>
       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${pillCls}`}>
         {pillLabel}
@@ -108,6 +168,7 @@ function StockHealthIndicator({ stock = 0, threshold = 5, unit = 'pcs' }) {
 export default function InventoryPage() {
   const { user } = useAuth();
   const { showSuccess, showError } = useToast();
+  const { t, tEnum } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = searchParams.get('tab');
@@ -159,6 +220,7 @@ export default function InventoryPage() {
   const [adjustContext, setAdjustContext] = useState(null);
   const [recipeModalOpen, setRecipeModalOpen] = useState(false);
   const [editingRecipe, setEditingRecipe] = useState(null);
+  const [selectedColorsByProduct, setSelectedColorsByProduct] = useState({});
 
   useEffect(() => {
     const qTab = searchParams.get('tab');
@@ -193,11 +255,11 @@ export default function InventoryPage() {
       setRecipes(recRes.data.recipes || []);
       setMovements(movRes.data.movements || []);
     } catch (err) {
-      showError(extractApiError(err, 'Failed to load inventory data.'));
+      showError(extractApiError(err, t('inventory.loadFailed')));
     } finally {
       setLoading(false);
     }
-  }, [showError]);
+  }, [showError, t]);
 
   useEffect(() => {
     loadAllInventory();
@@ -285,28 +347,28 @@ export default function InventoryPage() {
   const handleSaveProduct = async (payload, productId) => {
     if (productId) {
       await api.put(`/api/products/${productId}`, payload);
-      showSuccess('Design updated successfully.');
+      showSuccess(t('inventory.toastDesignUpdated'));
     } else {
       await api.post('/api/products', payload);
-      showSuccess('Design & opening lot added to inventory.');
+      showSuccess(t('inventory.toastDesignAdded'));
     }
     await loadAllInventory();
   };
 
   const handleSaveLot = async (productId, payload) => {
     await api.post(`/api/products/${productId}/lots`, payload);
-    showSuccess('Manufacturer lot added & date ledger updated.');
+    showSuccess(t('inventory.toastLotAdded'));
     await loadAllInventory();
   };
 
   const handleDeleteProduct = async (product) => {
-    if (!window.confirm(`Delete "${product.title}" and all its color/size variants?`)) return;
+    if (!window.confirm(t('inventory.confirmDeleteProduct', { title: product.title }))) return;
     try {
       await api.delete(`/api/products/${product._id}`);
-      showSuccess(`Deleted ${product.title}.`);
+      showSuccess(t('inventory.toastDeleted', { title: product.title }));
       await loadAllInventory();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to delete product.'));
+      showError(extractApiError(err, t('inventory.deleteProductFailed')));
     }
   };
 
@@ -319,15 +381,15 @@ export default function InventoryPage() {
         holdIds.map((id) => api.patch(`/api/return-holds/${id}/resolve`, { action }))
       );
       const labelMap = {
-        ADD_TO_STOCK: 'Approved & added back to sellable stock.',
-        WASHED_ADD_TO_STOCK: 'Washed & added back to sellable stock.',
-        MOVE_TO_WASH: 'Moved to Wash / Repack queue.',
-        MARK_DAMAGED: 'Marked as Damaged (excluded from sellable stock).',
+        ADD_TO_STOCK: t('inventory.toastQcRestocked'),
+        WASHED_ADD_TO_STOCK: t('inventory.toastQcWashed'),
+        MOVE_TO_WASH: t('inventory.toastQcMoveWash'),
+        MARK_DAMAGED: t('inventory.toastQcDamaged'),
       };
-      showSuccess(labelMap[action] || 'Return QC updated.');
+      showSuccess(labelMap[action] || t('inventory.toastQcRestocked'));
       await loadAllInventory();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to resolve return QC item.'));
+      showError(extractApiError(err, t('inventory.resolveQcFailed')));
     } finally {
       setResolvingKey('');
     }
@@ -336,10 +398,10 @@ export default function InventoryPage() {
   const handleSavePackaging = async (payload, itemId) => {
     if (itemId) {
       await api.put(`/api/packaging/${itemId}`, payload);
-      showSuccess('Packaging item updated.');
+      showSuccess(t('inventory.toastPkgUpdated'));
     } else {
       await api.post('/api/packaging', payload);
-      showSuccess('Packaging item added.');
+      showSuccess(t('inventory.toastPkgAdded'));
     }
     await loadAllInventory();
   };
@@ -349,26 +411,26 @@ export default function InventoryPage() {
     try {
       const { data } = await api.post('/api/packaging/starter-kit');
       if (data.addedCount > 0) {
-        showSuccess(`Added ${data.addedCount} starter packaging items!`);
+        showSuccess(t('inventory.toastStarterAdded', { count: data.addedCount }));
       } else {
-        showSuccess('All starter kit items are already in your packaging inventory.');
+        showSuccess(t('inventory.toastStarterExists'));
       }
       await loadAllInventory();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to load starter kit.'));
+      showError(extractApiError(err, t('inventory.starterFailed')));
     } finally {
       setStarterLoading(false);
     }
   };
 
   const handleDeletePackaging = async (item) => {
-    if (!window.confirm(`Delete packaging item "${item.name}"?`)) return;
+    if (!window.confirm(t('inventory.confirmDeletePkg', { name: item.name }))) return;
     try {
       await api.delete(`/api/packaging/${item._id}`);
-      showSuccess('Packaging item deleted.');
+      showSuccess(t('inventory.toastPkgDeleted'));
       await loadAllInventory();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to delete item.'));
+      showError(extractApiError(err, t('inventory.deletePkgFailed')));
     }
   };
 
@@ -379,14 +441,26 @@ export default function InventoryPage() {
         bundleCost: costValue || 0,
         note: reason,
       });
-      showSuccess(`Added bundle (${qty} ${context.item.unit}) to ${context.item.name}`);
+      showSuccess(
+        t('inventory.toastBundleAdded', {
+          qty,
+          unit: tEnum('unit', context.item.unit),
+          name: context.item.name,
+        })
+      );
     } else if (context.mode === 'pkg-wastage') {
       await api.patch(`/api/packaging/${context.item._id}/stock`, {
         delta: -qty,
         changeType: 'Wastage/Damage',
         reason: reason || 'Packaging wastage / damage',
       });
-      showSuccess(`Logged wastage (-${qty} ${context.item.unit}) for ${context.item.name}`);
+      showSuccess(
+        t('inventory.toastWastageLogged', {
+          qty,
+          unit: tEnum('unit', context.item.unit),
+          name: context.item.name,
+        })
+      );
     }
     await loadAllInventory();
   };
@@ -394,22 +468,22 @@ export default function InventoryPage() {
   const handleSaveRecipe = async (payload, recipeId) => {
     if (recipeId) {
       await api.put(`/api/packing-recipes/${recipeId}`, payload);
-      showSuccess('Packing recipe updated.');
+      showSuccess(t('inventory.toastRecipeUpdated'));
     } else {
       await api.post('/api/packing-recipes', payload);
-      showSuccess('Packing recipe saved.');
+      showSuccess(t('inventory.toastRecipeAdded'));
     }
     await loadAllInventory();
   };
 
   const handleDeleteRecipe = async (recipe) => {
-    if (!window.confirm(`Delete recipe "${recipe.name}"?`)) return;
+    if (!window.confirm(t('inventory.confirmDeleteRecipe', { name: recipe.name }))) return;
     try {
       await api.delete(`/api/packing-recipes/${recipe._id}`);
-      showSuccess('Packing recipe deleted.');
+      showSuccess(t('inventory.toastRecipeDeleted'));
       await loadAllInventory();
     } catch (err) {
-      showError(extractApiError(err, 'Failed to delete recipe.'));
+      showError(extractApiError(err, t('inventory.deleteRecipeFailed')));
     }
   };
 
@@ -438,7 +512,7 @@ export default function InventoryPage() {
       <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
         <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
           <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          Loading Inventory &amp; Date Ledger...
+          {t('inventory.loading')}
         </div>
       </div>
     );
@@ -450,12 +524,10 @@ export default function InventoryPage() {
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            {activeTab === 'packaging' ? 'Packaging & Consumables' : 'Inventory & Date Ledger'}
+            {activeTab === 'packaging' ? t('inventory.titlePackaging') : t('inventory.titleLedger')}
           </h2>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
-            {activeTab === 'packaging'
-              ? 'Track every polybag, hang tag, sticker, tape roll, and per-order packing cost'
-              : 'Purchase-based manufacturer lots and date-wise size movement across designs'}
+            {activeTab === 'packaging' ? t('inventory.subPackaging') : t('inventory.subLedger')}
           </p>
         </div>
 
@@ -468,11 +540,11 @@ export default function InventoryPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors"
             >
               {starterLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
               )}
-              One-Click Starter Kit
+              {t('inventory.addReadyPackingList')}
             </button>
           )}
 
@@ -485,7 +557,7 @@ export default function InventoryPage() {
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
             >
-              <Plus className="h-3.5 w-3.5 text-slate-500" /> New Design
+              <Plus className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {t('inventory.newDesign')}
             </button>
           )}
 
@@ -494,149 +566,170 @@ export default function InventoryPage() {
             onClick={handlePrimaryToolbarAction}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             {activeTab === 'products'
-              ? 'Add Manufacturer Lot'
+              ? t('inventory.addNewStock')
               : activeTab === 'packaging'
-                ? 'Add Packaging Item'
+                ? t('inventory.addPackItem')
                 : activeTab === 'recipes'
-                  ? 'New Recipe'
-                  : 'Refresh Log'}
+                  ? t('inventory.newRecipe')
+                  : t('inventory.refreshLog')}
           </button>
         </div>
       </section>
 
-      {/* Top 4 KPI Cards (Contextual per tab like Screenshots 2 & 3) */}
+      {/* Top 4 KPI Cards (Contextual per tab) */}
       {activeTab === 'packaging' ? (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Total Pack Items</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.totalPackItems')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
                 <Package className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-              {totalPackUnits.toLocaleString('en-IN')} pcs
+              {totalPackUnits.toLocaleString('en-IN')} {t('common.pcs')}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {packagingSummary.totalItems} consumables tracked
+              {t('inventory.itemsTracked', { count: packagingSummary.totalItems })}
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Packaging Value</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">{t('inventory.packValue')}</p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
               {fmtINR(packagingSummary.totalStockValue)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Weighted average cost</p>
+            <p className="mt-1 text-xs text-slate-500">{t('inventory.weightedAvgCost')}</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Avg Pack Cost / Order</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.avgPackCostOrder')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
               ₹{avgPackCostPerOrder.toFixed(2)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Across {recipes.length} active recipes</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {t('inventory.acrossRecipes', { count: recipes.length })}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Low Stock Alerts</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.lowStockAlerts')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <p
                 className={`text-2xl font-bold tabular-nums ${
                   packagingSummary.lowStockCount > 0 ? 'text-rose-600' : 'text-slate-900'
                 }`}
               >
-                {packagingSummary.lowStockCount} items
+                {t('inventory.itemsCount', { count: packagingSummary.lowStockCount })}
               </p>
               {packagingSummary.lowStockCount > 0 && (
                 <span className="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700">
-                  Reorder soon
+                  {t('inventory.reorderSoon')}
                 </span>
               )}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {packagingSummary.lowStockCount > 0 ? 'Action required' : 'All supplies stocked'}
+              {packagingSummary.lowStockCount > 0
+                ? t('inventory.actionRequired')
+                : t('inventory.allSuppliesStocked')}
             </p>
           </div>
         </section>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Sellable Garment Stock</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.sellableStock')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <Shirt className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-              {productSummary.totalGarmentUnits.toLocaleString('en-IN')} pcs
+              {productSummary.totalGarmentUnits.toLocaleString('en-IN')} {t('common.pcs')}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Ready to ship</p>
+            <p className="mt-1 text-xs text-slate-500">{t('inventory.readyToShip')}</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Purchase Stock Value</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.purchaseStockValue')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
               {fmtINR(productSummary.totalGarmentValue)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">At wholesale cost only</p>
+            <p className="mt-1 text-xs text-slate-500">{t('inventory.wholesaleCostOnly')}</p>
           </div>
 
           <Link
             to="/return-qc"
             className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-amber-300 transition-colors block"
           >
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Return QC / Wash Hold</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.returnsToCheckWash')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <p
                 className={`text-2xl font-bold tabular-nums ${
                   returnHoldSummary.activeHoldQty > 0 ? 'text-amber-600' : 'text-slate-900'
                 }`}
               >
-                {returnHoldSummary.activeHoldQty} pcs
+                {returnHoldSummary.activeHoldQty} {t('common.pcs')}
               </p>
               {returnHoldSummary.activeHoldQty > 0 && (
                 <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
-                  Awaiting check →
+                  {t('inventory.awaitingCheck')}
                 </span>
               )}
             </div>
             <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {returnHoldSummary.pendingQcQty} Pending QC • {returnHoldSummary.washHoldQty} Wash Hold
+              {t('inventory.qcBreakdown', {
+                pending: returnHoldSummary.pendingQcQty,
+                wash: returnHoldSummary.washHoldQty,
+              })}
             </p>
           </Link>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">Packaging Stock Value</p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                {t('inventory.packingStockValue')}
+              </p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
                 <Package className="h-4 w-4" />
               </div>
             </div>
@@ -644,7 +737,9 @@ export default function InventoryPage() {
               {fmtINR(packagingSummary.totalStockValue)}
             </p>
             <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {totalPackUnits.toLocaleString('en-IN')} pack items
+              {t('inventory.packItemsCount', {
+                count: totalPackUnits.toLocaleString('en-IN'),
+              })}
             </p>
           </div>
         </section>
@@ -666,7 +761,7 @@ export default function InventoryPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             );
           })}
@@ -674,7 +769,7 @@ export default function InventoryPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'packaging' && (
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5">
               {PACKAGING_PLATFORMS.map((plat) => (
                 <button
                   key={plat}
@@ -686,13 +781,13 @@ export default function InventoryPage() {
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {plat}
+                  {tEnum('platform', plat)}
                 </button>
               ))}
             </div>
           )}
 
-          <div className="relative flex-1 sm:w-64">
+          <div className="relative flex-1 sm:w-64 min-w-[180px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -700,8 +795,8 @@ export default function InventoryPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
                 activeTab === 'packaging'
-                  ? 'Search polybag, label, tape...'
-                  : 'Search design or supplier...'
+                  ? t('inventory.searchPackPlaceholder')
+                  : t('inventory.searchDesignPlaceholder')
               }
               className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
@@ -718,11 +813,10 @@ export default function InventoryPage() {
                 <Shirt className="h-6 w-6" />
               </div>
               <h3 className="mt-4 text-base font-bold text-slate-900">
-                No garment designs added yet
+                {t('inventory.noDesignsTitle')}
               </h3>
               <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                Add a manufacturer design lot with wholesale cost and size quantities to start
-                tracking your Date-Wise Stock &amp; Order Ledger.
+                {t('inventory.noDesignsSub')}
               </p>
               <button
                 type="button"
@@ -732,7 +826,7 @@ export default function InventoryPage() {
                 }}
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >
-                <Plus className="h-4 w-4" /> Add First Design Lot
+                <Plus className="h-4 w-4" /> {t('inventory.addFirstDesign')}
               </button>
             </div>
           ) : (
@@ -745,7 +839,27 @@ export default function InventoryPage() {
                 (k) => !standardSizeList.includes(k) && (Number(sizeStock[k]) || 0) > 0
               );
               const displayedSizes = [...standardSizeList, ...extraSizes];
-              const ledger = product.ledger || [];
+
+              const colorStocks =
+                Array.isArray(product.colorStocks) && product.colorStocks.length > 0
+                  ? product.colorStocks
+                  : [];
+              const selectedColor = selectedColorsByProduct[product._id] || 'ALL';
+              const activeColorFilter = colorStocks.some((c) => c.color === selectedColor)
+                ? selectedColor
+                : 'ALL';
+
+              const rawLedger = product.ledger || [];
+              const ledger =
+                activeColorFilter === 'ALL'
+                  ? rawLedger
+                  : rawLedger.filter((row) =>
+                      (row.colorBreakdown || []).some((cb) => cb.color === activeColorFilter)
+                    );
+              const visibleColorRows =
+                activeColorFilter === 'ALL'
+                  ? colorStocks
+                  : colorStocks.filter((c) => c.color === activeColorFilter);
 
               return (
                 <div
@@ -771,17 +885,20 @@ export default function InventoryPage() {
                               to="/return-qc"
                               className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 tabular-nums"
                             >
-                              {product.activeHoldCount} in QC Hold
+                              {t('inventory.inQcHold', { count: product.activeHoldCount })}
                             </Link>
                           )}
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                          {product.supplierName || 'Direct Manufacturer Lot'} • Wholesale Cost:{' '}
-                          <strong className="text-slate-700">{fmtINR(wholesaleCost)}/pc</strong>
+                          {product.supplierName || t('inventory.directLot')} •{' '}
+                          {t('inventory.wholesaleCostLabel')}{' '}
+                          <strong className="text-slate-700">
+                            {fmtINR(wholesaleCost)}/{t('common.pc')}
+                          </strong>
                           {Number(product.extraTagPackingCost) > 0 && (
                             <span className="text-emerald-700">
                               {' '}
-                              • Tag/Pack: ₹{product.extraTagPackingCost}/pc
+                              • {t('inventory.tagPackLabel', { cost: product.extraTagPackingCost })}
                             </span>
                           )}
                         </p>
@@ -797,7 +914,7 @@ export default function InventoryPage() {
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
-                        <Plus className="h-3.5 w-3.5 text-emerald-600" /> Add Lot
+                        <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
                       </button>
                       <button
                         type="button"
@@ -807,12 +924,13 @@ export default function InventoryPage() {
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
-                        <Edit3 className="h-3.5 w-3.5 text-slate-500" /> Edit
+                        <Edit3 className="h-3.5 w-3.5 text-slate-500" /> {t('common.edit')}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteProduct(product)}
-                        title="Delete Design"
+                        title={t('common.delete')}
+                        aria-label={t('common.delete')}
                         className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -820,40 +938,140 @@ export default function InventoryPage() {
                     </div>
                   </div>
 
-                  {/* Current Size Stock Pills */}
-                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3 tabular-nums">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
-                      Current Size Stock:
-                    </span>
-                    {displayedSizes.map((sz) => {
-                      const qty = Number(sizeStock[sz]) || 0;
-                      const dotCls = SIZE_DOT_CLASSES[sz] || 'bg-emerald-500';
-                      return (
-                        <span
-                          key={sz}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 shadow-2xs"
-                        >
-                          <span className={`h-2 w-2 rounded-full ${dotCls}`} />
-                          {sz}: {qty} pcs
-                        </span>
-                      );
-                    })}
+                  {/* Color-Wise Stock Breakdown & Color Filter Pills */}
+                  <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 space-y-2.5 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                        {t('inventory.colorWiseStockLabel')}
+                      </span>
+
+                      {colorStocks.length > 0 ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedColorsByProduct((prev) => ({
+                                ...prev,
+                                [product._id]: 'ALL',
+                              }))
+                            }
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                              activeColorFilter === 'ALL'
+                                ? 'border-emerald-600 bg-emerald-600 text-white shadow-2xs'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {t('inventory.allColorsOption')} ({product.totalStock} {t('common.pcs')})
+                          </button>
+
+                          {colorStocks.map((cs) => {
+                            const dot = getColorDot(cs.color);
+                            const isSelected = activeColorFilter === cs.color;
+                            return (
+                              <button
+                                key={cs.color}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedColorsByProduct((prev) => ({
+                                    ...prev,
+                                    [product._id]: isSelected ? 'ALL' : cs.color,
+                                  }))
+                                }
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                                  isSelected
+                                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                                    : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
+                                }`}
+                              >
+                                <span
+                                  className={`h-2.5 w-2.5 rounded-full border ${dot.border}`}
+                                  style={{ backgroundColor: dot.hex }}
+                                />
+                                {cs.color} ({cs.totalStock} {t('common.pcs')})
+                              </button>
+                            );
+                          })}
+                        </>
+                      ) : (
+                        displayedSizes.map((sz) => {
+                          const qty = Number(sizeStock[sz]) || 0;
+                          const dotCls = SIZE_DOT_CLASSES[sz] || 'bg-emerald-500';
+                          const szLabel = sz === 'Free Size' ? t('common.freeSize') : sz;
+                          return (
+                            <span
+                              key={sz}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 shadow-2xs"
+                            >
+                              <span className={`h-2 w-2 rounded-full ${dotCls}`} />
+                              {szLabel}: {qty} {t('common.pcs')}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {visibleColorRows.length > 0 && (
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {visibleColorRows.map((cs) => {
+                          const dot = getColorDot(cs.color);
+                          const colExtraSizes = Object.keys(cs.sizes || {}).filter(
+                            (k) => !standardSizeList.includes(k) && (Number(cs.sizes[k]) || 0) > 0
+                          );
+                          const colSizesToShow = [...standardSizeList, ...colExtraSizes];
+                          return (
+                            <div
+                              key={cs.color}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs"
+                            >
+                              <span className="inline-flex items-center gap-2 font-bold text-slate-900">
+                                <span
+                                  className={`h-2.5 w-2.5 rounded-full border ${dot.border}`}
+                                  style={{ backgroundColor: dot.hex }}
+                                />
+                                {cs.color}
+                                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {cs.totalStock} {t('common.pcs')}
+                                </span>
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                                {colSizesToShow.map((sz) => {
+                                  const qty = Number(cs.sizes?.[sz]) || 0;
+                                  const szLabel = sz === 'Free Size' ? t('common.freeShort') : sz;
+                                  return (
+                                    <span
+                                      key={sz}
+                                      className={`rounded-md px-1.5 py-0.5 ${
+                                        qty > 0
+                                          ? 'bg-slate-100 text-slate-800 font-semibold'
+                                          : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {szLabel}: {qty}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Embedded Date-Wise Stock & Order Ledger */}
                   <div className="p-4 sm:p-5 space-y-3">
                     <div>
                       <h4 className="text-sm font-bold text-slate-900">
-                        Date-Wise Stock &amp; Order Ledger
+                        {t('inventory.dateLedgerTitle')}
                       </h4>
                       <p className="text-xs text-slate-500">
-                        Chronological size movement, inwards, dispatches, and returns
+                        {t('inventory.dateLedgerSub')}
                       </p>
                     </div>
 
                     {ledger.length === 0 ? (
                       <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-                        No inward or dispatch activity recorded yet.
+                        {t('inventory.noLedgerActivity')}
                       </p>
                     ) : (
                       <>
@@ -862,12 +1080,12 @@ export default function InventoryPage() {
                           <table className="min-w-full divide-y divide-slate-100 text-xs">
                             <thead>
                               <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                                <th className="py-2.5 pr-4">Date</th>
-                                <th className="px-4 py-2.5">Activity / Source</th>
-                                <th className="px-4 py-2.5">Size Breakdown</th>
-                                <th className="px-4 py-2.5">Stock Change</th>
-                                <th className="px-4 py-2.5">Balance Left</th>
-                                <th className="pl-4 py-2.5 text-right">QC / Action</th>
+                                <th className="py-2.5 pr-4">{t('inventory.colDate')}</th>
+                                <th className="px-4 py-2.5">{t('inventory.colActivity')}</th>
+                                <th className="px-4 py-2.5">{t('inventory.colSizeBreakdown')}</th>
+                                <th className="px-4 py-2.5">{t('inventory.colStockChange')}</th>
+                                <th className="px-4 py-2.5">{t('inventory.colBalanceLeft')}</th>
+                                <th className="pl-4 py-2.5 text-right">{t('inventory.colQcAction')}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -880,6 +1098,31 @@ export default function InventoryPage() {
                                   (row.qcStatus === 'Pending QC' ||
                                     row.qcStatus === 'Needs Wash');
 
+                                const matchedCb =
+                                  activeColorFilter !== 'ALL'
+                                    ? (row.colorBreakdown || []).find(
+                                        (cb) => cb.color === activeColorFilter
+                                      )
+                                    : null;
+                                const displayDelta = matchedCb ? matchedCb.delta : row.stockDelta;
+                                const displayQty = matchedCb
+                                  ? matchedCb.qty || Math.abs(matchedCb.delta || 0)
+                                  : null;
+                                const displayColorRows = matchedCb
+                                  ? [matchedCb]
+                                  : row.colorBreakdown || [];
+                                const displayBalance = matchedCb
+                                  ? matchedCb.balanceAfter ??
+                                    row.balanceAfterByColor?.[activeColorFilter] ??
+                                    row.balanceLeft
+                                  : row.balanceLeft;
+                                const activityText = getLedgerActivityLabel(
+                                  row,
+                                  t,
+                                  tEnum,
+                                  displayQty
+                                );
+
                                 return (
                                   <tr key={row.id} className="hover:bg-slate-50/70">
                                     <td className="py-3 pr-4 font-medium text-slate-700 whitespace-nowrap">
@@ -887,51 +1130,89 @@ export default function InventoryPage() {
                                     </td>
 
                                     <td className="px-4 py-3 whitespace-nowrap font-semibold text-slate-800">
-                                      {row.activity}
+                                      {activityText}
                                     </td>
 
                                     <td className="px-4 py-3 text-slate-600 font-medium">
-                                      {row.sizeBreakdown || '—'}
+                                      {displayColorRows.length > 0 ? (
+                                        <div className="space-y-1">
+                                          {displayColorRows.map((cb) => {
+                                            const dot = getColorDot(cb.color);
+                                            return (
+                                              <div
+                                                key={cb.color}
+                                                className="flex items-center gap-1.5"
+                                              >
+                                                {cb.color !== 'Default' && (
+                                                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800 shrink-0">
+                                                    <span
+                                                      className={`h-2 w-2 rounded-full border ${dot.border}`}
+                                                      style={{ backgroundColor: dot.hex }}
+                                                    />
+                                                    {cb.color}
+                                                  </span>
+                                                )}
+                                                <span>{cb.sizeBreakdown || '—'}</span>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      ) : (
+                                        row.sizeBreakdown || '—'
+                                      )}
                                     </td>
 
                                     <td className="px-4 py-3 font-bold whitespace-nowrap">
                                       {isHoldActive ? (
                                         <span className="text-amber-600">
-                                          0 added (
-                                          {row.qcStatus === 'Needs Wash' ? 'Wash Hold' : 'QC Hold'})
+                                          {row.qcStatus === 'Needs Wash'
+                                            ? t('inventory.washHoldZeroAdded')
+                                            : t('inventory.qcHoldZeroAdded')}
                                         </span>
                                       ) : isReturn && row.qcStatus === 'Damaged' ? (
-                                        <span className="text-rose-600">0 added (Damaged)</span>
-                                      ) : row.stockDelta > 0 ? (
-                                        <span className="text-emerald-600">
-                                          +{row.stockDelta} pcs
+                                        <span className="text-rose-600">
+                                          {t('inventory.damagedZeroAdded')}
                                         </span>
-                                      ) : row.stockDelta < 0 ? (
-                                        <span className="text-rose-600">{row.stockDelta} pcs</span>
+                                      ) : displayDelta > 0 ? (
+                                        <span className="text-emerald-600">
+                                          +{displayDelta} {t('common.pcs')}
+                                        </span>
+                                      ) : displayDelta < 0 ? (
+                                        <span className="text-rose-600">
+                                          {displayDelta} {t('common.pcs')}
+                                        </span>
                                       ) : (
-                                        <span className="text-slate-400">0 pcs</span>
+                                        <span className="text-slate-400">0 {t('common.pcs')}</span>
                                       )}
                                     </td>
 
                                     <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
-                                      {row.balanceLeft} pcs
+                                      <span>
+                                        {displayBalance} {t('common.pcs')}
+                                      </span>
+                                      {matchedCb && (
+                                        <span className="block text-[10.5px] font-medium text-slate-400">
+                                          {t('inventory.totalBalanceSub', { qty: row.balanceLeft })}
+                                        </span>
+                                      )}
                                     </td>
 
                                     <td className="pl-4 py-3 text-right whitespace-nowrap">
                                       {isInward && (
                                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                          <CheckCircle2 className="h-3 w-3" /> Verified Bill
+                                          <CheckCircle2 className="h-3 w-3" />{' '}
+                                          {t('inventory.verifiedBill')}
                                         </span>
                                       )}
 
                                       {isDispatch && (
                                         <span className="text-slate-500 font-medium">
-                                          Auto-deducted
+                                          {t('inventory.autoDeducted')}
                                         </span>
                                       )}
 
                                       {isHoldActive && (
-                                        <div className="inline-flex items-center gap-1.5">
+                                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                           <button
                                             type="button"
                                             disabled={Boolean(resolvingKey)}
@@ -946,8 +1227,8 @@ export default function InventoryPage() {
                                             className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                                           >
                                             {row.qcStatus === 'Needs Wash'
-                                              ? 'Washed & Add'
-                                              : 'Add to Stock'}
+                                              ? t('inventory.washedAndAdd')
+                                              : t('inventory.addToStock')}
                                           </button>
                                           {row.qcStatus === 'Pending QC' && (
                                             <button
@@ -958,7 +1239,7 @@ export default function InventoryPage() {
                                               }
                                               className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                                             >
-                                              Wash Hold
+                                              {t('inventory.washHold')}
                                             </button>
                                           )}
                                           <button
@@ -969,20 +1250,28 @@ export default function InventoryPage() {
                                             }
                                             className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                                           >
-                                            Damaged
+                                            {t('inventory.damagedBtn')}
                                           </button>
                                         </div>
                                       )}
 
+                                      {row.type === 'STOCK_ADJUST' && (
+                                        <span className="text-slate-500 font-medium">
+                                          {tEnum('changeType', row.qcStatus)}
+                                        </span>
+                                      )}
+
                                       {isReturn && row.qcStatus === 'Restocked' && (
                                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                          <Check className="h-3 w-3" /> Restocked
+                                          <Check className="h-3 w-3" />{' '}
+                                          {t('inventory.restockedBadge')}
                                         </span>
                                       )}
 
                                       {isReturn && row.qcStatus === 'Damaged' && (
                                         <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
-                                          <X className="h-3 w-3" /> Damaged Loss
+                                          <X className="h-3 w-3" />{' '}
+                                          {t('inventory.damagedLossBadge')}
                                         </span>
                                       )}
                                     </td>
@@ -1000,6 +1289,25 @@ export default function InventoryPage() {
                             const isHoldActive =
                               isReturn &&
                               (row.qcStatus === 'Pending QC' || row.qcStatus === 'Needs Wash');
+                            const matchedCb =
+                              activeColorFilter !== 'ALL'
+                                ? (row.colorBreakdown || []).find(
+                                    (cb) => cb.color === activeColorFilter
+                                  )
+                                : null;
+                            const displayQty = matchedCb
+                              ? matchedCb.qty || Math.abs(matchedCb.delta || 0)
+                              : null;
+                            const displayColorRows = matchedCb
+                              ? [matchedCb]
+                              : row.colorBreakdown || [];
+                            const displayBalance = matchedCb
+                              ? matchedCb.balanceAfter ??
+                                row.balanceAfterByColor?.[activeColorFilter] ??
+                                row.balanceLeft
+                              : row.balanceLeft;
+                            const activityText = getLedgerActivityLabel(row, t, tEnum, displayQty);
+
                             return (
                               <div
                                 key={row.id}
@@ -1009,14 +1317,39 @@ export default function InventoryPage() {
                                   <span className="font-semibold text-slate-900">
                                     {fmtDate(row.date)}
                                   </span>
-                                  <span className="text-slate-700 font-semibold">
-                                    {row.activity}
+                                  <span className="text-slate-700 font-semibold text-right">
+                                    {activityText}
                                   </span>
                                 </div>
-                                <div className="flex items-center justify-between text-slate-500">
-                                  <span>{row.sizeBreakdown}</span>
-                                  <strong className="text-slate-900">
-                                    Bal: {row.balanceLeft} pcs
+                                <div className="flex items-start justify-between gap-2 text-slate-500">
+                                  <div className="space-y-1">
+                                    {displayColorRows.length > 0 ? (
+                                      displayColorRows.map((cb) => {
+                                        const dot = getColorDot(cb.color);
+                                        return (
+                                          <div
+                                            key={cb.color}
+                                            className="flex flex-wrap items-center gap-1.5"
+                                          >
+                                            {cb.color !== 'Default' && (
+                                              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-800">
+                                                <span
+                                                  className={`h-2 w-2 rounded-full border ${dot.border}`}
+                                                  style={{ backgroundColor: dot.hex }}
+                                                />
+                                                {cb.color}
+                                              </span>
+                                            )}
+                                            <span>{cb.sizeBreakdown || '—'}</span>
+                                          </div>
+                                        );
+                                      })
+                                    ) : (
+                                      <span>{row.sizeBreakdown || '—'}</span>
+                                    )}
+                                  </div>
+                                  <strong className="shrink-0 text-slate-900">
+                                    {t('inventory.balShort', { qty: displayBalance })}
                                   </strong>
                                 </div>
                                 {isHoldActive && (
@@ -1033,7 +1366,9 @@ export default function InventoryPage() {
                                       }
                                       className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
                                     >
-                                      Add to Stock
+                                      {row.qcStatus === 'Needs Wash'
+                                        ? t('inventory.washedAndAdd')
+                                        : t('inventory.addToStock')}
                                     </button>
                                     {row.qcStatus === 'Pending QC' && (
                                       <button
@@ -1043,7 +1378,7 @@ export default function InventoryPage() {
                                         }
                                         className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700"
                                       >
-                                        Wash Hold
+                                        {t('inventory.washHold')}
                                       </button>
                                     )}
                                     <button
@@ -1053,7 +1388,7 @@ export default function InventoryPage() {
                                       }
                                       className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700"
                                     >
-                                      Damaged
+                                      {t('inventory.damagedBtn')}
                                     </button>
                                   </div>
                                 )}
@@ -1071,7 +1406,7 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* TAB 2: PACKAGING & CONSUMABLES (2-Column Screenshot 3 Layout) */}
+      {/* TAB 2: PACKAGING & CONSUMABLES */}
       {activeTab === 'packaging' && (
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left 8 Cols: Micro-Packaging Stock */}
@@ -1079,9 +1414,11 @@ export default function InventoryPage() {
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <div>
-                  <h3 className="text-[15px] font-bold text-slate-900">Micro-Packaging Stock</h3>
+                  <h3 className="text-[15px] font-bold text-slate-900">
+                    {t('inventory.microPackTitle')}
+                  </h3>
                   <p className="text-xs text-slate-500">
-                    Inventory breakdown, unit costs, and reorder alerts
+                    {t('inventory.microPackSub')}
                   </p>
                 </div>
 
@@ -1092,7 +1429,9 @@ export default function InventoryPage() {
                 >
                   {PACKAGING_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat === 'All' ? 'All Categories' : cat}
+                      {cat === 'All'
+                        ? t('inventory.allCategories')
+                        : tEnum('packagingCategory', cat)}
                     </option>
                   ))}
                 </select>
@@ -1102,11 +1441,10 @@ export default function InventoryPage() {
                 <div className="py-10 text-center">
                   <Package className="mx-auto h-10 w-10 text-slate-300" />
                   <h4 className="mt-3 text-sm font-bold text-slate-900">
-                    No packaging consumables yet
+                    {t('inventory.noPackagingTitle')}
                   </h4>
                   <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                    Click &ldquo;One-Click Starter Kit&rdquo; above to pre-fill Meesho, Flipkart
-                    &amp; Amazon polybags, hang tags, labels &amp; tape in seconds.
+                    {t('inventory.noPackagingSub')}
                   </p>
                 </div>
               ) : (
@@ -1115,11 +1453,11 @@ export default function InventoryPage() {
                     <table className="min-w-full divide-y divide-slate-100 text-xs">
                       <thead>
                         <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                          <th className="py-2.5 pr-3">Item &amp; Category</th>
-                          <th className="px-3 py-2.5">Platform</th>
-                          <th className="px-3 py-2.5 text-right">Cost / Unit</th>
-                          <th className="px-3 py-2.5 text-right">Stock Level</th>
-                          <th className="pl-3 py-2.5 text-right">Actions</th>
+                          <th className="py-2.5 pr-3">{t('inventory.colItemCategory')}</th>
+                          <th className="px-3 py-2.5">{t('inventory.colPlatform')}</th>
+                          <th className="px-3 py-2.5 text-right">{t('inventory.colCostUnit')}</th>
+                          <th className="px-3 py-2.5 text-right">{t('inventory.colStockLevel')}</th>
+                          <th className="pl-3 py-2.5 text-right">{t('inventory.colActions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -1127,13 +1465,16 @@ export default function InventoryPage() {
                           <tr key={item._id} className="hover:bg-slate-50/70">
                             <td className="py-3 pr-3">
                               <p className="font-semibold text-slate-900">{item.name}</p>
-                              <p className="text-[11px] text-slate-500">{item.category}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {tEnum('packagingCategory', item.category)}
+                              </p>
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap">
                               <PlatformBadge platform={item.platform} />
                             </td>
                             <td className="px-3 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                              ₹{Number(item.costPerUnit || 0).toFixed(2)} / {item.unit}
+                              ₹{Number(item.costPerUnit || 0).toFixed(2)} /{' '}
+                              {tEnum('unit', item.unit)}
                             </td>
                             <td className="px-3 py-3 text-right whitespace-nowrap">
                               <StockHealthIndicator
@@ -1149,14 +1490,15 @@ export default function InventoryPage() {
                                   onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
                                 >
-                                  <PackagePlus className="h-3 w-3 text-emerald-600" /> + Bundle
+                                  <PackagePlus className="h-3 w-3 text-emerald-600" />{' '}
+                                  {t('inventory.addBundleBtn')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
                                 >
-                                  <Minus className="h-3 w-3" /> Wastage
+                                  <Minus className="h-3 w-3" /> {t('inventory.wastageBtn')}
                                 </button>
                                 <button
                                   type="button"
@@ -1164,7 +1506,8 @@ export default function InventoryPage() {
                                     setEditingPackaging(item);
                                     setPackagingModalOpen(true);
                                   }}
-                                  title="Edit Item"
+                                  title={t('common.edit')}
+                                  aria-label={t('common.edit')}
                                   className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
@@ -1172,7 +1515,8 @@ export default function InventoryPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleDeletePackaging(item)}
-                                  title="Delete Item"
+                                  title={t('common.delete')}
+                                  aria-label={t('common.delete')}
                                   className="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-600 hover:bg-rose-100"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1195,14 +1539,16 @@ export default function InventoryPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-bold text-slate-900">{item.name}</p>
-                            <p className="text-[11px] text-slate-500">{item.category}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {tEnum('packagingCategory', item.category)}
+                            </p>
                           </div>
                           <PlatformBadge platform={item.platform} />
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                           <span className="font-semibold text-slate-900">
-                            ₹{Number(item.costPerUnit || 0).toFixed(2)} / {item.unit}
+                            ₹{Number(item.costPerUnit || 0).toFixed(2)} / {tEnum('unit', item.unit)}
                           </span>
                           <StockHealthIndicator
                             stock={item.currentStock}
@@ -1217,14 +1563,15 @@ export default function InventoryPage() {
                             onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
                             className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
                           >
-                            <PackagePlus className="h-3.5 w-3.5 text-emerald-600" /> + Bundle
+                            <PackagePlus className="h-3.5 w-3.5 text-emerald-600" />{' '}
+                            {t('inventory.addBundleBtn')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
                             className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
                           >
-                            <Minus className="h-3.5 w-3.5" /> Wastage
+                            <Minus className="h-3.5 w-3.5" /> {t('inventory.wastageBtn')}
                           </button>
                           <button
                             type="button"
@@ -1232,8 +1579,8 @@ export default function InventoryPage() {
                               setEditingPackaging(item);
                               setPackagingModalOpen(true);
                             }}
-                            title="Edit Item"
-                            aria-label={`Edit ${item.name}`}
+                            title={t('common.edit')}
+                            aria-label={`${t('common.edit')} ${item.name}`}
                             className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -1241,8 +1588,8 @@ export default function InventoryPage() {
                           <button
                             type="button"
                             onClick={() => handleDeletePackaging(item)}
-                            title="Delete Item"
-                            aria-label={`Delete ${item.name}`}
+                            title={t('common.delete')}
+                            aria-label={`${t('common.delete')} ${item.name}`}
                             className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1262,10 +1609,10 @@ export default function InventoryPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-[15px] font-bold text-slate-900">
-                    Platform Packing Recipes (Cost/Order)
+                    {t('inventory.recipesPanelTitle')}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Automatic packaging cost deduction per order
+                    {t('inventory.recipesPanelSub')}
                   </p>
                 </div>
                 <button
@@ -1276,15 +1623,14 @@ export default function InventoryPage() {
                   }}
                   className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
                 >
-                  + Recipe
+                  {t('inventory.addRecipeShort')}
                 </button>
               </div>
 
               {recipes.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center space-y-2">
                   <p className="text-xs text-slate-500">
-                    No platform recipes yet. Create a recipe so orders auto-deduct polybags, tags
-                    &amp; labels.
+                    {t('inventory.noRecipesPanelSub')}
                   </p>
                   <button
                     type="button"
@@ -1294,7 +1640,7 @@ export default function InventoryPage() {
                     }}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Create Recipe
+                    <Plus className="h-3.5 w-3.5" /> {t('inventory.createRecipeBtn')}
                   </button>
                 </div>
               ) : (
@@ -1318,6 +1664,7 @@ export default function InventoryPage() {
                             setRecipeModalOpen(true);
                           }}
                           className="text-slate-400 hover:text-slate-700"
+                          aria-label={t('common.edit')}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -1342,7 +1689,7 @@ export default function InventoryPage() {
                       </div>
 
                       <div className="bg-emerald-50 px-3.5 py-2 flex items-center justify-between text-xs font-bold text-emerald-800 tabular-nums">
-                        <span>Total Cost / Order:</span>
+                        <span>{t('inventory.totalCostPerOrder')}</span>
                         <span>₹{Number(recipe.totalPackagingCostPerOrder || 0).toFixed(2)}</span>
                       </div>
                     </div>
@@ -1360,10 +1707,11 @@ export default function InventoryPage() {
           {filteredRecipes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
               <Package className="mx-auto h-10 w-10 text-slate-300" />
-              <h3 className="mt-3 text-base font-bold text-slate-900">No packing recipes yet</h3>
+              <h3 className="mt-3 text-base font-bold text-slate-900">
+                {t('inventory.noRecipesTitle')}
+              </h3>
               <p className="mt-1 text-sm text-slate-500">
-                Build a recipe for Meesho, Flipkart, or Amazon to auto-deduct exact packaging
-                consumables when orders dispatch.
+                {t('inventory.noRecipesSub')}
               </p>
               <button
                 type="button"
@@ -1373,7 +1721,7 @@ export default function InventoryPage() {
                 }}
                 className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >
-                <Plus className="h-4 w-4" /> Create Packing Recipe
+                <Plus className="h-4 w-4" /> {t('inventory.createPackingRecipeBtn')}
               </button>
             </div>
           ) : (
@@ -1390,7 +1738,7 @@ export default function InventoryPage() {
                           <PlatformBadge platform={recipe.platform} />
                           {recipe.isDefaultForPlatform && (
                             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                              Default
+                              {t('inventory.defaultBadge')}
                             </span>
                           )}
                         </div>
@@ -1405,6 +1753,7 @@ export default function InventoryPage() {
                             setRecipeModalOpen(true);
                           }}
                           className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50"
+                          aria-label={t('common.edit')}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -1412,6 +1761,7 @@ export default function InventoryPage() {
                           type="button"
                           onClick={() => handleDeleteRecipe(recipe)}
                           className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                          aria-label={t('common.delete')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1429,7 +1779,8 @@ export default function InventoryPage() {
                             className="flex items-center justify-between py-2.5 gap-2"
                           >
                             <span className="text-slate-700 font-medium truncate">
-                              {entry.quantityPerOrder} {pkg?.unit || 'pcs'} × {pkg?.name || 'Item'}
+                              {entry.quantityPerOrder} {tEnum('unit', pkg?.unit || 'pcs')} ×{' '}
+                              {pkg?.name || 'Item'}
                             </span>
                             <span className="font-semibold text-slate-900 shrink-0">
                               ₹{lineCost.toFixed(2)}
@@ -1442,7 +1793,7 @@ export default function InventoryPage() {
 
                   <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                      Total Packing Cost / Order
+                      {t('inventory.totalCostPerOrder')}
                     </span>
                     <span className="text-lg font-bold text-emerald-700 tabular-nums">
                       ₹{Number(recipe.totalPackagingCostPerOrder || 0).toFixed(2)}
@@ -1461,16 +1812,16 @@ export default function InventoryPage() {
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-emerald-600" />
-              <h3 className="text-sm font-bold text-slate-900">Stock Movement Audit Log</h3>
+              <h3 className="text-sm font-bold text-slate-900">{t('inventory.tabHistory')}</h3>
             </div>
             <span className="text-xs text-slate-500 tabular-nums">
-              {filteredMovements.length} entries
+              {filteredMovements.length}
             </span>
           </div>
 
           {filteredMovements.length === 0 ? (
             <div className="p-10 text-center text-xs text-slate-500">
-              No stock movements logged yet.
+              {t('inventory.noHistory')}
             </div>
           ) : (
             <>
@@ -1478,12 +1829,12 @@ export default function InventoryPage() {
                 <table className="min-w-full divide-y divide-slate-100 text-xs">
                   <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
                     <tr>
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-4 py-3">Item / Design</th>
-                      <th className="px-4 py-3">Type</th>
-                      <th className="px-4 py-3">Note</th>
-                      <th className="px-4 py-3 text-right">Change</th>
-                      <th className="px-5 py-3 text-right">Balance</th>
+                      <th className="px-5 py-3">{t('inventory.colDate')}</th>
+                      <th className="px-4 py-3">{t('inventory.colItemDesign')}</th>
+                      <th className="px-4 py-3">{t('inventory.colType')}</th>
+                      <th className="px-4 py-3">{t('inventory.colNote')}</th>
+                      <th className="px-4 py-3 text-right">{t('inventory.colChange')}</th>
+                      <th className="px-5 py-3 text-right">{t('inventory.colBalance')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -1495,7 +1846,7 @@ export default function InventoryPage() {
                         <td className="px-4 py-3 font-semibold text-slate-900">{m.itemName}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                            {m.changeType}
+                            {tEnum('changeType', m.changeType)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-slate-500">
@@ -1546,10 +1897,10 @@ export default function InventoryPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                        {m.changeType}
+                        {tEnum('changeType', m.changeType)}
                       </span>
                       <span className="text-[11px] font-semibold text-slate-700">
-                        Balance: {m.balanceAfter}
+                        {t('inventory.colBalance')}: {m.balanceAfter}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500">

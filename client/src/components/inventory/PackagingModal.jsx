@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 const CATEGORIES = [
   'Platform Polybag',
@@ -14,6 +15,7 @@ const PLATFORMS = ['All', 'Meesho', 'Flipkart', 'Amazon'];
 const UNITS = ['pcs', 'rolls', 'meters', 'sheets'];
 
 export default function PackagingModal({ isOpen, initialItem, onClose, onSave }) {
+  const { t, tEnum } = useLanguage();
   const isEditing = Boolean(initialItem?._id);
 
   const [name, setName] = useState('');
@@ -71,7 +73,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
     setError('');
 
     if (!name.trim()) {
-      setError('Packaging item name is required.');
+      setError(t('modals.packaging.errNameReq'));
       return;
     }
 
@@ -94,7 +96,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
       );
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to save packaging item.');
+      setError(err?.response?.data?.error || err?.message || t('modals.packaging.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -103,16 +105,19 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
   const inputCls =
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
+  const unitDisplay = tEnum('unit', unit);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <h3 className="text-lg font-bold text-slate-900">
-            {isEditing ? 'Edit Packaging Consumable' : 'Add Packaging Consumable'}
+            {isEditing ? t('modals.packaging.editTitle') : t('modals.packaging.addTitle')}
           </h3>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -127,12 +132,14 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Item Name *</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              {t('modals.packaging.itemNameLabel')}
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Meesho Courier Polybag (10x12)"
+              placeholder={t('modals.packaging.itemNamePlaceholder')}
               className={inputCls}
               required
             />
@@ -140,7 +147,9 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Category</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.categoryLabel')}
+              </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -148,13 +157,15 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {tEnum('packagingCategory', c)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Platform</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.platformLabel')}
+              </label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
@@ -162,17 +173,19 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               >
                 {PLATFORMS.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {tEnum('platform', p)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Unit</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.unitLabel')}
+              </label>
               <select value={unit} onChange={(e) => setUnit(e.target.value)} className={inputCls}>
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
-                    {u}
+                    {tEnum('unit', u)}
                   </option>
                 ))}
               </select>
@@ -183,7 +196,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             {!isEditing && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Opening Stock ({unit})
+                  {t('modals.packaging.openingStockLabel', { unit: unitDisplay })}
                 </label>
                 <input
                   type="number"
@@ -196,7 +209,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             )}
             <div className={isEditing ? 'col-span-2' : ''}>
               <label className="block text-xs font-semibold text-slate-700">
-                Low Stock Alert ({unit})
+                {t('modals.packaging.lowStockAlertLabel', { unit: unitDisplay })}
               </label>
               <input
                 type="number"
@@ -210,7 +223,9 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Bundle Qty</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.bundleQtyLabel')}
+              </label>
               <input
                 type="number"
                 min="1"
@@ -223,7 +238,9 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Bundle Cost (₹)</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.bundleCostLabel')}
+              </label>
               <input
                 type="number"
                 min="0"
@@ -238,7 +255,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Cost / {unit} (₹)
+                {t('modals.packaging.costPerUnitLabel', { unit: unitDisplay })}
               </label>
               <input
                 type="number"
@@ -246,19 +263,21 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                 step="0.01"
                 value={manualCostPerUnit}
                 onChange={(e) => setManualCostPerUnit(e.target.value)}
-                placeholder={`Auto: ₹${autoCpu}`}
+                placeholder={t('modals.packaging.autoCpuPlaceholder', { cpu: autoCpu })}
                 className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              {t('modals.packaging.notesLabel')}
+            </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Supplier or size spec"
+              placeholder={t('modals.packaging.notesPlaceholder')}
               className={inputCls}
             />
           </div>
@@ -269,7 +288,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -277,7 +296,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditing ? 'Save Item' : 'Add Packaging Item'}
+              {isEditing ? t('modals.packaging.saveItemBtn') : t('modals.packaging.addItemBtn')}
             </button>
           </div>
         </form>

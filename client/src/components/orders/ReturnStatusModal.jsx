@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Loader2, RotateCcw, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 export default function ReturnStatusModal({ context, onClose, onConfirm }) {
+  const { t, tEnum } = useLanguage();
   const [initialCondition, setInitialCondition] = useState('Pending QC');
   const [returnPenaltyFee, setReturnPenaltyFee] = useState('0');
   const [notes, setNotes] = useState('');
@@ -13,7 +15,7 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
     setError('');
     setNotes(context.order?.notes || '');
     setInitialCondition('Pending QC');
-    setReturnPenaltyFee(context.targetStatus === 'RTO (Courier Return)' ? '0' : '145');
+    setReturnPenaltyFee('0');
   }, [context]);
 
   if (!context) return null;
@@ -40,7 +42,9 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
       });
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to update return status.');
+      setError(
+        err?.response?.data?.error || err?.message || t('modals.returnStatus.updateFailed')
+      );
     } finally {
       setSaving(false);
     }
@@ -54,19 +58,25 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
               <RotateCcw className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">{targetStatus}</h3>
+              <h3 className="text-base font-bold text-slate-900">
+                {tEnum('orderStatus', targetStatus)}
+              </h3>
               <p className="text-xs text-slate-500">
-                Batch #{order.orderNumber} • {order.platform}
+                {t('modals.returnStatus.subtitle', {
+                  orderNumber: order.orderNumber,
+                  platform: tEnum('platform', order.platform),
+                })}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -82,33 +92,32 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Return Queue Placement
+              {t('modals.returnStatus.queueLabel')}
             </label>
             <select
               value={initialCondition}
               onChange={(e) => setInitialCondition(e.target.value)}
               className={inputCls}
             >
-              <option value="Pending QC">Pending QC (Hold — 0 added to sellable stock)</option>
-              <option value="Needs Wash">Needs Wash / Repack (Wash Queue)</option>
-              <option value="Damaged">Damaged / Unsellable (Book Loss)</option>
+              <option value="Pending QC">{t('modals.returnStatus.optPending')}</option>
+              <option value="Needs Wash">{t('modals.returnStatus.optWash')}</option>
+              <option value="Damaged">{t('modals.returnStatus.optDamaged')}</option>
             </select>
             <p className="mt-1.5 text-xs text-amber-700 leading-relaxed">
-              Returned pieces are never auto-added to sellable stock. Approve them inside Return QC
-              Queue after physical check.
+              {t('modals.returnStatus.zeroAutoNote')}
             </p>
           </div>
 
           {isDamaged && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              Damaged return: Garment cost ₹{productCost.toFixed(2)} will be booked as loss.
+              {t('modals.returnStatus.damagedWarn', { cost: productCost.toFixed(2) })}
             </div>
           )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Return Shipping Penalty Fee (₹)
+              {t('modals.returnStatus.penaltyFeeLabel')}
             </label>
             <input
               type="number"
@@ -122,13 +131,13 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Return / Damage Reason (Optional)
+              {t('modals.returnStatus.reasonLabel')}
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Customer refused COD / stain needs wash"
+              placeholder={t('modals.returnStatus.reasonPlaceholder')}
               className={inputCls}
             />
           </div>
@@ -136,11 +145,16 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
           <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 tabular-nums">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700">
-                Immediate Loss Preview
+                {t('modals.returnStatus.lossPreviewLabel')}
               </p>
               <p className="text-[11px] text-rose-600">
-                Pack: ₹{packCost.toFixed(2)} + Penalty: ₹{penalty.toFixed(2)}
-                {isDamaged ? ` + Garment: ₹${productCost.toFixed(2)}` : ''}
+                {t('modals.returnStatus.lossFormula', {
+                  pack: packCost.toFixed(2),
+                  penalty: penalty.toFixed(2),
+                })}
+                {isDamaged
+                  ? t('modals.returnStatus.lossGarmentAdd', { garment: productCost.toFixed(2) })
+                  : ''}
               </p>
             </div>
             <span className="text-lg font-bold text-rose-600">−₹{previewLoss.toFixed(2)}</span>
@@ -152,7 +166,7 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -160,7 +174,7 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
               className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Send to QC Queue
+              {t('modals.returnStatus.sendToQcBtn')}
             </button>
           </div>
         </form>

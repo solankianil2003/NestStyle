@@ -22,6 +22,11 @@ const stockMovementSchema = new mongoose.Schema({
     default: '',
     trim: true,
   },
+  color: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   changeType: {
     type: String,
     enum: [

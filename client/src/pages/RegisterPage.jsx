@@ -3,12 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
+import { useLanguage } from '../hooks/useLanguage';
 import { extractApiError } from '../lib/api';
 import brand from '../config/brand';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 
 export default function RegisterPage() {
   const { register } = useAuth();
   const { showSuccess, showError } = useToast();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -32,17 +35,17 @@ export default function RegisterPage() {
 
   const validate = () => {
     const next = {};
-    if (!form.name.trim()) next.name = 'Owner name is required.';
+    if (!form.name.trim()) next.name = t('auth.errNameReq');
     if (!form.email.trim()) {
-      next.email = 'Work email is required.';
+      next.email = t('auth.errEmailReq');
     } else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-      next.email = 'Please enter a valid email address.';
+      next.email = t('auth.errEmailInvalid');
     }
     if (form.password.length < 6) {
-      next.password = 'Password must be at least 6 characters.';
+      next.password = t('auth.errPasswordMin6');
     }
-    if (!form.businessName.trim()) next.businessName = 'Business name is required.';
-    if (!form.brandName.trim()) next.brandName = 'Brand name is required.';
+    if (!form.businessName.trim()) next.businessName = t('auth.errBusinessReq');
+    if (!form.brandName.trim()) next.brandName = t('auth.errBrandReq');
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -61,10 +64,12 @@ export default function RegisterPage() {
         brandName: form.brandName.trim(),
         gstNumber: form.gstNumber.trim().toUpperCase(),
       });
-      showSuccess(`Workspace ready for ${user.businessName} (${user.brandName})!`);
+      showSuccess(
+        t('auth.workspaceReadyToast', { business: user.businessName, brand: user.brandName })
+      );
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      showError(extractApiError(err, 'Registration failed. Please check your details.'));
+      showError(extractApiError(err, t('auth.regFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -107,44 +112,47 @@ export default function RegisterPage() {
 
         <div className="relative my-10 lg:my-0 space-y-6 max-w-lg">
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-white">
-            Start Tracking Small &amp; Big Seller Costs in Minutes
+            {t('auth.heroRegTitle')}
             <span className="text-emerald-400">.</span>
           </h1>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Log polybags, labels, tape, daily dispatches, wash-hold returns, and NEFT bank payouts
-            without drowning in spreadsheets.
+            {t('auth.heroRegSub')}
           </p>
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm grid grid-cols-3 gap-4">
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Starter Pack Kit</p>
-              <p className="mt-1 text-lg font-bold text-emerald-400">1-Click Setup</p>
+              <p className="text-[11px] font-medium text-slate-400">{t('auth.starterPackKit')}</p>
+              <p className="mt-1 text-lg font-bold text-emerald-400">{t('auth.oneClickSetup')}</p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Daily Order Entry</p>
-              <p className="mt-1 text-lg font-bold text-white">&lt; 30 Seconds</p>
+              <p className="text-[11px] font-medium text-slate-400">{t('auth.dailyOrderEntry')}</p>
+              <p className="mt-1 text-lg font-bold text-white">{t('auth.under30Sec')}</p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Tiny Kharcha</p>
-              <p className="mt-1 text-lg font-bold text-amber-400">100% Tracked</p>
+              <p className="text-[11px] font-medium text-slate-400">{t('auth.tinyKharcha')}</p>
+              <p className="mt-1 text-lg font-bold text-amber-400">{t('auth.fullyTracked')}</p>
             </div>
           </div>
         </div>
 
         <div className="relative text-xs font-medium text-slate-400">
-          Meesho • Flipkart • Amazon • Offline Wholesale
+          {t('auth.channelsFooter')}
         </div>
       </div>
 
       {/* Right Sign-Up Form Panel */}
-      <div className="flex flex-1 items-center justify-center bg-white px-6 py-8 sm:px-12 lg:w-1/2">
+      <div className="relative flex flex-1 items-center justify-center bg-white px-6 py-14 sm:px-12 lg:w-1/2">
+        <div className="absolute top-4 right-4 z-30 sm:top-6 sm:right-6">
+          <LanguageSwitcher variant="auth" align="right" />
+        </div>
+
         <div className="w-full max-w-md space-y-5">
           <div className="text-center">
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Create your seller account
+              {t('auth.createSellerAccount')}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Set up your store workspace in under 1 minute
+              {t('auth.setupUnder1Min')}
             </p>
           </div>
 
@@ -153,17 +161,17 @@ export default function RegisterPage() {
               to="/login"
               className="flex items-center justify-center rounded-lg py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
             >
-              Sign In
+              {t('auth.signInTab')}
             </Link>
             <span className="flex items-center justify-center rounded-lg bg-white py-2 text-xs font-semibold text-slate-900 shadow-sm">
-              Create Account
+              {t('auth.createAccountTab')}
             </span>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
             <div>
               <label htmlFor="reg-name" className="block text-xs font-semibold text-slate-700">
-                Owner Name
+                {t('auth.ownerName')}
               </label>
               <input
                 id="reg-name"
@@ -178,7 +186,7 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700">
-                Work Email
+                {t('auth.workEmail')}
               </label>
               <input
                 id="reg-email"
@@ -195,7 +203,7 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="reg-password" className="block text-xs font-semibold text-slate-700">
-                Password
+                {t('auth.password')}
               </label>
               <div className="relative">
                 <input
@@ -203,14 +211,14 @@ export default function RegisterPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={form.password}
                   onChange={(e) => handleChange('password', e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder={t('auth.min6Chars')}
                   className={`${fieldCls(errors.password)} pr-10`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -223,7 +231,7 @@ export default function RegisterPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="reg-biz" className="block text-xs font-semibold text-slate-700">
-                  Business Name
+                  {t('auth.businessName')}
                 </label>
                 <input
                   id="reg-biz"
@@ -233,10 +241,13 @@ export default function RegisterPage() {
                   placeholder={brand.defaultBusinessName}
                   className={fieldCls(errors.businessName)}
                 />
+                {errors.businessName && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.businessName}</p>
+                )}
               </div>
               <div>
                 <label htmlFor="reg-brand" className="block text-xs font-semibold text-slate-700">
-                  Store / Brand Name
+                  {t('auth.brandName')}
                 </label>
                 <input
                   id="reg-brand"
@@ -246,12 +257,15 @@ export default function RegisterPage() {
                   placeholder={brand.defaultBrandName}
                   className={fieldCls(errors.brandName)}
                 />
+                {errors.brandName && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.brandName}</p>
+                )}
               </div>
             </div>
 
             <div>
               <label htmlFor="reg-gst" className="block text-xs font-semibold text-slate-700">
-                GSTIN (Optional)
+                {t('auth.gstinOptional')}
               </label>
               <input
                 id="reg-gst"
@@ -273,7 +287,7 @@ export default function RegisterPage() {
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
-                  Create Seller Workspace
+                  {t('auth.createWorkspaceBtn')}
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
@@ -282,7 +296,7 @@ export default function RegisterPage() {
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
             <Lock className="h-3 w-3" />
-            Secured with JWT &amp; bcrypt encryption
+            {t('auth.securityBadge')}
           </p>
         </div>
       </div>

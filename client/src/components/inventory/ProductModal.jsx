@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, Plus, Shirt, Trash2, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 const PRESET_COLORS = ['Black', 'Grey', 'Navy', 'Olive', 'Maroon', 'White'];
 const STANDARD_SIZES = ['M', 'L', 'XL', 'XXL'];
@@ -65,6 +66,7 @@ export default function ProductModal({
   onClose,
   onSave,
 }) {
+  const { t } = useLanguage();
   const isEditing = Boolean(initialProduct?._id);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -207,7 +209,7 @@ export default function ProductModal({
     setError('');
 
     if (!title.trim()) {
-      setError('Design / Product Name is required.');
+      setError(t('modals.product.errTitleReq'));
       return;
     }
 
@@ -227,7 +229,7 @@ export default function ProductModal({
       .filter((r) => r.color && Object.keys(r.sizes).length > 0);
 
     if (cleanColorSizes.length === 0) {
-      setError('Enter at least one color with a size quantity greater than 0.');
+      setError(t('modals.product.errColorQtyReq'));
       return;
     }
 
@@ -246,7 +248,7 @@ export default function ProductModal({
       );
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to save design.');
+      setError(err?.response?.data?.error || err?.message || t('modals.product.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -266,17 +268,17 @@ export default function ProductModal({
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                {isEditing ? 'Edit Product / Design' : 'Add Product / Design'}
+                {isEditing ? t('modals.product.editTitle') : t('modals.product.addTitle')}
               </h3>
               <p className="text-xs text-slate-500">
-                Purchase-based stock entry — enter wholesale rate and color-wise size counts.
+                {t('modals.product.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t('common.closeModal')}
             className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
@@ -294,33 +296,38 @@ export default function ProductModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Design / Product Name *
+                {t('modals.product.designNameLabel')}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="4-Way Lycra Track Pant"
+                placeholder={t('modals.product.designNamePlaceholder')}
                 required
+                className={inputCls}
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                {t('modals.product.designNameHint')}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.product.supplierLabel')}
+              </label>
+              <input
+                type="text"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                placeholder={t('modals.product.supplierPlaceholder')}
                 className={inputCls}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Manufacturer / Lot Source
+                {t('modals.product.purchaseDateLabel')}
               </label>
-              <input
-                type="text"
-                value={supplierName}
-                onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="Surat Apparel Mills"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Purchase Date</label>
               <input
                 type="date"
                 value={purchaseDate}
@@ -334,7 +341,7 @@ export default function ProductModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Wholesale Cost / pc (₹)
+                {t('modals.product.wholesaleCostLabel')}
               </label>
               <input
                 type="number"
@@ -349,7 +356,7 @@ export default function ProductModal({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Extra Tag / Packing Cost (₹)
+                {t('modals.product.extraTagCostLabel')}
               </label>
               <div className="relative mt-1.5">
                 <input
@@ -359,10 +366,10 @@ export default function ProductModal({
                   value={extraTagPackingCost}
                   onChange={(e) => setExtraTagPackingCost(e.target.value)}
                   placeholder="12"
-                  className="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-32 text-sm font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
+                  className="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-36 text-sm font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
                 />
                 <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
-                  True Cost: ₹{summary.trueCostPerPc}/pc
+                  {t('modals.product.trueCostBadge', { cost: summary.trueCostPerPc })}
                 </span>
               </div>
             </div>
@@ -372,7 +379,7 @@ export default function ProductModal({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                Available Colors &amp; Sizes Stock
+                {t('modals.product.colorsStockTitle')}
               </h4>
 
               <div className="flex items-center gap-2 relative">
@@ -385,7 +392,7 @@ export default function ProductModal({
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  {includeFreeSize ? '✓ Free Size' : '+ Free Size'}
+                  {includeFreeSize ? `✓ ${t('common.freeSize')}` : `+ ${t('common.freeSize')}`}
                 </button>
 
                 <button
@@ -393,13 +400,13 @@ export default function ProductModal({
                   onClick={() => setShowPresetPicker((prev) => !prev)}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Color
+                  <Plus className="h-3.5 w-3.5" /> {t('modals.product.addColorBtn')}
                 </button>
 
                 {showPresetPicker && (
                   <div className="absolute right-0 top-9 z-20 w-56 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl space-y-2">
                     <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                      Quick Preset Colors
+                      {t('modals.product.quickPresets')}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {PRESET_COLORS.map((preset) => {
@@ -425,7 +432,7 @@ export default function ProductModal({
                       onClick={() => handleAddColor('')}
                       className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
-                      + Custom Color Row
+                      {t('modals.product.customColorRow')}
                     </button>
                   </div>
                 )}
@@ -455,7 +462,7 @@ export default function ProductModal({
                         list="sellerdesk-color-presets"
                         value={row.color}
                         onChange={(e) => handleColorNameChange(idx, e.target.value)}
-                        placeholder="Color"
+                        placeholder={t('modals.product.colorPlaceholder')}
                         className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none border-b border-transparent focus:border-emerald-500 pb-0.5"
                       />
                     </div>
@@ -464,14 +471,14 @@ export default function ProductModal({
                       {activeSizeKeys.map((sz) => (
                         <div key={sz} className="flex items-center gap-1.5">
                           <span className="text-[11px] font-semibold text-slate-500">
-                            {sz === 'Free Size' ? 'Free' : sz}
+                            {sz === 'Free Size' ? t('common.freeShort') : sz}
                           </span>
                           <input
                             type="number"
                             min="0"
                             value={row.sizes?.[sz] ?? 0}
                             onChange={(e) => handleSizeQtyChange(idx, sz, e.target.value)}
-                            aria-label={`${row.color} ${sz} quantity`}
+                            aria-label={`${row.color} ${sz}`}
                             className="w-14 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
                           />
                         </div>
@@ -480,13 +487,13 @@ export default function ProductModal({
 
                     <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 tabular-nums">
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                        {rowTotal} pcs
+                        {rowTotal} {t('common.pcs')}
                       </span>
                       {colorRows.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveColor(idx)}
-                          aria-label={`Remove ${row.color}`}
+                          aria-label={`${t('common.delete')} ${row.color}`}
                           className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 transition-colors"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -507,25 +514,39 @@ export default function ProductModal({
           {/* Bottom Summary Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 tabular-nums">
             <div>
-              <p className="text-[11px] font-medium text-slate-500">Total Stock</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.product.totalStockLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
-                {summary.totalPcs} pcs ({summary.activeColors}{' '}
-                {summary.activeColors === 1 ? 'Color' : 'Colors'})
+                {t('modals.product.colorsSummary', {
+                  total: summary.totalPcs,
+                  count: summary.activeColors,
+                  unit:
+                    summary.activeColors === 1
+                      ? t('modals.product.colorSingular')
+                      : t('modals.product.colorPlural'),
+                })}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-slate-500">Purchase Lot Value</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.product.lotValueLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {fmtINR(summary.lotValue)}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-slate-500">True Unit Cost</p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {t('modals.product.trueUnitCostLabel')}
+              </p>
               <p className="mt-1 text-sm sm:text-base font-bold text-emerald-700">
-                ₹{summary.trueCostPerPc}/pc{' '}
-                <span className="text-[11px] font-normal text-slate-500">(incl. tag/pack)</span>
+                ₹{summary.trueCostPerPc}/{t('common.pc')}{' '}
+                <span className="text-[11px] font-normal text-slate-500">
+                  {t('modals.product.inclTagPack')}
+                </span>
               </p>
             </div>
           </div>
@@ -537,7 +558,7 @@ export default function ProductModal({
               onClick={onClose}
               className="w-full sm:w-auto justify-center inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -549,7 +570,7 @@ export default function ProductModal({
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              Save Design &amp; Stock
+              {t('modals.product.saveBtn')}
             </button>
           </div>
         </form>

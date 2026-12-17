@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 const RECIPE_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -10,6 +11,7 @@ export default function RecipeModal({
   onClose,
   onSave,
 }) {
+  const { t, tEnum } = useLanguage();
   const isEditing = Boolean(initialRecipe?._id);
 
   const [platform, setPlatform] = useState('Meesho');
@@ -65,11 +67,11 @@ export default function RecipeModal({
     setError('');
 
     if (!name.trim()) {
-      setError('Recipe name is required.');
+      setError(t('modals.recipe.errNameReq'));
       return;
     }
     if (rows.length === 0 || rows.some((r) => !r.packagingItem || Number(r.quantityPerOrder) <= 0)) {
-      setError('Select at least one valid packaging item with quantity > 0.');
+      setError(t('modals.recipe.errItemsReq'));
       return;
     }
 
@@ -89,7 +91,7 @@ export default function RecipeModal({
       );
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to save packing recipe.');
+      setError(err?.response?.data?.error || err?.message || t('modals.recipe.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -104,15 +106,16 @@ export default function RecipeModal({
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">
-              {isEditing ? 'Edit Platform Packing Recipe' : 'Create Platform Packing Recipe'}
+              {isEditing ? t('modals.recipe.editTitle') : t('modals.recipe.addTitle')}
             </h3>
             <p className="text-xs text-slate-500">
-              Define polybag, inner cover, tag, label &amp; tape cost per order for this marketplace.
+              {t('modals.recipe.subtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.closeModal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -128,39 +131,46 @@ export default function RecipeModal({
 
           {packagingItems.length === 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              Please add packaging consumables first (or click &ldquo;One-Click Starter Kit&rdquo;)
-              before building a recipe.
+              {t('modals.recipe.needPackagingFirst')}
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Platform</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {t('modals.recipe.platformLabel')}
+                  </label>
                   <select
                     value={platform}
                     onChange={(e) => {
                       const nextPlat = e.target.value;
                       setPlatform(nextPlat);
                       if (!isEditing) {
-                        setName(`${nextPlat} Standard Garment Pack`);
+                        setName(
+                          t('modals.recipe.defaultRecipeName', {
+                            platform: tEnum('platform', nextPlat),
+                          })
+                        );
                       }
                     }}
                     className={inputCls}
                   >
                     {RECIPE_PLATFORMS.map((p) => (
                       <option key={p} value={p}>
-                        {p}
+                        {tEnum('platform', p)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Recipe Name *</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {t('modals.recipe.recipeNameLabel')}
+                  </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Meesho Standard Track Pant Pack"
+                    placeholder={t('modals.recipe.recipeNamePlaceholder')}
                     className={inputCls}
                     required
                   />
@@ -174,18 +184,22 @@ export default function RecipeModal({
                   onChange={(e) => setIsDefaultForPlatform(e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 />
-                Set as default packing recipe for {platform} orders
+                {t('modals.recipe.defaultCheckLabel', {
+                  platform: tEnum('platform', platform),
+                })}
               </label>
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">Consumables Per Order</h4>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {t('modals.recipe.itemsPerOrderTitle')}
+                  </h4>
                   <button
                     type="button"
                     onClick={handleAddRow}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    <Plus className="h-3.5 w-3.5 text-emerald-600" /> Add Item
+                    <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('modals.recipe.addItemBtn')}
                   </button>
                 </div>
 
@@ -207,7 +221,8 @@ export default function RecipeModal({
                           >
                             {packagingItems.map((it) => (
                               <option key={it._id} value={it._id}>
-                                {it.name} (₹{Number(it.costPerUnit || 0).toFixed(2)}/{it.unit})
+                                {it.name} (₹{Number(it.costPerUnit || 0).toFixed(2)}/
+                                {tEnum('unit', it.unit)})
                               </option>
                             ))}
                           </select>
@@ -232,6 +247,7 @@ export default function RecipeModal({
                             <button
                               type="button"
                               onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
+                              aria-label={t('common.delete')}
                               className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -246,7 +262,7 @@ export default function RecipeModal({
 
               <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <span className="text-sm font-semibold text-emerald-900">
-                  Total Packing Cost / Order
+                  {t('modals.recipe.totalCostLabel')}
                 </span>
                 <span className="text-lg font-bold text-emerald-700 tabular-nums">
                   ₹{liveTotalCost.toFixed(2)}
@@ -261,7 +277,7 @@ export default function RecipeModal({
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             {packagingItems.length > 0 && (
               <button
@@ -270,7 +286,7 @@ export default function RecipeModal({
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isEditing ? 'Update Recipe' : 'Save Recipe'}
+                {isEditing ? t('modals.recipe.updateBtn') : t('modals.recipe.saveBtn')}
               </button>
             )}
           </div>

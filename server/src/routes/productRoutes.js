@@ -19,6 +19,7 @@ function formatProductWithStats(doc) {
   let totalStockValue = 0;
   let lowStockVariantsCount = 0;
   const sizeStock = { M: 0, L: 0, XL: 0, XXL: 0 };
+  const colorMap = new Map();
 
   for (const v of variants) {
     const qty = Number(v.stock) || 0;
@@ -31,6 +32,15 @@ function formatProductWithStats(doc) {
     if (szKey) {
       sizeStock[szKey] = (sizeStock[szKey] || 0) + qty;
     }
+    const colKey = String(v.color || 'Default').trim() || 'Default';
+    if (!colorMap.has(colKey)) {
+      colorMap.set(colKey, { color: colKey, totalStock: 0, sizes: {} });
+    }
+    const cEntry = colorMap.get(colKey);
+    cEntry.totalStock += qty;
+    if (szKey) {
+      cEntry.sizes[szKey] = (cEntry.sizes[szKey] || 0) + qty;
+    }
   }
 
   return {
@@ -39,6 +49,7 @@ function formatProductWithStats(doc) {
     totalStockValue: round2(totalStockValue),
     lowStockVariantsCount,
     sizeStock,
+    colorStocks: Array.from(colorMap.values()),
   };
 }
 
@@ -197,6 +208,42 @@ function parseSizeFromMovement(mov, skuToSizeMap) {
   return match ? match[1].trim() : 'Std';
 }
 
+function parseColorFromMovement(mov, skuToColorMap) {
+  if (mov.color && String(mov.color).trim()) {
+    return String(mov.color).trim();
+  }
+  const bySku = skuToColorMap.get(String(mov.skuOrCategory || '').toUpperCase());
+  if (bySku) return bySku;
+  const itemStr = String(mov.itemName || '');
+  const match = itemStr.match(/\(([^/()]+)\s*\/\s*[^()]+\)/);
+  if (match && match[1].trim()) {
+    return match[1].trim();
+  }
+  const noteStr = String(mov.note || '');
+  for (const col of skuToColorMap.values()) {
+    if (
+      col &&
+      new RegExp(`\\b${col.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(noteStr)
+    ) {
+      return col;
+    }
+  }
+  return 'Default';
+}
+
+function buildColorBreakdownArray(byColorMap, signOverride = null) {
+  return Array.from(byColorMap.entries()).map(([color, info]) => {
+    const sign = signOverride !== null ? signOverride : info.delta > 0 ? '+' : '';
+    return {
+      color,
+      delta: info.delta,
+      qty: info.qty !== undefined ? info.qty : Math.abs(info.delta),
+      sizes: { ...info.sizes },
+      sizeBreakdown: formatSizeTotals(info.sizes, sign),
+    };
+  });
+}
+
 async function attachLedgersToProducts(userId, productsList) {
   if (!productsList || productsList.length === 0) return [];
 
@@ -227,10 +274,16 @@ async function attachLedgersToProducts(userId, productsList) {
     const skuToSize = new Map(
       (prod.variants || []).map((v) => [String(v.sku || '').toUpperCase(), v.size])
     );
+    const skuToColor = new Map(
+      (prod.variants || []).map((v) => [
+        String(v.sku || '').toUpperCase(),
+        String(v.color || 'Default').trim() || 'Default',
+      ])
+    );
 
     const events = [];
 
-    // 1. Manufacturer Inwards & Manual Adjustments (grouped by date + changeType + note)
+    // 1. Manufacturer Inwards & Manual Adjustments (grouped by date + changeType + note, preserving byColor)
     const movGroups = new Map();
     for (const m of movements) {
       const belongsToProd =
@@ -248,36 +301,65 @@ async function attachLedgersToProducts(userId, productsList) {
         : `mov::${ymd}::${m.changeType}::${m.note || ''}`;
 
       if (!movGroups.has(gKey)) {
+        let activityType = 'MANUAL_ADJUST';
+        let qcStatusKey = 'MANUAL_ADJUST';
+        if (isInward) {
+          activityType = 'LOT_INWARD';
+          qcStatusKey = 'VERIFIED_INWARD';
+        } else if (m.changeType === 'Restock') {
+          activityType = 'RESTOCK';
+          qcStatusKey = 'RESTOCK';
+        } else if (m.changeType === 'Wastage/Damage') {
+          activityType = 'WASTAGE_DAMAGE';
+          qcStatusKey = 'WASTAGE_DAMAGE';
+        }
+
         movGroups.set(gKey, {
           id: `mov-${m._id}`,
           type: isInward ? 'LOT_INWARD' : 'STOCK_ADJUST',
+          activityType,
           date: d,
           createdAt: m.createdAt,
           activity: isInward ? 'Manufacturer Lot Inward' : m.changeType,
           sublabel: m.note || '',
           sizeMap: {},
+          byColor: new Map(),
           stockDelta: 0,
           qcStatus: isInward ? 'Verified Inward' : m.changeType,
+          qcStatusKey,
         });
       }
       const grp = movGroups.get(gKey);
       const sz = parseSizeFromMovement(m, skuToSize);
+      const col = parseColorFromMovement(m, skuToColor);
       const delta = Number(m.delta) || 0;
       grp.sizeMap[sz] = (grp.sizeMap[sz] || 0) + delta;
       grp.stockDelta += delta;
+
+      if (!grp.byColor.has(col)) {
+        grp.byColor.set(col, { delta: 0, sizes: {} });
+      }
+      const cGrp = grp.byColor.get(col);
+      cGrp.delta += delta;
+      cGrp.sizes[sz] = (cGrp.sizes[sz] || 0) + delta;
     }
 
     for (const grp of movGroups.values()) {
+      const colorBreakdown = buildColorBreakdownArray(grp.byColor);
       events.push({
         id: grp.id,
         type: grp.type,
+        activityType: grp.activityType,
         date: grp.date,
         createdAt: grp.createdAt,
         activity: grp.activity,
+        qty: Math.abs(grp.stockDelta),
         sublabel: grp.sublabel,
         sizeBreakdown: formatSizeTotals(grp.sizeMap, grp.stockDelta > 0 ? '+' : ''),
+        colorBreakdown,
         stockDelta: grp.stockDelta,
         qcStatus: grp.qcStatus,
+        qcStatusKey: grp.qcStatusKey,
       });
     }
 
@@ -287,25 +369,42 @@ async function attachLedgersToProducts(userId, productsList) {
       if (matchingItems.length === 0) continue;
 
       const sizeMap = {};
+      const byColor = new Map();
       let totalQty = 0;
       for (const it of matchingItems) {
         const q = Number(it.quantity) || 0;
         const sz = it.size || 'Std';
+        const col =
+          String(it.color || '').trim() ||
+          skuToColor.get(String(it.sku || '').toUpperCase()) ||
+          'Default';
         sizeMap[sz] = (sizeMap[sz] || 0) + q;
         totalQty += q;
+
+        if (!byColor.has(col)) {
+          byColor.set(col, { delta: 0, qty: 0, sizes: {} });
+        }
+        const cEntry = byColor.get(col);
+        cEntry.delta -= q;
+        cEntry.qty += q;
+        cEntry.sizes[sz] = (cEntry.sizes[sz] || 0) - q;
       }
 
       events.push({
         id: `ord-${ord._id}`,
         type: 'ORDER_DISPATCH',
+        activityType: 'DAILY_ORDERS',
         date: ord.orderDate || ord.createdAt,
         createdAt: ord.createdAt,
         platform: ord.platform,
         activity: `${ord.platform} Daily Orders (${totalQty})`,
+        qty: totalQty,
         sublabel: `#${ord.orderNumber}`,
         sizeBreakdown: formatSizeTotals(sizeMap, '-'),
+        colorBreakdown: buildColorBreakdownArray(byColor, ''),
         stockDelta: -totalQty,
         qcStatus: 'Auto-Deducted',
+        qcStatusKey: 'AUTO_DEDUCTED',
       });
     }
 
@@ -332,6 +431,7 @@ async function attachLedgersToProducts(userId, productsList) {
           returnType: h.returnType,
           status: h.status,
           sizeMap: {},
+          byColor: new Map(),
           totalQty: 0,
           remainingQty: 0,
           holdIds: [],
@@ -339,6 +439,7 @@ async function attachLedgersToProducts(userId, productsList) {
       }
       const grp = holdGroups.get(gKey);
       const sz = h.size || 'Std';
+      const col = String(h.color || '').trim() || 'Default';
       const q =
         h.status === 'Pending QC' || h.status === 'Needs Wash'
           ? Number(h.remainingQty ?? h.qty) || 0
@@ -347,6 +448,18 @@ async function attachLedgersToProducts(userId, productsList) {
       grp.totalQty += q;
       grp.remainingQty += Number(h.remainingQty) || 0;
       grp.holdIds.push(String(h._id));
+
+      if (q > 0) {
+        if (!grp.byColor.has(col)) {
+          grp.byColor.set(col, { delta: 0, qty: 0, sizes: {} });
+        }
+        const cEntry = grp.byColor.get(col);
+        cEntry.qty += q;
+        cEntry.sizes[sz] = (cEntry.sizes[sz] || 0) + q;
+        if (h.status === 'Restocked') {
+          cEntry.delta += q;
+        }
+      }
     }
 
     for (const grp of holdGroups.values()) {
@@ -360,21 +473,25 @@ async function attachLedgersToProducts(userId, productsList) {
       events.push({
         id: grp.id,
         type: 'RETURN_HOLD',
+        activityType: grp.returnType === 'RTO' ? 'RTO_RETURN' : 'CUSTOMER_RETURN',
         date: grp.date,
         createdAt: grp.createdAt,
         platform: grp.platform,
         returnType: grp.returnType,
         activity: actLabel,
+        qty: grp.totalQty,
         sublabel: `${grp.platform}`,
         sizeBreakdown: `${formatSizeTotals(grp.sizeMap, '')} ${grp.totalQty === 1 ? 'pc' : 'pcs'}`,
+        colorBreakdown: buildColorBreakdownArray(grp.byColor, ''),
         stockDelta: delta,
         qcStatus: grp.status,
+        qcStatusKey: grp.status,
         holdIds: grp.holdIds,
         remainingQty: grp.remainingQty,
       });
     }
 
-    // Sort chronologically ascending & align running balance with actual totalStock
+    // Sort chronologically ascending & align running balances (overall + per-color) with actual stock
     events.sort((a, b) => {
       const da = new Date(a.date).getTime();
       const db = new Date(b.date).getTime();
@@ -385,10 +502,41 @@ async function attachLedgersToProducts(userId, productsList) {
     const netTrackedDelta = events.reduce((s, ev) => s + (Number(ev.stockDelta) || 0), 0);
     let running = Math.max(0, (Number(prod.totalStock) || 0) - netTrackedDelta);
 
+    const netDeltaByColor = {};
+    const currentByColor = {};
+    for (const cs of prod.colorStocks || []) {
+      currentByColor[cs.color] = Number(cs.totalStock) || 0;
+    }
+    for (const ev of events) {
+      for (const cb of ev.colorBreakdown || []) {
+        netDeltaByColor[cb.color] = (netDeltaByColor[cb.color] || 0) + (Number(cb.delta) || 0);
+        if (currentByColor[cb.color] === undefined) {
+          currentByColor[cb.color] = 0;
+        }
+      }
+    }
+    const runningByColor = {};
+    for (const col of Object.keys(currentByColor)) {
+      runningByColor[col] = Math.max(0, currentByColor[col] - (netDeltaByColor[col] || 0));
+    }
+
     const ledger = events.map((ev) => {
       running = Math.max(0, running + (Number(ev.stockDelta) || 0));
+      const colorBreakdownWithBal = (ev.colorBreakdown || []).map((cb) => {
+        runningByColor[cb.color] = Math.max(
+          0,
+          (runningByColor[cb.color] || 0) + (Number(cb.delta) || 0)
+        );
+        return {
+          ...cb,
+          balanceAfter: runningByColor[cb.color],
+        };
+      });
+
       return {
         ...ev,
+        colorBreakdown: colorBreakdownWithBal,
+        balanceAfterByColor: { ...runningByColor },
         balanceLeft: running,
       };
     });
@@ -509,6 +657,7 @@ router.post('/', async (req, res, next) => {
         itemType: 'ProductVariant',
         itemName: `${product.title} (${v.color} / ${v.size})`,
         skuOrCategory: v.sku,
+        color: v.color || '',
         changeType: 'Manufacturer Inward',
         delta: Number(v.stock),
         balanceAfter: Number(v.stock),
@@ -631,6 +780,7 @@ router.post('/:id/lots', async (req, res, next) => {
         itemType: 'ProductVariant',
         itemName: `${product.title} (${variant.color} / ${variant.size})`,
         skuOrCategory: variant.sku,
+        color: variant.color || '',
         changeType: 'Manufacturer Inward',
         delta: row.qty,
         balanceAfter: Number(variant.stock) || 0,
@@ -794,6 +944,7 @@ router.patch('/:id/variants/:variantId/stock', async (req, res, next) => {
       itemType: 'ProductVariant',
       itemName: `${product.title} (${variant.color} / ${variant.size})`,
       skuOrCategory: variant.sku,
+      color: variant.color || '',
       changeType,
       delta,
       balanceAfter: nextStock,

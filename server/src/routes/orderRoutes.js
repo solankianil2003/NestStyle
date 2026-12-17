@@ -168,6 +168,7 @@ async function verifyAndDeductStock(userId, order, options = {}) {
       itemType: 'ProductVariant',
       itemName: `${prod.title} (${variant.color} / ${variant.size})`,
       skuOrCategory: variant.sku,
+      color: variant.color || it.color || '',
       changeType: 'Order Dispatch',
       delta: -Number(it.quantity),
       balanceAfter: variant.stock,
@@ -267,6 +268,7 @@ async function restoreGarmentStock(userId, items, changeType, note) {
       itemType: 'ProductVariant',
       itemName: `${prod.title} (${variant.color} / ${variant.size})`,
       skuOrCategory: variant.sku,
+      color: variant.color || it.color || '',
       changeType,
       delta: Number(it.quantity),
       balanceAfter: variant.stock,
@@ -360,16 +362,27 @@ router.get('/', async (req, res, next) => {
 
         const profit = Number(o.financials?.netProfit) || 0;
         const expected = Number(o.financials?.expectedSettlement) || 0;
+        const itemQty = (o.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+        const isReturn =
+          o.status === 'RTO (Courier Return)' || o.status === 'Customer Return';
 
+        if (o.status !== 'Cancelled' && o.entryMode !== 'daily-return') {
+          acc.dispatchedAndDeliveredPcs += itemQty;
+          acc.platformUnitsBreakdown[o.platform] =
+            (acc.platformUnitsBreakdown[o.platform] || 0) + itemQty;
+        }
         if (o.status === 'Pending' || o.status === 'Packed/Dispatched') {
           acc.inTransitCount += 1;
+          acc.inTransitPcs += itemQty;
         }
         if (o.status === 'Delivered') {
           acc.deliveredCount += 1;
+          acc.deliveredPcs += itemQty;
           acc.deliveredNetProfit = round2(acc.deliveredNetProfit + profit);
         }
-        if (o.status === 'RTO (Courier Return)' || o.status === 'Customer Return') {
+        if (isReturn) {
           acc.returnCount += 1;
+          acc.returnedPcs += itemQty;
           acc.totalReturnLoss = round2(acc.totalReturnLoss + Math.abs(Math.min(0, profit)));
         }
         if (o.status !== 'Cancelled') {
@@ -380,10 +393,15 @@ router.get('/', async (req, res, next) => {
       },
       {
         totalOrders: 0,
+        dispatchedAndDeliveredPcs: 0,
         inTransitCount: 0,
+        inTransitPcs: 0,
         deliveredCount: 0,
+        deliveredPcs: 0,
         returnCount: 0,
+        returnedPcs: 0,
         returnRatePct: 0,
+        returnRatePcsPct: 0,
         totalExpectedSettlement: 0,
         deliveredNetProfit: 0,
         totalNetProfit: 0,
@@ -394,11 +412,24 @@ router.get('/', async (req, res, next) => {
           Amazon: 0,
           'Offline/Other': 0,
         },
+        platformUnitsBreakdown: {
+          Meesho: 0,
+          Flipkart: 0,
+          Amazon: 0,
+          'Offline/Other': 0,
+        },
       }
     );
 
     if (summary.totalOrders > 0) {
       summary.returnRatePct = round2((summary.returnCount / summary.totalOrders) * 100);
+    }
+    if (summary.dispatchedAndDeliveredPcs > 0) {
+      summary.returnRatePcsPct = round2(
+        (summary.returnedPcs / summary.dispatchedAndDeliveredPcs) * 100
+      );
+    } else if (summary.returnedPcs > 0) {
+      summary.returnRatePcsPct = 100;
     }
 
     return res.json({ orders, summary });
@@ -531,9 +562,10 @@ router.post('/daily-dispatch', async (req, res, next) => {
 
     const orderDate = req.body.orderDate ? new Date(req.body.orderDate) : new Date();
     const batchRef = await generateBatchRef(req.user._id, platform, orderDate, 'dispatch');
-    const netProfit = round2(
-      expectedSettlement - gstAmount - productCostTotal - packagingCostTotal
-    );
+    const netProfit =
+      expectedSettlement > 0
+        ? round2(expectedSettlement - gstAmount - productCostTotal - packagingCostTotal)
+        : 0;
 
     const orderDraft = {
       user: req.user._id,
@@ -765,6 +797,7 @@ router.post('/daily-return', async (req, res, next) => {
         itemType: 'ProductVariant',
         itemName: `${prod.title} (${variant.color} / ${variant.size})`,
         skuOrCategory: variant.sku,
+        color: row.color || variant.color || '',
         changeType: 'Return QC Hold',
         delta: 0,
         balanceAfter: Number(variant.stock) || 0,
@@ -1001,9 +1034,10 @@ router.post('/', async (req, res, next) => {
     const sellingPrice = Math.max(0, Number(req.body.sellingPrice) || 0);
     const expectedSettlement = Number(req.body.expectedSettlement) || 0;
     const gstAmount = Math.max(0, Number(req.body.gstAmount) || 0);
-    const netProfit = round2(
-      expectedSettlement - gstAmount - productCostTotal - packagingCostTotal
-    );
+    const netProfit =
+      expectedSettlement > 0
+        ? round2(expectedSettlement - gstAmount - productCostTotal - packagingCostTotal)
+        : 0;
 
     const orderDraft = {
       user: req.user._id,
@@ -1103,9 +1137,15 @@ router.patch('/:id/status', async (req, res, next) => {
       }
       const payout =
         fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
-      fin.netProfit = round2(
-        payout - (fin.gstAmount || 0) - (fin.productCostTotal || 0) - (fin.packagingCostTotal || 0)
-      );
+      fin.netProfit =
+        payout > 0
+          ? round2(
+              payout -
+                (fin.gstAmount || 0) -
+                (fin.productCostTotal || 0) -
+                (fin.packagingCostTotal || 0)
+            )
+          : 0;
     }
     // Case 2: Transition to Delivered when already stockDeducted
     else if (nextStatus === 'Delivered') {
@@ -1115,9 +1155,15 @@ router.patch('/:id/status', async (req, res, next) => {
       }
       const payout =
         fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
-      fin.netProfit = round2(
-        payout - (fin.gstAmount || 0) - (fin.productCostTotal || 0) - (fin.packagingCostTotal || 0)
-      );
+      fin.netProfit =
+        payout > 0
+          ? round2(
+              payout -
+                (fin.gstAmount || 0) -
+                (fin.productCostTotal || 0) -
+                (fin.packagingCostTotal || 0)
+            )
+          : 0;
     }
     // Case 3: Transition to RTO or Customer Return -> NEVER auto-restock; place in ReturnHold QC queue
     else if (nextStatus === 'RTO (Courier Return)' || nextStatus === 'Customer Return') {
@@ -1193,6 +1239,7 @@ router.patch('/:id/status', async (req, res, next) => {
             itemType: 'ProductVariant',
             itemName: `${it.productTitle} (${it.color} / ${it.size})`,
             skuOrCategory: it.sku,
+            color: it.color || variant?.color || '',
             changeType: 'Return QC Hold',
             delta: 0,
             balanceAfter: Number(variant?.stock) || 0,
