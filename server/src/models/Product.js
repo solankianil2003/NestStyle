@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const brand = require('../config/brand');
+const { createModel } = require('../config/inMemoryModel');
 
 const variantSchema = new mongoose.Schema({
   sku: {
@@ -106,4 +107,4 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Product', productSchema);
+module.exports = createModel('Product', productSchema);

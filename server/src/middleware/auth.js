@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
@@ -5,15 +6,19 @@ const TEST_ONLY_JWT_SECRET = 'test_only_jwt_secret_minimum_24_chars_long';
 const DEMO_RESTRICTED_MSG =
   'Action disabled on the shared demo account. Create a free account to edit profile or delete records.';
 
+let ephemeralSecret = null;
+
 function validateJwtConfig() {
   const secret = String(process.env.JWT_SECRET || '').trim();
   if (process.env.NODE_ENV === 'test') {
     return secret.length >= 24 ? secret : TEST_ONLY_JWT_SECRET;
   }
   if (!secret || secret.length < 24) {
-    throw new Error(
-      'FATAL: JWT_SECRET environment variable must be set and at least 24 characters long.'
-    );
+    if (!ephemeralSecret) {
+      ephemeralSecret = crypto.randomBytes(32).toString('hex');
+      console.warn('[AI Studio] JWT_SECRET not set — generated ephemeral session secret');
+    }
+    return ephemeralSecret;
   }
   return secret;
 }

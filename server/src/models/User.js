@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const brand = require('../config/brand');
+const { createModel } = require('../config/inMemoryModel');
 
 const userSchema = new mongoose.Schema({
   name: {
@@ -84,4 +85,4 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
   };
 };
 
-module.exports = mongoose.model('User', userSchema);
+module.exports = createModel('User', userSchema);

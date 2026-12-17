@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const SETTLEMENT_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -73,5 +74,5 @@ const settlementSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Settlement', settlementSchema);
+module.exports = createModel('Settlement', settlementSchema);
 module.exports.SETTLEMENT_PLATFORMS = SETTLEMENT_PLATFORMS;

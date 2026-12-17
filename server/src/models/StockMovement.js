@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const stockMovementSchema = new mongoose.Schema({
   user: {
@@ -80,4 +81,4 @@ const stockMovementSchema = new mongoose.Schema({
   },
 });
 
-module.exports = mongoose.model('StockMovement', stockMovementSchema);
+module.exports = createModel('StockMovement', stockMovementSchema);

@@ -87,6 +87,7 @@ export default function ReturnQCPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [resolvingKey, setResolvingKey] = useState('');
   const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [partialQtys, setPartialQtys] = useState({});
 
   const loadData = useCallback(async () => {
     try {
@@ -99,6 +100,7 @@ export default function ReturnQCPage() {
       if (holdRes.data.summary) setSummary(holdRes.data.summary);
       setProducts(prodRes.data.products || []);
       setRecipes(recRes.data.recipes || []);
+      setPartialQtys({});
     } catch (err) {
       showError(extractApiError(err, t('returnQc.loadFailed')));
     } finally {
@@ -145,10 +147,19 @@ export default function ReturnQCPage() {
     [items, matchesFilter]
   );
 
-  const handleResolve = async (holdId, action) => {
+  const getSelectedQty = (hold) => {
+    const maxQty = Math.max(1, Number(hold.remainingQty ?? hold.qty) || 1);
+    const raw = partialQtys[hold._id];
+    if (raw === undefined || raw === '') return maxQty;
+    return Math.min(maxQty, Math.max(1, Number(raw) || 1));
+  };
+
+  const handleResolve = async (hold, action) => {
+    const holdId = hold._id;
+    const qty = getSelectedQty(hold);
     setResolvingKey(`${holdId}:${action}`);
     try {
-      await api.patch(`/api/return-holds/${holdId}/resolve`, { action });
+      await api.patch(`/api/return-holds/${holdId}/resolve`, { action, qty });
       const msgMap = {
         ADD_TO_STOCK: t('returnQc.toastApproved'),
         MOVE_TO_WASH: t('returnQc.toastMovedWash'),
@@ -415,11 +426,29 @@ export default function ReturnQCPage() {
 
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           {h.status === 'Pending QC' && (
-                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {qtyShown > 1 && (
+                                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                  <span>{t('returnQc.splitQtyLabel')}</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max={qtyShown}
+                                    value={partialQtys[h._id] ?? qtyShown}
+                                    onChange={(e) =>
+                                      setPartialQtys((prev) => ({
+                                        ...prev,
+                                        [h._id]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-11 rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-[11px] font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
+                                  />
+                                </label>
+                              )}
                               <button
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
-                                onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
+                                onClick={() => handleResolve(h, 'ADD_TO_STOCK')}
                                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                               >
                                 {t('returnQc.addToStock')}
@@ -427,7 +456,7 @@ export default function ReturnQCPage() {
                               <button
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
-                                onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
+                                onClick={() => handleResolve(h, 'MOVE_TO_WASH')}
                                 className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                               >
                                 {t('returnQc.moveToWash')}
@@ -435,7 +464,7 @@ export default function ReturnQCPage() {
                               <button
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
-                                onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                                onClick={() => handleResolve(h, 'MARK_DAMAGED')}
                                 className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                               >
                                 {t('returnQc.damagedScrap')}
@@ -444,11 +473,29 @@ export default function ReturnQCPage() {
                           )}
 
                           {h.status === 'Needs Wash' && (
-                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {qtyShown > 1 && (
+                                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                  <span>{t('returnQc.splitQtyLabel')}</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max={qtyShown}
+                                    value={partialQtys[h._id] ?? qtyShown}
+                                    onChange={(e) =>
+                                      setPartialQtys((prev) => ({
+                                        ...prev,
+                                        [h._id]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-11 rounded border border-slate-200 bg-white px-1 py-0.5 text-center text-[11px] font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
+                                  />
+                                </label>
+                              )}
                               <button
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
-                                onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
+                                onClick={() => handleResolve(h, 'WASHED_ADD_TO_STOCK')}
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                               >
                                 <Check className="h-3 w-3" /> {t('returnQc.washedAddToStock')}
@@ -456,7 +503,7 @@ export default function ReturnQCPage() {
                               <button
                                 type="button"
                                 disabled={Boolean(resolvingKey)}
-                                onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                                onClick={() => handleResolve(h, 'MARK_DAMAGED')}
                                 className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                               >
                                 {t('returnQc.damagedScrap')}
@@ -554,12 +601,33 @@ export default function ReturnQCPage() {
                           : t('returnQc.defaultCustNote'))}
                     </p>
 
+                    {(h.status === 'Pending QC' || h.status === 'Needs Wash') && qtyShown > 1 && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {t('returnQc.splitQtyMobileLabel', { max: qtyShown })}
+                        </span>
+                        <input
+                          type="number"
+                          min="1"
+                          max={qtyShown}
+                          value={partialQtys[h._id] ?? qtyShown}
+                          onChange={(e) =>
+                            setPartialQtys((prev) => ({
+                              ...prev,
+                              [h._id]: e.target.value,
+                            }))
+                          }
+                          className="w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-center text-xs font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
+                        />
+                      </div>
+                    )}
+
                     {h.status === 'Pending QC' && (
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
                         <button
                           type="button"
                           disabled={Boolean(resolvingKey)}
-                          onClick={() => handleResolve(h._id, 'ADD_TO_STOCK')}
+                          onClick={() => handleResolve(h, 'ADD_TO_STOCK')}
                           className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                         >
                           {t('returnQc.addToStock')}
@@ -567,7 +635,7 @@ export default function ReturnQCPage() {
                         <button
                           type="button"
                           disabled={Boolean(resolvingKey)}
-                          onClick={() => handleResolve(h._id, 'MOVE_TO_WASH')}
+                          onClick={() => handleResolve(h, 'MOVE_TO_WASH')}
                           className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
                         >
                           {t('returnQc.moveToWash')}
@@ -575,7 +643,7 @@ export default function ReturnQCPage() {
                         <button
                           type="button"
                           disabled={Boolean(resolvingKey)}
-                          onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                          onClick={() => handleResolve(h, 'MARK_DAMAGED')}
                           className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
                           {t('returnQc.damagedScrap')}
@@ -588,7 +656,7 @@ export default function ReturnQCPage() {
                         <button
                           type="button"
                           disabled={Boolean(resolvingKey)}
-                          onClick={() => handleResolve(h._id, 'WASHED_ADD_TO_STOCK')}
+                          onClick={() => handleResolve(h, 'WASHED_ADD_TO_STOCK')}
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                         >
                           <Check className="h-3.5 w-3.5" /> {t('returnQc.washedAddToStock')}
@@ -596,7 +664,7 @@ export default function ReturnQCPage() {
                         <button
                           type="button"
                           disabled={Boolean(resolvingKey)}
-                          onClick={() => handleResolve(h._id, 'MARK_DAMAGED')}
+                          onClick={() => handleResolve(h, 'MARK_DAMAGED')}
                           className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
                           {t('returnQc.damagedScrap')}
@@ -642,10 +710,26 @@ export default function ReturnQCPage() {
                     <span className="text-slate-500">{w.notes || w.designTitle}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {w.remainingQty > 1 && (
+                      <input
+                        type="number"
+                        min="1"
+                        max={w.remainingQty}
+                        value={partialQtys[w._id] ?? w.remainingQty}
+                        onChange={(e) =>
+                          setPartialQtys((prev) => ({
+                            ...prev,
+                            [w._id]: e.target.value,
+                          }))
+                        }
+                        aria-label={t('returnQc.splitQtyLabel')}
+                        className="w-12 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center text-[11px] font-bold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none"
+                      />
+                    )}
                     <button
                       type="button"
                       disabled={Boolean(resolvingKey)}
-                      onClick={() => handleResolve(w._id, 'WASHED_ADD_TO_STOCK')}
+                      onClick={() => handleResolve(w, 'WASHED_ADD_TO_STOCK')}
                       className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
                       <Check className="h-3 w-3" /> {t('returnQc.washedAddToStock')}
@@ -653,7 +737,7 @@ export default function ReturnQCPage() {
                     <button
                       type="button"
                       disabled={Boolean(resolvingKey)}
-                      onClick={() => handleResolve(w._id, 'MARK_DAMAGED')}
+                      onClick={() => handleResolve(w, 'MARK_DAMAGED')}
                       className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       {t('returnQc.damagedScrap')}

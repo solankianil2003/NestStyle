@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Minus, Plus, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 
 export default function StockAdjustModal({ context, onClose, onConfirm }) {
   const { t, tEnum } = useLanguage();
+  const [variantAction, setVariantAction] = useState('variant-adjust');
   const [qty, setQty] = useState(10);
   const [unitOrBundleCost, setUnitOrBundleCost] = useState('');
   const [reason, setReason] = useState('');
+  const [alsoLogExpense, setAlsoLogExpense] = useState(false);
+  const [paymentMode, setPaymentMode] = useState('UPI');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -14,6 +17,8 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
     if (!context) return;
     setError('');
     setReason('');
+    setAlsoLogExpense(false);
+    setPaymentMode('UPI');
     if (context.mode === 'pkg-bundle') {
       setQty(context.item.lastBundleQty || 100);
       setUnitOrBundleCost(
@@ -23,28 +28,37 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
       setQty(5);
       setUnitOrBundleCost('');
     } else if (context.mode === 'variant-restock') {
-      setQty(10);
+      setVariantAction('variant-restock');
+      setQty(5);
       setUnitOrBundleCost(String(context.variant.costPrice ?? 0));
     } else {
-      setQty(1);
-      setUnitOrBundleCost('');
+      const stockNow = Number(context.variant?.stock) || 0;
+      const defaultMode = stockNow <= 0 ? 'variant-restock' : 'variant-adjust';
+      setVariantAction(defaultMode);
+      setQty(stockNow <= 0 ? 5 : 1);
+      setUnitOrBundleCost(defaultMode === 'variant-restock' ? String(context.variant?.costPrice ?? 0) : '');
     }
   }, [context]);
 
   if (!context) return null;
 
-  const isBundle = context.mode === 'pkg-bundle';
-  const isWastage = context.mode === 'pkg-wastage';
-  const isVariantRestock = context.mode === 'variant-restock';
-  const isVariantAdjust = context.mode === 'variant-adjust';
+  const activeMode = context.variant ? variantAction : context.mode;
+  const isBundle = activeMode === 'pkg-bundle';
+  const isWastage = activeMode === 'pkg-wastage';
+  const isVariantRestock = activeMode === 'variant-restock';
+  const isVariantAdjust = activeMode === 'variant-adjust';
+
+  const variantLabel = context.variant
+    ? `${context.variant.color || ''} • ${context.variant.size || ''}`.trim()
+    : '';
 
   const title = isBundle
     ? t('modals.stockAdjust.titleBundle', { name: context.item.name })
     : isWastage
       ? t('modals.stockAdjust.titleWastage', { name: context.item.name })
       : isVariantRestock
-        ? t('modals.stockAdjust.titleRestock', { sku: context.variant.sku })
-        : t('modals.stockAdjust.titleAdjust', { sku: context.variant.sku });
+        ? t('modals.stockAdjust.titleRestock', { sku: variantLabel || context.variant.sku })
+        : t('modals.stockAdjust.titleAdjust', { sku: variantLabel || context.variant.sku });
 
   const unitLabel = context.item ? tEnum('unit', context.item.unit) : t('common.pcs');
 
@@ -66,10 +80,12 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
     setSaving(true);
     try {
       await onConfirm({
-        context,
+        context: { ...context, mode: activeMode },
         qty: numericQty,
         costValue: unitOrBundleCost === '' ? undefined : Number(unitOrBundleCost),
         reason: reason.trim(),
+        alsoLogExpense: isBundle && alsoLogExpense,
+        paymentMode,
       });
       onClose();
     } catch (err) {
@@ -86,7 +102,12 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h3 className="text-base font-bold text-slate-900 truncate pr-2">{title}</h3>
+          <div className="min-w-0 pr-2">
+            <h3 className="text-base font-bold text-slate-900 truncate">{title}</h3>
+            {context.product?.title && (
+              <p className="text-xs text-slate-500 truncate">{context.product.title}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -101,6 +122,41 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
+            </div>
+          )}
+
+          {context.variant && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 border border-slate-200/70">
+              <button
+                type="button"
+                onClick={() => {
+                  setVariantAction('variant-adjust');
+                  setUnitOrBundleCost('');
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                  isVariantAdjust
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Minus className="h-3.5 w-3.5" />
+                {t('modals.stockAdjust.modeDeduct')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVariantAction('variant-restock');
+                  setUnitOrBundleCost(String(context.variant.costPrice ?? 0));
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                  isVariantRestock
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t('modals.stockAdjust.modeRestock')}
+              </button>
             </div>
           )}
 
@@ -178,6 +234,40 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
               className={inputCls}
             />
           </div>
+
+          {isBundle && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+              <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={alsoLogExpense}
+                  onChange={(e) => setAlsoLogExpense(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span className="text-xs font-semibold text-slate-800">
+                  {t('modals.stockAdjust.alsoLogPkgExpense')}
+                </span>
+              </label>
+
+              {alsoLogExpense && (
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    {t('modals.expense.paymentModeLabel')}
+                  </label>
+                  <select
+                    value={paymentMode}
+                    onChange={(e) => setPaymentMode(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="UPI">UPI</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
             <button

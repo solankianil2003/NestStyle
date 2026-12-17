@@ -1,0 +1,16 @@
+{
+  "name": "sellerdesk",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run build:frontend && node server/src/server.js",
+    "build": "npm run build:frontend",
+    "build:frontend": "npm run build --workspace=sellerdesk-client",
+    "lint": "npm run lint --workspace=sellerdesk-client",
+    "start": "node server/src/server.js"
+  }
+}

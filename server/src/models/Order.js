@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const ORDER_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const ORDER_STATUSES = [
@@ -208,6 +209,6 @@ orderSchema.pre('validate', function autoGenerateBatchNumber(next) {
 
 orderSchema.index({ user: 1, orderNumber: 1 });
 
-module.exports = mongoose.model('Order', orderSchema);
+module.exports = createModel('Order', orderSchema);
 module.exports.ORDER_PLATFORMS = ORDER_PLATFORMS;
 module.exports.ORDER_STATUSES = ORDER_STATUSES;

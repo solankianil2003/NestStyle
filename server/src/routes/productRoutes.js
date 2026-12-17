@@ -18,7 +18,7 @@ function formatProductWithStats(doc) {
   let totalStock = 0;
   let totalStockValue = 0;
   let lowStockVariantsCount = 0;
-  const sizeStock = { M: 0, L: 0, XL: 0, XXL: 0 };
+  const sizeStock = {};
   const colorMap = new Map();
 
   for (const v of variants) {
@@ -34,17 +34,35 @@ function formatProductWithStats(doc) {
     }
     const colKey = String(v.color || 'Default').trim() || 'Default';
     if (!colorMap.has(colKey)) {
-      colorMap.set(colKey, { color: colKey, totalStock: 0, sizes: {} });
+      colorMap.set(colKey, {
+        color: colKey,
+        totalStock: 0,
+        sizes: {},
+        variantDetails: {},
+        costPrice: cost,
+      });
     }
     const cEntry = colorMap.get(colKey);
     cEntry.totalStock += qty;
     if (szKey) {
       cEntry.sizes[szKey] = (cEntry.sizes[szKey] || 0) + qty;
+      cEntry.variantDetails[szKey] = {
+        _id: v._id ? String(v._id) : '',
+        sku: v.sku || '',
+        stock: qty,
+        costPrice: cost,
+        lowStockThreshold: threshold,
+      };
     }
   }
 
+  const firstCost = variants.length > 0 ? Number(variants[0].costPrice) || 0 : 0;
+  const tagCost = Number(obj.extraTagPackingCost) || 0;
+
   return {
     ...obj,
+    extraTagPackingCost: tagCost,
+    readyCostPerUnit: round2(firstCost + tagCost),
     totalStock,
     totalStockValue: round2(totalStockValue),
     lowStockVariantsCount,
@@ -80,13 +98,20 @@ function generateInternalSku(title = '', color = '', size = '', usedSkus = new S
   return candidate;
 }
 
-function buildVariantsFromBody(body, title = '', existingVariants = []) {
+function buildVariantsFromBody(body, title = '', existingVariants = [], options = {}) {
   const usedSkus = new Set();
+  const { preserveExistingZero = false } = options;
 
-  // 1. Simple Design Lot Format: colorSizes: [{ color: "Black", sizes: { M: 5, L: 10 } }]
+  // 1. Simple Design Lot Format: colorSizes: [{ color: "Black", costPrice?: 170, sizes: { M: 5, L: 10 } }]
   if (Array.isArray(body.colorSizes) && body.colorSizes.length > 0) {
-    const costPrice = Math.max(0, Number(body.costPrice) || 0);
-    const lowStockThreshold = Math.max(0, Number(body.lowStockThreshold ?? 5));
+    const bodyCostPrice =
+      body.costPrice !== undefined && body.costPrice !== ''
+        ? Math.max(0, Number(body.costPrice) || 0)
+        : null;
+    const explicitThreshold =
+      body.lowStockThreshold !== undefined && body.lowStockThreshold !== ''
+        ? Math.max(0, Number(body.lowStockThreshold) || 0)
+        : null;
 
     const existingMap = new Map();
     for (const ev of existingVariants || []) {
@@ -98,20 +123,36 @@ function buildVariantsFromBody(body, title = '', existingVariants = []) {
     for (const row of body.colorSizes) {
       const color = String(row?.color || '').trim();
       if (!color || !row?.sizes || typeof row.sizes !== 'object') continue;
+      const rowCost =
+        row.costPrice !== undefined && row.costPrice !== ''
+          ? Math.max(0, Number(row.costPrice) || 0)
+          : null;
 
       for (const [rawSize, rawQty] of Object.entries(row.sizes)) {
         const size = String(rawSize || '').trim();
         const qty = Math.max(0, Number(rawQty) || 0);
-        if (!size || qty <= 0) continue;
-
         const key = `${color.toLowerCase()}::${size.toUpperCase()}`;
         const prev = existingMap.get(key);
+
+        if (!size || (qty <= 0 && !(preserveExistingZero && prev))) continue;
+
         let sku = prev?.sku ? String(prev.sku).trim().toUpperCase() : '';
         if (!sku || usedSkus.has(sku)) {
           sku = generateInternalSku(title, color, size, usedSkus);
         } else {
           usedSkus.add(sku);
         }
+
+        const costPrice =
+          rowCost !== null
+            ? rowCost
+            : bodyCostPrice !== null
+              ? bodyCostPrice
+              : Math.max(0, Number(prev?.costPrice) || 0);
+        const lowStockThreshold =
+          explicitThreshold !== null
+            ? explicitThreshold
+            : Math.max(0, Number(prev?.lowStockThreshold ?? 5));
 
         generated.push({
           ...(prev?._id ? { _id: prev._id } : {}),
@@ -183,7 +224,28 @@ function buildVariantsFromBody(body, title = '', existingVariants = []) {
 }
 
 function formatSizeTotals(sizeMap, sign = '') {
-  const ordered = ['S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
+  const ordered = [
+    'XS',
+    'S',
+    'M',
+    'L',
+    'XL',
+    'XXL',
+    '3XL',
+    '4XL',
+    '5XL',
+    '26',
+    '28',
+    '30',
+    '32',
+    '34',
+    '36',
+    '38',
+    '40',
+    '42',
+    '44',
+    'Free Size',
+  ];
   const entries = Object.entries(sizeMap).filter(([, qty]) => Number(qty) !== 0);
   entries.sort(([a], [b]) => {
     const ia = ordered.indexOf(a);
@@ -191,6 +253,9 @@ function formatSizeTotals(sizeMap, sign = '') {
     if (ia !== -1 && ib !== -1) return ia - ib;
     if (ia !== -1) return -1;
     if (ib !== -1) return 1;
+    const na = Number(a);
+    const nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
     return a.localeCompare(b);
   });
   return entries.map(([sz, qty]) => `${sz}: ${sign}${qty}`).join(', ');
@@ -753,13 +818,14 @@ router.post('/:id/lots', async (req, res, next) => {
         const sku = generateInternalSku(product.title, row.color, row.size, usedSkus);
         const fallbackCost =
           lotCost !== null ? lotCost : Number(product.variants[0]?.costPrice) || 0;
+        const defaultThreshold = Number(product.variants[0]?.lowStockThreshold ?? 5);
         product.variants.push({
           sku,
           color: row.color,
           size: row.size,
           costPrice: fallbackCost,
           stock: row.qty,
-          lowStockThreshold: 5,
+          lowStockThreshold: defaultThreshold,
         });
         variant = product.variants[product.variants.length - 1];
       } else {
@@ -844,15 +910,28 @@ router.put('/:id', async (req, res, next) => {
       product.isActive = Boolean(req.body.isActive);
     }
 
+    const prevVariants = (product.variants || []).map((v) => ({
+      _id: v._id ? String(v._id) : '',
+      sku: String(v.sku || '').toUpperCase(),
+      color: String(v.color || '').trim(),
+      size: String(v.size || '').trim(),
+      stock: Number(v.stock) || 0,
+      costPrice: Number(v.costPrice) || 0,
+      lowStockThreshold: Number(v.lowStockThreshold ?? 5),
+    }));
+
+    let variantsUpdated = false;
     if (
       (Array.isArray(req.body.colorSizes) && req.body.colorSizes.length > 0) ||
       Array.isArray(req.body.variants)
     ) {
-      const variants = buildVariantsFromBody(req.body, product.title, product.variants);
+      const variants = buildVariantsFromBody(req.body, product.title, product.variants, {
+        preserveExistingZero: true,
+      });
       if (variants.length === 0) {
         return res
           .status(400)
-          .json({ error: 'Add at least one color and size quantity greater than 0.' });
+          .json({ error: 'Add at least one color and size quantity.' });
       }
       const seenSkus = new Set();
       for (const v of variants) {
@@ -865,9 +944,101 @@ router.put('/:id', async (req, res, next) => {
         seenSkus.add(v.sku);
       }
       product.variants = variants;
+      variantsUpdated = true;
+    } else if (req.body.lowStockThreshold !== undefined && req.body.lowStockThreshold !== '') {
+      const nextThreshold = Math.max(0, Number(req.body.lowStockThreshold) || 0);
+      for (const v of product.variants) {
+        v.lowStockThreshold = nextThreshold;
+      }
     }
 
     await product.save();
+
+    if (variantsUpdated) {
+      const prevByKey = new Map();
+      for (const pv of prevVariants) {
+        const key = `${pv.color.toLowerCase()}::${pv.size.toUpperCase()}`;
+        prevByKey.set(key, pv);
+      }
+
+      const editMovements = [];
+      const seenPrevKeys = new Set();
+      const now = new Date();
+
+      for (const nv of product.variants) {
+        const color = String(nv.color || '').trim();
+        const size = String(nv.size || '').trim();
+        const key = `${color.toLowerCase()}::${size.toUpperCase()}`;
+        const prev = prevByKey.get(key);
+        const nextStock = Number(nv.stock) || 0;
+
+        if (prev) {
+          seenPrevKeys.add(key);
+          const diff = nextStock - prev.stock;
+          if (diff !== 0) {
+            editMovements.push({
+              user: req.user._id,
+              productId: product._id,
+              activityDate: now,
+              itemType: 'ProductVariant',
+              itemName: `${product.title} (${color} / ${size})`,
+              skuOrCategory: nv.sku,
+              color,
+              changeType: 'Manual Adjustment',
+              delta: diff,
+              balanceAfter: nextStock,
+              unitCost: Number(nv.costPrice) || 0,
+              sizeBreakdown: `${size}: ${diff > 0 ? `+${diff}` : diff}`,
+              note: 'Design edit stock update',
+            });
+          }
+        } else if (nextStock > 0) {
+          editMovements.push({
+            user: req.user._id,
+            productId: product._id,
+            activityDate: now,
+            itemType: 'ProductVariant',
+            itemName: `${product.title} (${color} / ${size})`,
+            skuOrCategory: nv.sku,
+            color,
+            changeType: 'Manufacturer Inward',
+            delta: nextStock,
+            balanceAfter: nextStock,
+            unitCost: Number(nv.costPrice) || 0,
+            sizeBreakdown: `${size}: +${nextStock}`,
+            note: product.supplierName
+              ? `Added via Edit (${product.supplierName})`
+              : 'Added color/size via Edit',
+          });
+        }
+      }
+
+      for (const pv of prevVariants) {
+        const key = `${pv.color.toLowerCase()}::${pv.size.toUpperCase()}`;
+        if (!seenPrevKeys.has(key) && pv.stock > 0) {
+          editMovements.push({
+            user: req.user._id,
+            productId: product._id,
+            activityDate: now,
+            itemType: 'ProductVariant',
+            itemName: `${product.title} (${pv.color} / ${pv.size})`,
+            skuOrCategory: pv.sku,
+            color: pv.color,
+            changeType: 'Manual Adjustment',
+            delta: -pv.stock,
+            balanceAfter: 0,
+            unitCost: pv.costPrice,
+            sizeBreakdown: `${pv.size}: -${pv.stock}`,
+            note: 'Removed color/size in design edit',
+          });
+        }
+      }
+
+      if (editMovements.length > 0) {
+        await StockMovement.insertMany(editMovements);
+      }
+    }
+
     const [enriched] = await attachLedgersToProducts(req.user._id, [formatProductWithStats(product)]);
     return res.json({ product: enriched });
   } catch (err) {

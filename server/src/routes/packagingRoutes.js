@@ -177,6 +177,104 @@ router.post('/starter-kit', async (req, res, next) => {
 });
 
 /**
+ * POST /api/packaging/auto-kits
+ * Idempotently ensures starter packaging items exist AND creates default
+ * Packing Kits for Meesho, Flipkart, and Amazon if a platform has none yet.
+ */
+router.post('/auto-kits', async (req, res, next) => {
+  try {
+    const existingItems = await PackagingItem.find({ user: req.user._id });
+    const existingNames = new Set(existingItems.map((x) => x.name.trim().toLowerCase()));
+
+    const toCreate = STARTER_KIT_ITEMS.filter(
+      (item) => !existingNames.has(item.name.trim().toLowerCase())
+    ).map((item) => ({
+      ...item,
+      user: req.user._id,
+      currentStock: 0,
+      lastBundleCost: 0,
+      lastBundleQty: 1,
+      costPerUnit: 0,
+    }));
+
+    if (toCreate.length > 0) {
+      await PackagingItem.insertMany(toCreate);
+    }
+
+    const allItems = await PackagingItem.find({ user: req.user._id }).sort({
+      category: 1,
+      name: 1,
+    });
+
+    const findItem = (keyword, platformFilter = null) =>
+      allItems.find((it) => {
+        const nameMatch = it.name.toLowerCase().includes(keyword.toLowerCase());
+        if (!nameMatch) return false;
+        return platformFilter ? it.platform === platformFilter : true;
+      });
+
+    const innerBag = findItem('inner transparent pp bag');
+    const neckLabel = findItem('woven neck label');
+    const hangTag = findItem('hang tag');
+    const tagPins = findItem('tagging nylon pins');
+    const sizeSticker = findItem('size stickers');
+    const tapeRoll = findItem('bopp packing tape');
+    const thermalLabel = findItem('thermal shipping label');
+
+    const commonEntries = [
+      innerBag && { packagingItem: innerBag._id, quantityPerOrder: 1 },
+      neckLabel && { packagingItem: neckLabel._id, quantityPerOrder: 1 },
+      hangTag && { packagingItem: hangTag._id, quantityPerOrder: 1 },
+      tagPins && { packagingItem: tagPins._id, quantityPerOrder: 1 },
+      sizeSticker && { packagingItem: sizeSticker._id, quantityPerOrder: 1 },
+      thermalLabel && { packagingItem: thermalLabel._id, quantityPerOrder: 1 },
+      tapeRoll && { packagingItem: tapeRoll._id, quantityPerOrder: 0.02 },
+    ].filter(Boolean);
+
+    const existingRecipes = await PackingRecipe.find({ user: req.user._id }).select('platform');
+    const platformsWithRecipe = new Set(existingRecipes.map((r) => r.platform));
+
+    const kitsToCreate = [];
+    for (const plat of ['Meesho', 'Flipkart', 'Amazon']) {
+      if (platformsWithRecipe.has(plat)) continue;
+      const platBag = findItem('courier polybag', plat) || findItem('polybag', plat);
+      const kitItems = [
+        platBag && { packagingItem: platBag._id, quantityPerOrder: 1 },
+        ...commonEntries,
+      ].filter(Boolean);
+
+      if (kitItems.length > 0) {
+        kitsToCreate.push({
+          user: req.user._id,
+          platform: plat,
+          name: `${plat} Standard Garment Pack`,
+          items: kitItems,
+          isDefaultForPlatform: true,
+        });
+      }
+    }
+
+    if (kitsToCreate.length > 0) {
+      await PackingRecipe.insertMany(kitsToCreate);
+    }
+
+    const recipes = await PackingRecipe.find({ user: req.user._id })
+      .populate('items.packagingItem')
+      .sort({ platform: 1, isDefaultForPlatform: -1, createdAt: -1 });
+
+    return res.status(201).json({
+      addedItemsCount: toCreate.length,
+      addedKitsCount: kitsToCreate.length,
+      items: allItems,
+      summary: computeSummary(allItems),
+      recipes,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
  * POST /api/packaging
  */
 router.post('/', async (req, res, next) => {

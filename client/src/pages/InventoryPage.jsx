@@ -48,13 +48,52 @@ const PACKAGING_CATEGORIES = [
 ];
 
 const SIZE_DOT_CLASSES = {
+  XS: 'bg-pink-500',
+  S: 'bg-violet-500',
   M: 'bg-indigo-500',
   L: 'bg-emerald-500',
   XL: 'bg-sky-500',
   XXL: 'bg-slate-400',
-  S: 'bg-violet-500',
+  '3XL': 'bg-teal-500',
   'Free Size': 'bg-amber-500',
 };
+
+const SIZE_ORDER = [
+  'XS',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  '3XL',
+  '4XL',
+  '5XL',
+  '26',
+  '28',
+  '30',
+  '32',
+  '34',
+  '36',
+  '38',
+  '40',
+  '42',
+  '44',
+  'Free Size',
+];
+
+function sortSizeKeys(keys) {
+  return [...keys].sort((a, b) => {
+    const ia = SIZE_ORDER.indexOf(a);
+    const ib = SIZE_ORDER.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    const na = Number(a);
+    const nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+    return a.localeCompare(b);
+  });
+}
 
 const COLOR_DOT_MAP = [
   { match: 'black', hex: '#0F172A', border: 'border-slate-400' },
@@ -356,8 +395,14 @@ export default function InventoryPage() {
   };
 
   const handleSaveLot = async (productId, payload) => {
-    await api.post(`/api/products/${productId}/lots`, payload);
-    showSuccess(t('inventory.toastLotAdded'));
+    const { expenseEntry, ...lotPayload } = payload;
+    await api.post(`/api/products/${productId}/lots`, lotPayload);
+    if (expenseEntry && Number(expenseEntry.amount) > 0) {
+      await api.post('/api/expenses', expenseEntry);
+      showSuccess(t('inventory.toastLotAndBillAdded'));
+    } else {
+      showSuccess(t('inventory.toastLotAdded'));
+    }
     await loadAllInventory();
   };
 
@@ -423,6 +468,28 @@ export default function InventoryPage() {
     }
   };
 
+  const handleAutoSetupKits = async () => {
+    setStarterLoading(true);
+    try {
+      const { data } = await api.post('/api/packaging/auto-kits');
+      if ((data.addedKitsCount || 0) > 0 || (data.addedItemsCount || 0) > 0) {
+        showSuccess(
+          t('inventory.toastAutoKitsCreated', {
+            items: data.addedItemsCount || 0,
+            kits: data.addedKitsCount || 0,
+          })
+        );
+      } else {
+        showSuccess(t('inventory.toastAutoKitsExist'));
+      }
+      await loadAllInventory();
+    } catch (err) {
+      showError(extractApiError(err, t('inventory.starterFailed')));
+    } finally {
+      setStarterLoading(false);
+    }
+  };
+
   const handleDeletePackaging = async (item) => {
     if (!window.confirm(t('inventory.confirmDeletePkg', { name: item.name }))) return;
     try {
@@ -434,20 +501,45 @@ export default function InventoryPage() {
     }
   };
 
-  const handleConfirmStockAdjust = async ({ context, qty, costValue, reason }) => {
+  const handleConfirmStockAdjust = async ({
+    context,
+    qty,
+    costValue,
+    reason,
+    alsoLogExpense,
+    paymentMode,
+  }) => {
     if (context.mode === 'pkg-bundle') {
       await api.patch(`/api/packaging/${context.item._id}/stock`, {
         bundleQty: qty,
         bundleCost: costValue || 0,
         note: reason,
       });
-      showSuccess(
-        t('inventory.toastBundleAdded', {
-          qty,
-          unit: tEnum('unit', context.item.unit),
-          name: context.item.name,
-        })
-      );
+      if (alsoLogExpense && Number(costValue) > 0) {
+        await api.post('/api/expenses', {
+          title: `${context.item.name} (${qty} ${context.item.unit})`,
+          category: 'Packaging Purchase',
+          platform: context.item.platform || 'All',
+          amount: Number(costValue),
+          paymentMode: paymentMode || 'UPI',
+          notes: reason || '',
+        });
+        showSuccess(
+          t('inventory.toastBundleAndBillAdded', {
+            qty,
+            unit: tEnum('unit', context.item.unit),
+            name: context.item.name,
+          })
+        );
+      } else {
+        showSuccess(
+          t('inventory.toastBundleAdded', {
+            qty,
+            unit: tEnum('unit', context.item.unit),
+            name: context.item.name,
+          })
+        );
+      }
     } else if (context.mode === 'pkg-wastage') {
       await api.patch(`/api/packaging/${context.item._id}/stock`, {
         delta: -qty,
@@ -459,6 +551,33 @@ export default function InventoryPage() {
           qty,
           unit: tEnum('unit', context.item.unit),
           name: context.item.name,
+        })
+      );
+    } else if (context.mode === 'variant-restock' && context.product && context.variant) {
+      await api.patch(`/api/products/${context.product._id}/variants/${context.variant._id}/stock`, {
+        delta: qty,
+        unitCost: costValue,
+        changeType: 'Restock',
+        reason: reason || 'Quick variant restock',
+      });
+      showSuccess(
+        t('inventory.toastVariantRestocked', {
+          qty,
+          color: context.variant.color,
+          size: context.variant.size,
+        })
+      );
+    } else if (context.mode === 'variant-adjust' && context.product && context.variant) {
+      await api.patch(`/api/products/${context.product._id}/variants/${context.variant._id}/stock`, {
+        delta: -qty,
+        changeType: 'Manual Adjustment',
+        reason: reason || 'Quick stock deduction / adjustment',
+      });
+      showSuccess(
+        t('inventory.toastVariantAdjusted', {
+          qty,
+          color: context.variant.color,
+          size: context.variant.size,
         })
       );
     }
@@ -533,18 +652,44 @@ export default function InventoryPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'packaging' && (
+            <>
+              <button
+                type="button"
+                onClick={handleStarterKit}
+                disabled={starterLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors"
+              >
+                {starterLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                )}
+                {t('inventory.addReadyPackingList')}
+              </button>
+              <button
+                type="button"
+                onClick={handleAutoSetupKits}
+                disabled={starterLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                {t('inventory.autoSetupKitsBtn')}
+              </button>
+            </>
+          )}
+          {activeTab === 'recipes' && (
             <button
               type="button"
-              onClick={handleStarterKit}
+              onClick={handleAutoSetupKits}
               disabled={starterLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition-colors"
             >
               {starterLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
               )}
-              {t('inventory.addReadyPackingList')}
+              {t('inventory.autoSetupKitsBtn')}
             </button>
           )}
 
@@ -834,11 +979,7 @@ export default function InventoryPage() {
               const firstVar = product.variants?.[0];
               const wholesaleCost = Number(firstVar?.costPrice) || 0;
               const sizeStock = product.sizeStock || {};
-              const standardSizeList = ['M', 'L', 'XL', 'XXL'];
-              const extraSizes = Object.keys(sizeStock).filter(
-                (k) => !standardSizeList.includes(k) && (Number(sizeStock[k]) || 0) > 0
-              );
-              const displayedSizes = [...standardSizeList, ...extraSizes];
+              const displayedSizes = sortSizeKeys(Object.keys(sizeStock));
 
               const colorStocks =
                 Array.isArray(product.colorStocks) && product.colorStocks.length > 0
@@ -880,6 +1021,11 @@ export default function InventoryPage() {
                           <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                             {product.brand}
                           </span>
+                          {product.category && (
+                            <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-medium text-slate-500">
+                              {product.category} • {Number(product.gstPct ?? 5)}% GST
+                            </span>
+                          )}
                           {product.activeHoldCount > 0 && (
                             <Link
                               to="/return-qc"
@@ -896,9 +1042,15 @@ export default function InventoryPage() {
                             {fmtINR(wholesaleCost)}/{t('common.pc')}
                           </strong>
                           {Number(product.extraTagPackingCost) > 0 && (
-                            <span className="text-emerald-700">
+                            <span className="text-emerald-700 font-medium">
                               {' '}
-                              • {t('inventory.tagPackLabel', { cost: product.extraTagPackingCost })}
+                              • {t('inventory.tagPackLabel', { cost: product.extraTagPackingCost })} (
+                              {t('inventory.readyCostShort', {
+                                cost: fmtINR(
+                                  wholesaleCost + (Number(product.extraTagPackingCost) || 0)
+                                ),
+                              })}
+                              )
                             </span>
                           )}
                         </p>
@@ -1014,10 +1166,7 @@ export default function InventoryPage() {
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                         {visibleColorRows.map((cs) => {
                           const dot = getColorDot(cs.color);
-                          const colExtraSizes = Object.keys(cs.sizes || {}).filter(
-                            (k) => !standardSizeList.includes(k) && (Number(cs.sizes[k]) || 0) > 0
-                          );
-                          const colSizesToShow = [...standardSizeList, ...colExtraSizes];
+                          const colSizesToShow = sortSizeKeys(Object.keys(cs.sizes || {}));
                           return (
                             <div
                               key={cs.color}
@@ -1037,17 +1186,47 @@ export default function InventoryPage() {
                                 {colSizesToShow.map((sz) => {
                                   const qty = Number(cs.sizes?.[sz]) || 0;
                                   const szLabel = sz === 'Free Size' ? t('common.freeShort') : sz;
+                                  const matchedVar =
+                                    product.variants?.find(
+                                      (v) =>
+                                        String(v.color || '').trim().toLowerCase() ===
+                                          String(cs.color || '').trim().toLowerCase() &&
+                                        String(v.size || '').trim().toUpperCase() ===
+                                          String(sz).trim().toUpperCase()
+                                    ) || null;
+                                  const threshold = Number(matchedVar?.lowStockThreshold ?? 5);
+                                  const isOut = qty <= 0;
+                                  const isLow = qty > 0 && qty <= threshold;
+                                  const chipCls = isOut
+                                    ? 'border border-rose-200 bg-rose-50 text-rose-700 font-bold hover:bg-rose-100'
+                                    : isLow
+                                      ? 'border border-amber-200 bg-amber-50 text-amber-800 font-bold hover:bg-amber-100'
+                                      : 'border border-transparent bg-slate-100 text-slate-800 font-semibold hover:border-emerald-300 hover:bg-emerald-50';
+
+                                  if (!matchedVar) {
+                                    return (
+                                      <span key={sz} className={`rounded-md px-1.5 py-0.5 ${chipCls}`}>
+                                        {szLabel}: {qty}
+                                      </span>
+                                    );
+                                  }
+
                                   return (
-                                    <span
+                                    <button
                                       key={sz}
-                                      className={`rounded-md px-1.5 py-0.5 ${
-                                        qty > 0
-                                          ? 'bg-slate-100 text-slate-800 font-semibold'
-                                          : 'text-slate-400'
-                                      }`}
+                                      type="button"
+                                      onClick={() =>
+                                        setAdjustContext({
+                                          mode: isOut ? 'variant-restock' : 'variant-adjust',
+                                          product,
+                                          variant: matchedVar,
+                                        })
+                                      }
+                                      title={t('inventory.clickToAdjustHint')}
+                                      className={`rounded-md px-1.5 py-0.5 transition-colors cursor-pointer ${chipCls}`}
                                     >
-                                      {szLabel}: {qty}
-                                    </span>
+                                      {szLabel}: {isOut ? `0 (${t('inventory.outBadge')})` : qty}
+                                    </button>
                                   );
                                 })}
                               </div>
@@ -1628,20 +1807,30 @@ export default function InventoryPage() {
               </div>
 
               {recipes.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center space-y-2">
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center space-y-2.5">
                   <p className="text-xs text-slate-500">
                     {t('inventory.noRecipesPanelSub')}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingRecipe(null);
-                      setRecipeModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> {t('inventory.createRecipeBtn')}
-                  </button>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAutoSetupKits}
+                      disabled={starterLoading}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> {t('inventory.autoSetupKitsBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingRecipe(null);
+                        setRecipeModalOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> {t('inventory.createRecipeBtn')}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-3">

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const RETURN_HOLD_STATUSES = ['Pending QC', 'Needs Wash', 'Restocked', 'Damaged'];
 const RETURN_HOLD_TYPES = ['RTO', 'Customer Return'];
@@ -116,6 +117,6 @@ const returnHoldSchema = new mongoose.Schema(
 
 returnHoldSchema.index({ user: 1, status: 1, returnDate: -1 });
 
-module.exports = mongoose.model('ReturnHold', returnHoldSchema);
+module.exports = createModel('ReturnHold', returnHoldSchema);
 module.exports.RETURN_HOLD_STATUSES = RETURN_HOLD_STATUSES;
 module.exports.RETURN_HOLD_TYPES = RETURN_HOLD_TYPES;

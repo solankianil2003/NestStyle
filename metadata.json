@@ -1,0 +1,5 @@
+{
+  "name": "SellerDesk",
+  "description": "Multi-marketplace e-commerce seller ERP for inventory, micro-packaging, daily order dispatch, return QC holds, expenses, and bank settlement reconciliation.",
+  "requestFramePermissions": []
+}

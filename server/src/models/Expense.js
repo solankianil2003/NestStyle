@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const EXPENSE_CATEGORIES = [
   'Garment Purchase',
@@ -79,7 +80,7 @@ const expenseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Expense', expenseSchema);
+module.exports = createModel('Expense', expenseSchema);
 module.exports.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;
 module.exports.EXPENSE_PLATFORMS = EXPENSE_PLATFORMS;
 module.exports.PAYMENT_MODES = PAYMENT_MODES;

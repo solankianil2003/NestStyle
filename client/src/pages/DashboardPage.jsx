@@ -135,6 +135,10 @@ export default function DashboardPage() {
     (alerts.pendingReceivable || 0) > 0 ||
     (alerts.returnQcHoldQty || 0) > 0;
 
+  const isEmptyShop =
+    (Number(metrics.totalInventoryValue) || 0) === 0 &&
+    (Number(metrics.totalDispatchedUnits) || 0) === 0;
+
   return (
     <div className="space-y-5">
       {/* Header Row */}
@@ -196,6 +200,56 @@ export default function DashboardPage() {
           </Link>
         </div>
       </section>
+
+      {/* First-Time Seller 4-Step Quick-Start Strip (Only shown when shop has 0 stock & 0 orders) */}
+      {isEmptyShop && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                {t('dashboard.quickStartTitle')}
+              </h3>
+              <p className="text-xs text-slate-600">{t('dashboard.quickStartSub')}</p>
+            </div>
+            <Link
+              to="/guide"
+              className="text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              {t('nav.guide')} →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/inventory?tab=packaging"
+              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+            >
+              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep1Title')}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep1Sub')}</p>
+            </Link>
+            <Link
+              to="/inventory"
+              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+            >
+              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep2Title')}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep2Sub')}</p>
+            </Link>
+            <Link
+              to="/orders"
+              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+            >
+              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep3Title')}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep3Sub')}</p>
+            </Link>
+            <Link
+              to="/expenses?tab=settlements"
+              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+            >
+              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep4Title')}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep4Sub')}</p>
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Top 4 Executive KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

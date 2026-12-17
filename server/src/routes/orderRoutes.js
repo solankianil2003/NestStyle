@@ -262,17 +262,21 @@ async function restoreGarmentStock(userId, items, changeType, note) {
     const variant = prod.variants.id(it.variantId);
     if (!variant) continue;
 
-    variant.stock = round2((Number(variant.stock) || 0) + Number(it.quantity));
+    const restoredQty = Number(it.quantity) || 0;
+    variant.stock = round2((Number(variant.stock) || 0) + restoredQty);
     movements.push({
       user: userId,
+      productId: prod._id,
+      activityDate: new Date(),
       itemType: 'ProductVariant',
       itemName: `${prod.title} (${variant.color} / ${variant.size})`,
       skuOrCategory: variant.sku,
       color: variant.color || it.color || '',
       changeType,
-      delta: Number(it.quantity),
+      delta: restoredQty,
       balanceAfter: variant.stock,
       unitCost: Number(it.unitCostAtSale) || 0,
+      sizeBreakdown: `${variant.size}: +${restoredQty}`,
       note,
     });
   }

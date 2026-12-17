@@ -211,6 +211,12 @@ export default function OrdersPage() {
   };
 
   const handleQuickStatus = async (order, nextStatus) => {
+    if (
+      nextStatus === 'Cancelled' &&
+      !window.confirm(t('orders.confirmCancelBatch', { orderNumber: order.orderNumber }))
+    ) {
+      return;
+    }
     try {
       await api.patch(`/api/orders/${order._id}/status`, { status: nextStatus });
       showSuccess(
@@ -558,6 +564,11 @@ export default function OrdersPage() {
                                 </span>
                               </div>
                             ))}
+                            {order.notes && (
+                              <p className="text-[11px] text-slate-400 italic truncate max-w-xs">
+                                {order.notes}
+                              </p>
+                            )}
                           </div>
                         </td>
 
@@ -584,6 +595,13 @@ export default function OrdersPage() {
                               {t('orders.costOutSub', {
                                 stock: fmtINR(stockCost),
                                 pack: fmtINR(packCost),
+                              })}
+                            </p>
+                          )}
+                          {Number(fin.expectedSettlement) > 0 && order.status !== 'Cancelled' && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-emerald-700">
+                              {t('orders.expectedPayoutShort', {
+                                amount: fmtINR(fin.expectedSettlement),
                               })}
                             </p>
                           )}
@@ -654,6 +672,16 @@ export default function OrdersPage() {
                                   : t('orders.inQcQueueLabel')}
                               </span>
                             )}
+                            {(order.status === 'Pending' ||
+                              order.status === 'Packed/Dispatched') && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickStatus(order, 'Cancelled')}
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:border-slate-400 hover:text-slate-800"
+                              >
+                                {t('orders.cancelBtn')}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleDeleteOrder(order)}
@@ -715,6 +743,9 @@ export default function OrdersPage() {
                         {it.productTitle} ({it.color} • {it.size}) × {it.quantity}
                       </p>
                     ))}
+                    {order.notes && (
+                      <p className="text-[11px] text-slate-400 italic">{order.notes}</p>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between text-xs tabular-nums pt-1 border-t border-slate-100">
@@ -722,6 +753,9 @@ export default function OrdersPage() {
                       {t('orders.costOutMobileLabel', {
                         amount: fmtINR(totalCostOut),
                       })}
+                      {Number(fin.expectedSettlement) > 0 && order.status !== 'Cancelled'
+                        ? ` • ${t('orders.expectedPayoutShort', { amount: fmtINR(fin.expectedSettlement) })}`
+                        : ''}
                     </span>
                     <span className="text-[11px] text-slate-400">
                       {t('orders.costOutSub', {
@@ -750,6 +784,15 @@ export default function OrdersPage() {
                         className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
                       >
                         {t('orders.rtoOrReturnBtn')}
+                      </button>
+                    )}
+                    {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStatus(order, 'Cancelled')}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
+                      >
+                        {t('orders.cancelBtn')}
                       </button>
                     )}
                     <button

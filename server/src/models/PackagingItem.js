@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const PACKAGING_CATEGORIES = [
   'Platform Polybag',
@@ -77,7 +78,7 @@ const packagingItemSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('PackagingItem', packagingItemSchema);
+module.exports = createModel('PackagingItem', packagingItemSchema);
 module.exports.PACKAGING_CATEGORIES = PACKAGING_CATEGORIES;
 module.exports.PACKAGING_PLATFORMS = PACKAGING_PLATFORMS;
 module.exports.PACKAGING_UNITS = PACKAGING_UNITS;

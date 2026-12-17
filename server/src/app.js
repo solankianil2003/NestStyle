@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -22,7 +24,13 @@ const isProdEnv = process.env.NODE_ENV === 'production';
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    xFrameOptions: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
 function buildAllowedOrigins() {
   const envOrigins = String(process.env.ALLOWED_ORIGINS || '')
@@ -30,7 +38,12 @@ function buildAllowedOrigins() {
     .map((s) => s.trim())
     .filter(Boolean);
   if (!isProdEnv) {
-    for (const localOrigin of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+    for (const localOrigin of [
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ]) {
       if (!envOrigins.includes(localOrigin)) {
         envOrigins.push(localOrigin);
       }
@@ -45,7 +58,15 @@ app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+      if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      if (
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+        /^https:\/\/[a-z0-9.-]+\.run\.app$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
       const corsErr = new Error('Origin not allowed by CORS policy');
       corsErr.status = 403;
       return callback(corsErr);
@@ -81,7 +102,7 @@ const demoLimiter = isTestEnv
   ? noopLimiter
   : rateLimit({
       windowMs: 15 * 60 * 1000,
-      max: 10,
+      max: 30,
       standardHeaders: true,
       legacyHeaders: false,
       message: { error: 'Too many demo sign-in attempts. Please wait 15 minutes and retry.' },
@@ -92,7 +113,7 @@ app.use('/api/auth/login', authStrictLimiter);
 app.use('/api/auth/register', authStrictLimiter);
 app.use('/api/auth/demo', demoLimiter);
 
-// Ensure MongoDB is connected on Vercel serverless cold starts
+// Ensure MongoDB connection attempt when MONGO_URI is configured, never hanging when offline
 app.use(async (req, res, next) => {
   try {
     if (mongoose.connection.readyState !== 1 && process.env.MONGO_URI) {
@@ -109,6 +130,7 @@ app.get('/api/health', (req, res) => {
     ok: true,
     service: brand.serviceSlug,
     dbConnected: mongoose.connection.readyState === 1,
+    memoryMode: mongoose.connection.readyState !== 1,
   });
 });
 
@@ -127,7 +149,28 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API route not found' });
 });
 
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    return res.sendFile(path.join(clientDistPath, 'index.html'));
+  });
+}
+
 app.use((err, req, res, _next) => {
+  if (
+    err &&
+    (err.name === 'MongooseError' ||
+      err.name === 'MongoNetworkError' ||
+      (err.message && err.message.includes('buffering timed out')))
+  ) {
+    console.warn('[AI Studio] Database offline — returning mock empty response');
+    if (req.method === 'GET') {
+      return res.json(req.path.endsWith('s') || req.path.endsWith('s/') ? [] : {});
+    }
+    return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
+  }
   if (err && err.name === 'ValidationError') {
     const firstMsg = Object.values(err.errors || {})[0]?.message || 'Validation failed';
     return res.status(400).json({ error: firstMsg });

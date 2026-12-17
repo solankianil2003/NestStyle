@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { createModel } = require('../config/inMemoryModel');
 
 const RECIPE_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -49,5 +50,5 @@ const packingRecipeSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('PackingRecipe', packingRecipeSchema);
+module.exports = createModel('PackingRecipe', packingRecipeSchema);
 module.exports.RECIPE_PLATFORMS = RECIPE_PLATFORMS;

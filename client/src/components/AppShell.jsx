@@ -33,8 +33,8 @@ import LanguageSwitcher from './ui/LanguageSwitcher';
 const NAV_ITEM_DEFS = [
   { to: '/dashboard', labelKey: 'nav.dashboard', shortLabelKey: 'nav.shortDashboard', icon: LayoutDashboard },
   { to: '/inventory', labelKey: 'nav.inventory', shortLabelKey: 'nav.shortInventory', icon: Boxes },
-  { to: '/return-qc', labelKey: 'nav.returnQc', shortLabelKey: 'nav.shortReturnQc', icon: RotateCcw },
   { to: '/orders', labelKey: 'nav.orders', shortLabelKey: 'nav.shortOrders', icon: ShoppingCart },
+  { to: '/return-qc', labelKey: 'nav.returnQc', shortLabelKey: 'nav.shortReturnQc', icon: RotateCcw },
   { to: '/expenses', labelKey: 'nav.expenses', shortLabelKey: 'nav.shortExpenses', icon: Wallet },
   { to: '/settings', labelKey: 'nav.settings', shortLabelKey: 'nav.settings', icon: Settings },
 ];
@@ -560,7 +560,7 @@ export default function AppShell() {
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
               {gstTrimmed ? (
                 <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
                   <span className="truncate">
                     {t('nav.gstActive')} • <span className="font-mono">{gstTrimmed}</span>
                   </span>
