@@ -213,13 +213,21 @@ router.post('/auto-kits', async (req, res, next) => {
         return platformFilter ? it.platform === platformFilter : true;
       });
 
-    const innerBag = findItem('inner transparent pp bag');
-    const neckLabel = findItem('woven neck label');
-    const hangTag = findItem('hang tag');
-    const tagPins = findItem('tagging nylon pins');
-    const sizeSticker = findItem('size stickers');
-    const tapeRoll = findItem('bopp packing tape');
-    const thermalLabel = findItem('thermal shipping label');
+    const stockedMatch = (keyword, platformFilter = null) =>
+      allItems.find((it) => {
+        const nameMatch = it.name.toLowerCase().includes(keyword.toLowerCase());
+        if (!nameMatch) return false;
+        if (platformFilter && it.platform !== platformFilter) return false;
+        return Number(it.currentStock) > 0;
+      });
+
+    const innerBag = stockedMatch('inner transparent pp bag');
+    const neckLabel = stockedMatch('woven neck label');
+    const hangTag = stockedMatch('hang tag');
+    const tagPins = stockedMatch('tagging nylon pins');
+    const sizeSticker = stockedMatch('size stickers');
+    const tapeRoll = stockedMatch('bopp packing tape');
+    const thermalLabel = stockedMatch('thermal shipping label');
 
     const commonEntries = [
       innerBag && { packagingItem: innerBag._id, quantityPerOrder: 1 },
@@ -237,7 +245,21 @@ router.post('/auto-kits', async (req, res, next) => {
     const kitsToCreate = [];
     for (const plat of ['Meesho', 'Flipkart', 'Amazon']) {
       if (platformsWithRecipe.has(plat)) continue;
-      const platBag = findItem('courier polybag', plat) || findItem('polybag', plat);
+      const platBag =
+        allItems.find(
+          (it) =>
+            it.category === 'Platform Polybag' &&
+            it.platform === plat &&
+            Number(it.currentStock) > 0
+        ) ||
+        allItems.find(
+          (it) =>
+            it.category === 'Platform Polybag' &&
+            it.platform === 'All' &&
+            Number(it.currentStock) > 0
+        ) ||
+        findItem('courier polybag', plat) ||
+        findItem('polybag', plat);
       const kitItems = [
         platBag && { packagingItem: platBag._id, quantityPerOrder: 1 },
         ...commonEntries,
@@ -359,6 +381,14 @@ router.put('/:id', async (req, res, next) => {
     }
     if (req.body.notes !== undefined) item.notes = String(req.body.notes || '').trim();
 
+    const prevStock = Number(item.currentStock) || 0;
+    let stockDelta = 0;
+    if (req.body.currentStock !== undefined && req.body.currentStock !== '') {
+      const nextStock = Math.max(0, round2(Number(req.body.currentStock) || 0));
+      stockDelta = round2(nextStock - prevStock);
+      item.currentStock = nextStock;
+    }
+
     if (req.body.lastBundleQty !== undefined) {
       item.lastBundleQty = Math.max(1, Number(req.body.lastBundleQty) || 1);
     }
@@ -373,6 +403,21 @@ router.put('/:id', async (req, res, next) => {
     }
 
     await item.save();
+
+    if (stockDelta !== 0) {
+      await StockMovement.create({
+        user: req.user._id,
+        itemType: 'PackagingItem',
+        itemName: item.name,
+        skuOrCategory: `${item.category} (${item.platform})`,
+        changeType: 'Manual Adjustment',
+        delta: stockDelta,
+        balanceAfter: item.currentStock,
+        unitCost: Number(item.costPerUnit) || 0,
+        note: 'Packaging item edit stock update',
+      });
+    }
+
     return res.json({ item });
   } catch (err) {
     return next(err);

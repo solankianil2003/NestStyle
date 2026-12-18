@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 
 const CATEGORIES = [
@@ -14,6 +14,15 @@ const CATEGORIES = [
 const PLATFORMS = ['All', 'Meesho', 'Flipkart', 'Amazon'];
 const UNITS = ['pcs', 'rolls', 'meters', 'sheets'];
 
+function fmtINR(value) {
+  const num = Number(value) || 0;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: num % 1 === 0 ? 0 : 2,
+  }).format(num);
+}
+
 export default function PackagingModal({ isOpen, initialItem, onClose, onSave }) {
   const { t, tEnum } = useLanguage();
   const isEditing = Boolean(initialItem?._id);
@@ -22,10 +31,11 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
   const [category, setCategory] = useState('Platform Polybag');
   const [platform, setPlatform] = useState('All');
   const [unit, setUnit] = useState('pcs');
-  const [currentStock, setCurrentStock] = useState(0);
+  const [currentStock, setCurrentStock] = useState(100);
+  const [stockTouched, setStockTouched] = useState(false);
   const [lowStockThreshold, setLowStockThreshold] = useState(50);
   const [lastBundleQty, setLastBundleQty] = useState(100);
-  const [lastBundleCost, setLastBundleCost] = useState(0);
+  const [lastBundleCost, setLastBundleCost] = useState('');
   const [manualCostPerUnit, setManualCostPerUnit] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -35,16 +45,24 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
     if (!isOpen) return;
     setError('');
     if (initialItem) {
+      const initUnit = initialItem.unit || 'pcs';
+      const defaultBundle =
+        Number(initialItem.lastBundleQty) > 1
+          ? Number(initialItem.lastBundleQty)
+          : initUnit === 'pcs' || initUnit === 'sheets'
+            ? 100
+            : 1;
       setName(initialItem.name || '');
       setCategory(initialItem.category || 'Platform Polybag');
       setPlatform(initialItem.platform || 'All');
-      setUnit(initialItem.unit || 'pcs');
+      setUnit(initUnit);
       setCurrentStock(initialItem.currentStock ?? 0);
+      setStockTouched(true);
       setLowStockThreshold(initialItem.lowStockThreshold ?? 50);
-      setLastBundleQty(initialItem.lastBundleQty || 100);
-      setLastBundleCost(initialItem.lastBundleCost ?? 0);
+      setLastBundleQty(defaultBundle);
+      setLastBundleCost(initialItem.lastBundleCost > 0 ? String(initialItem.lastBundleCost) : '');
       setManualCostPerUnit(
-        initialItem.costPerUnit !== undefined ? String(initialItem.costPerUnit) : ''
+        Number(initialItem.costPerUnit) > 0 ? String(initialItem.costPerUnit) : ''
       );
       setNotes(initialItem.notes || '');
     } else {
@@ -52,10 +70,11 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
       setCategory('Platform Polybag');
       setPlatform('All');
       setUnit('pcs');
-      setCurrentStock(0);
+      setCurrentStock(100);
+      setStockTouched(false);
       setLowStockThreshold(50);
       setLastBundleQty(100);
-      setLastBundleCost(0);
+      setLastBundleCost('');
       setManualCostPerUnit('');
       setNotes('');
     }
@@ -63,10 +82,20 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
 
   if (!isOpen) return null;
 
-  const autoCpu =
-    Number(lastBundleQty) > 0 && Number(lastBundleCost) > 0
-      ? (Number(lastBundleCost) / Number(lastBundleQty)).toFixed(2)
-      : '0.00';
+  const numBundleQty = Math.max(1, Number(lastBundleQty) || 1);
+  const numBundleCost = Math.max(0, Number(lastBundleCost) || 0);
+  const autoCpuNum = numBundleCost > 0 ? numBundleCost / numBundleQty : 0;
+  const autoCpu = autoCpuNum.toFixed(2);
+  const effectiveCpu =
+    manualCostPerUnit !== '' ? Math.max(0, Number(manualCostPerUnit) || 0) : autoCpuNum;
+  const stockNum = Math.max(0, Number(currentStock) || 0);
+  const previewStockValue = stockNum * effectiveCpu;
+
+  const isSuspiciousPerPiece =
+    (unit === 'pcs' || unit === 'sheets') &&
+    stockNum >= 10 &&
+    effectiveCpu >= 20 &&
+    (numBundleQty <= 1 || manualCostPerUnit !== '');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,11 +114,14 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
           category,
           platform,
           unit,
-          ...(!isEditing ? { currentStock: Math.max(0, Number(currentStock) || 0) } : {}),
+          currentStock: stockNum,
           lowStockThreshold: Math.max(0, Number(lowStockThreshold) || 0),
-          lastBundleQty: Math.max(1, Number(lastBundleQty) || 1),
-          lastBundleCost: Math.max(0, Number(lastBundleCost) || 0),
-          ...(manualCostPerUnit !== '' ? { costPerUnit: Math.max(0, Number(manualCostPerUnit)) } : {}),
+          lastBundleQty: numBundleQty,
+          lastBundleCost: numBundleCost,
+          costPerUnit:
+            manualCostPerUnit !== ''
+              ? Math.max(0, Number(manualCostPerUnit) || 0)
+              : Number(autoCpuNum.toFixed(4)),
           notes: notes.trim(),
         },
         initialItem?._id
@@ -192,48 +224,24 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            {!isEditing && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  {t('modals.packaging.openingStockLabel', { unit: unitDisplay })}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={currentStock}
-                  onChange={(e) => setCurrentStock(e.target.value)}
-                  className={`${inputCls} tabular-nums font-semibold`}
-                />
-              </div>
-            )}
-            <div className={isEditing ? 'col-span-2' : ''}>
-              <label className="block text-xs font-semibold text-slate-700">
-                {t('modals.packaging.lowStockAlertLabel', { unit: unitDisplay })}
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={lowStockThreshold}
-                onChange={(e) => setLowStockThreshold(e.target.value)}
-                className={`${inputCls} tabular-nums font-semibold`}
-              />
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                {t('modals.packaging.bundleQtyLabel')}
+                {t('modals.packaging.bundleQtyLabel')} ({unitDisplay})
               </label>
               <input
                 type="number"
                 min="1"
                 value={lastBundleQty}
                 onChange={(e) => {
-                  setLastBundleQty(e.target.value);
+                  const val = e.target.value;
+                  setLastBundleQty(val);
                   setManualCostPerUnit('');
+                  if (!isEditing && !stockTouched) {
+                    setCurrentStock(val);
+                  }
                 }}
+                placeholder="100"
                 className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
@@ -250,6 +258,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                   setLastBundleCost(e.target.value);
                   setManualCostPerUnit('');
                 }}
+                placeholder="200"
                 className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
@@ -267,6 +276,57 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                 className={`${inputCls} tabular-nums font-semibold`}
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.openingStockLabel', { unit: unitDisplay })}
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={currentStock}
+                onChange={(e) => {
+                  setStockTouched(true);
+                  setCurrentStock(e.target.value);
+                }}
+                className={`${inputCls} tabular-nums font-semibold`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                {t('modals.packaging.lowStockAlertLabel', { unit: unitDisplay })}
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={lowStockThreshold}
+                onChange={(e) => setLowStockThreshold(e.target.value)}
+                className={`${inputCls} tabular-nums font-semibold`}
+              />
+            </div>
+          </div>
+
+          {/* Live Cost & Stock Value Check */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs tabular-nums space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">
+                {stockNum.toLocaleString('en-IN')} {unitDisplay} ×{' '}
+                <strong className="text-slate-900">₹{effectiveCpu.toFixed(2)}</strong> / {unitDisplay}
+              </span>
+              <span className="font-bold text-emerald-700">
+                = {fmtINR(previewStockValue)}
+              </span>
+            </div>
+            {isSuspiciousPerPiece && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>
+                  1 {unitDisplay} rate ₹{effectiveCpu.toFixed(2)} aa raha hai (total {fmtINR(previewStockValue)}). Agar 1 packet ({stockNum} {unitDisplay}) ka total rate ₹{effectiveCpu} tha, to <strong>Bundle Qty = {stockNum}</strong> aur <strong>Bundle Cost = {effectiveCpu}</strong> daalein aur Cost/{unitDisplay} khali chhodein (Auto: ₹{(effectiveCpu / stockNum).toFixed(2)}).
+                </span>
+              </div>
+            )}
           </div>
 
           <div>

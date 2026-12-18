@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Sparkles } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Play } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
@@ -86,7 +86,7 @@ export default function LoginPage() {
 
         {/* Top Logo */}
         <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-600/30 font-extrabold text-lg">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white ring-1 ring-emerald-400/30 font-extrabold text-lg">
             {brand.appName.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -127,16 +127,9 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full border border-pink-500/30 bg-pink-500/15 px-3 py-0.5 text-[11px] font-semibold text-pink-300">
-                Meesho
-              </span>
-              <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-0.5 text-[11px] font-semibold text-blue-300">
-                Flipkart
-              </span>
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-0.5 text-[11px] font-semibold text-amber-300">
-                Amazon
-              </span>
+            <div className="border-t border-white/10 pt-3 flex items-center justify-between text-xs font-medium text-slate-300">
+              <span>Meesho · Flipkart · Amazon</span>
+              <span className="font-mono text-[11px] text-emerald-400">UTR &amp; QC Sync</span>
             </div>
           </div>
         </div>
@@ -278,7 +271,7 @@ export default function LoginPage() {
             {demoLoading ? (
               <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
             ) : (
-              <Sparkles className="h-4 w-4 text-emerald-600" />
+              <Play className="h-3.5 w-3.5 text-emerald-600 fill-emerald-600/15" />
             )}
             {demoLoading ? t('auth.openingDemo') : t('auth.tryDemoBtn')}
           </button>

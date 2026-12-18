@@ -33,14 +33,18 @@ function computeNetProfitForOrder(order, settlementAmt, useActual) {
   const baseAmt = Number(settlementAmt) || 0;
 
   if (order.status === 'RTO (Courier Return)' || order.status === 'Customer Return') {
-    if (order.returnRestocked === false) {
-      return useActual
-        ? round2(baseAmt - gst - prodCost - packCost - penalty)
-        : round2(-(prodCost + packCost + penalty));
-    }
+    const totalQty = (order.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+    const damagedQty = Number(order.returnBreakdown?.damagedQty) || 0;
+    const damagedCost =
+      order.returnRestocked === false
+        ? prodCost
+        : totalQty > 0 && damagedQty > 0
+          ? round2((prodCost * damagedQty) / totalQty)
+          : 0;
+
     return useActual
-      ? round2(baseAmt - gst - packCost - penalty)
-      : round2(-(packCost + penalty));
+      ? round2(baseAmt - gst - damagedCost - packCost - penalty)
+      : round2(-(damagedCost + packCost + penalty));
   }
 
   if (order.status === 'Cancelled') {

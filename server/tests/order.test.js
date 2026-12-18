@@ -418,6 +418,58 @@ test('Phase 3 Orders API: auto-deduction, insufficient stock guard, RTO restock,
     });
     const prodsAfterRto2 = await (await fetch(`${baseUrl}/api/products`, { headers: authHeaders })).json();
     assert.equal(prodsAfterRto2.products.find((p) => p._id === prod2._id).variants[0].stock, 14);
+
+    // 11. Polybag auto-deduction without PackingRecipe + PUT edit stock/cost fix
+    // Add 100 polybags for ₹200 -> costPerUnit = ₹2, stock value = ₹200
+    const flkBagRes = await fetch(`${baseUrl}/api/packaging`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        name: 'Polythin 10x12',
+        category: 'Platform Polybag',
+        platform: 'Flipkart',
+        currentStock: 100,
+        lastBundleQty: 100,
+        lastBundleCost: 200,
+      }),
+    });
+    assert.equal(flkBagRes.status, 201);
+    const { item: flkBag } = await flkBagRes.json();
+    assert.equal(flkBag.costPerUnit, 2);
+
+    // Dispatch 5 Flipkart orders WITHOUT any Flipkart PackingRecipe -> auto-deducts 5 polybags (100 -> 95)
+    const flkDispRes = await fetch(`${baseUrl}/api/orders/daily-dispatch`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        platform: 'Flipkart',
+        orderDate: '2026-12-17',
+        items: [{ productId: prod2._id, variantId: var2._id, quantity: 5 }],
+      }),
+    });
+    assert.equal(flkDispRes.status, 201);
+    const flkDispData = await flkDispRes.json();
+    assert.equal(flkDispData.order.financials.packagingCostTotal, 10);
+    assert.equal(flkDispData.order.consumedPackaging[0].quantity, 5);
+
+    const pkgCheckAfterFlk = await (await fetch(`${baseUrl}/api/packaging`, { headers: authHeaders })).json();
+    const flkBagAfter = pkgCheckAfterFlk.items.find((x) => x._id === flkBag._id);
+    assert.equal(flkBagAfter.currentStock, 95);
+
+    // Verify PUT /api/packaging/:id allows updating currentStock + costPerUnit cleanly
+    const editFlkRes = await fetch(`${baseUrl}/api/packaging/${flkBag._id}`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        currentStock: 100,
+        lastBundleQty: 100,
+        lastBundleCost: 200,
+      }),
+    });
+    assert.equal(editFlkRes.status, 200);
+    const editFlkData = await editFlkRes.json();
+    assert.equal(editFlkData.item.currentStock, 100);
+    assert.equal(editFlkData.item.costPerUnit, 2);
   } finally {
     if (userId) {
       await Promise.all([

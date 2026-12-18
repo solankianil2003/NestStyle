@@ -13,7 +13,6 @@ import {
   Plus,
   Receipt,
   Search,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
@@ -21,6 +20,7 @@ import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
 import InfoTooltip from '../components/ui/InfoTooltip';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExpenseModal from '../components/finance/ExpenseModal';
 import SettlementModal from '../components/finance/SettlementModal';
 
@@ -42,17 +42,6 @@ const EXPENSE_CATEGORIES = [
 ];
 
 const PLATFORM_PILLS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
-
-const CATEGORY_BADGE_MAP = {
-  'Garment Purchase': 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  'Packaging Purchase': 'border-purple-200 bg-purple-50 text-purple-700',
-  'Marketplace Ads': 'border-amber-200 bg-amber-50 text-amber-700',
-  'Shipping & Transport': 'border-sky-200 bg-sky-50 text-sky-700',
-  'Office & Utilities': 'border-teal-200 bg-teal-50 text-teal-700',
-  'Software & Tools': 'border-cyan-200 bg-cyan-50 text-cyan-700',
-  'GST / Tax Payment': 'border-rose-200 bg-rose-50 text-rose-700',
-  Other: 'border-slate-200 bg-slate-100 text-slate-700',
-};
 
 const QUICK_KHARCHA_CHIPS = [
   {
@@ -143,6 +132,8 @@ export default function ExpensesPage() {
   const [settlementModalOpen, setSettlementModalOpen] = useState(false);
   const [settlementPreselect, setSettlementPreselect] = useState(null);
   const [showOrderMatchPanel, setShowOrderMatchPanel] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   useEffect(() => {
     const qTab = searchParams.get('tab');
@@ -260,22 +251,29 @@ export default function ExpensesPage() {
     await loadExpenses();
   };
 
-  const handleDeleteExpense = async (exp) => {
-    if (!window.confirm(t('expenses.confirmDeleteExpense', { title: exp.title }))) return;
-    try {
-      await api.delete(`/api/expenses/${exp._id}`);
-      showSuccess(t('expenses.toastExpDeleted'));
-      await loadExpenses();
-    } catch (err) {
-      showError(extractApiError(err, t('expenses.deleteExpFailed')));
-    }
+  const handleDeleteExpense = (exp) => {
+    setConfirmState({
+      title: t('common.delete'),
+      message: t('expenses.confirmDeleteExpense', { title: exp.title }),
+      confirmLabel: t('common.delete'),
+      action: async () => {
+        try {
+          await api.delete(`/api/expenses/${exp._id}`);
+          showSuccess(t('expenses.toastExpDeleted'));
+          await loadExpenses();
+        } catch (err) {
+          showError(extractApiError(err, t('expenses.deleteExpFailed')));
+        }
+      },
+    });
   };
 
   const handleCreateSettlement = async (payload) => {
-    await api.post('/api/settlements', payload);
+    const { data } = await api.post('/api/settlements', payload);
+    const savedRef = data?.settlement?.settlementRef || payload.settlementRef || tEnum('platform', payload.platform);
     showSuccess(
       t('expenses.toastPayoutRecorded', {
-        ref: payload.settlementRef,
+        ref: savedRef,
         amount: fmtINR(payload.totalAmount),
       })
     );
@@ -283,16 +281,31 @@ export default function ExpensesPage() {
     await loadSettlements();
   };
 
-  const handleDeleteSettlement = async (settlement) => {
-    if (!window.confirm(t('expenses.confirmUndoPayout', { ref: settlement.settlementRef }))) {
-      return;
-    }
+  const handleDeleteSettlement = (settlement) => {
+    setConfirmState({
+      title: t('expenses.undoPayment'),
+      message: t('expenses.confirmUndoPayout', { ref: settlement.settlementRef }),
+      confirmLabel: t('expenses.undoPayment'),
+      action: async () => {
+        try {
+          await api.delete(`/api/settlements/${settlement._id}`);
+          showSuccess(t('expenses.toastPayoutUndone'));
+          await loadSettlements();
+        } catch (err) {
+          showError(extractApiError(err, t('expenses.undoSetFailed')));
+        }
+      },
+    });
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmState?.action) return;
+    setConfirmLoading(true);
     try {
-      await api.delete(`/api/settlements/${settlement._id}`);
-      showSuccess(t('expenses.toastPayoutUndone'));
-      await loadSettlements();
-    } catch (err) {
-      showError(extractApiError(err, t('expenses.undoSetFailed')));
+      await confirmState.action();
+    } finally {
+      setConfirmLoading(false);
+      setConfirmState(null);
     }
   };
 
@@ -360,12 +373,12 @@ export default function ExpensesPage() {
       {/* Top 4 KPI Cards (Contextual per tab) */}
       {activeTab === 'settlements' ? (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {t('expenses.totalBankReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -378,24 +391,24 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.payoutEntriesCount')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
             {(settlementSummary.pendingReceivable || 0) > 0 ? (
               <>
-                <div className="mt-2 flex items-center gap-2 flex-wrap">
+                <div className="mt-2 flex items-baseline gap-2 flex-wrap">
                   <p className="text-2xl font-bold text-amber-600 tabular-nums">
                     {fmtINR(settlementSummary.pendingReceivable)}
                   </p>
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 tabular-nums">
+                  <span className="rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 tabular-nums">
                     {t('expenses.ordersWaiting', {
                       count: settlementSummary.unsettledDeliveredCount,
                     })}
@@ -413,32 +426,36 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
                 <span>{t('expenses.tdsDeducted')}</span>
                 <InfoTooltip text={t('tooltips.tds')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
               {fmtINR(settlementSummary.totalTdsDeducted)}
             </p>
             <p className="mt-1 text-xs text-slate-500">{t('expenses.claimableInTax')}</p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {t('expenses.adsPenaltiesDeducted')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-rose-600 tabular-nums">
+            <p
+              className={`mt-2 text-2xl font-bold tabular-nums ${
+                (settlementSummary.totalAdsOrPenalty || 0) > 0 ? 'text-rose-600' : 'text-slate-900'
+              }`}
+            >
               {fmtINR(settlementSummary.totalAdsOrPenalty)}
             </p>
             <p className="mt-1 text-xs text-slate-500">{t('expenses.adjustedInPayouts')}</p>
@@ -446,12 +463,12 @@ export default function ExpensesPage() {
         </section>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {t('expenses.expensesPurchases')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
@@ -466,12 +483,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {t('expenses.bankPayoutsReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -485,24 +502,24 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-500">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.stockPurchasesKpi')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
             {(settlementSummary.pendingReceivable || 0) > 0 ? (
               <>
-                <div className="mt-2 flex items-center gap-2 flex-wrap">
+                <div className="mt-2 flex items-baseline gap-2 flex-wrap">
                   <p className="text-2xl font-bold text-amber-600 tabular-nums">
                     {fmtINR(settlementSummary.pendingReceivable)}
                   </p>
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 tabular-nums">
+                  <span className="rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 tabular-nums">
                     {t('expenses.unsettledOrdersBadge', {
                       count: settlementSummary.unsettledDeliveredCount,
                     })}
@@ -520,17 +537,17 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
                 <span>{t('expenses.gstItcAndTds')}</span>
                 <InfoTooltip text={t('tooltips.itc')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
               {fmtINR(taxTrackedTotal)}
             </p>
             <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -543,8 +560,8 @@ export default function ExpensesPage() {
         </section>
       )}
 
-      {/* Compact 2-Tier Toolbar */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      {/* Toolbar */}
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-3 space-y-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
             {TABS.map((tab) => {
@@ -556,7 +573,7 @@ export default function ExpensesPage() {
                   onClick={() => handleTabChange(tab.id)}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
                     active
-                      ? 'bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -599,7 +616,7 @@ export default function ExpensesPage() {
           </div>
         </div>
 
-        {/* Row 2: Platform Pills + Quick Daily Kharcha Chips */}
+        {/* Row 2: Platform Chips + Quick Daily Kharcha Presets */}
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {PLATFORM_PILLS.map((plat) => {
@@ -609,10 +626,10 @@ export default function ExpensesPage() {
                   key={plat}
                   type="button"
                   onClick={() => setPlatformFilter(plat)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
                     active
-                      ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   {tEnum('platform', plat)}
@@ -623,8 +640,8 @@ export default function ExpensesPage() {
 
           {activeTab === 'expenses' && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-1">
-                <Sparkles className="h-3 w-3 text-emerald-600" /> {t('expenses.quickSpendLabel')}
+              <span className="text-[11px] font-semibold text-slate-400 mr-1">
+                {t('expenses.quickSpendLabel')}
               </span>
               {QUICK_KHARCHA_CHIPS.map((chip) => (
                 <button
@@ -640,7 +657,7 @@ export default function ExpensesPage() {
                     });
                     setExpenseModalOpen(true);
                   }}
-                  className="rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                  className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-white hover:text-emerald-700 transition-colors"
                 >
                   + {t(chip.labelKey)}
                 </button>
@@ -655,7 +672,7 @@ export default function ExpensesPage() {
         <section>
           {expenses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600">
                 <Receipt className="h-6 w-6" />
               </div>
               <h3 className="mt-4 text-base font-bold text-slate-900">
@@ -679,10 +696,10 @@ export default function ExpensesPage() {
           ) : (
             <>
               {/* Desktop Table */}
-              <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-slate-100 text-xs">
-                    <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-5 py-3.5">{t('expenses.colDateInvoice')}</th>
                         <th className="px-4 py-3.5">{t('expenses.colExpTitle')}</th>
@@ -700,78 +717,72 @@ export default function ExpensesPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 tabular-nums">
-                      {expenses.map((exp) => {
-                        const catCls =
-                          CATEGORY_BADGE_MAP[exp.category] || CATEGORY_BADGE_MAP.Other;
-                        return (
-                          <tr key={exp._id} className="hover:bg-slate-50/70 transition-colors">
-                            <td className="px-5 py-3.5 align-top whitespace-nowrap">
-                              <p className="font-semibold text-slate-900">
-                                {fmtDate(exp.expenseDate)}
-                              </p>
-                              <p className="font-mono text-[11px] text-slate-400 mt-0.5">
-                                {exp.invoiceNumber ? `#${exp.invoiceNumber}` : '—'}
-                              </p>
-                            </td>
+                      {expenses.map((exp) => (
+                        <tr key={exp._id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                            <p className="font-semibold text-slate-900">
+                              {fmtDate(exp.expenseDate)}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-400 mt-0.5">
+                              {exp.invoiceNumber ? `#${exp.invoiceNumber}` : '—'}
+                            </p>
+                          </td>
 
-                            <td className="px-4 py-3.5 align-top">
-                              <p className="font-semibold text-slate-900">{exp.title}</p>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
-                                {exp.vendorName || '—'}
-                              </p>
-                            </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <p className="font-semibold text-slate-900">{exp.title}</p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {exp.vendorName || '—'}
+                            </p>
+                          </td>
 
-                            <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${catCls}`}
+                          <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                            <span className="inline-flex items-center rounded-md border border-slate-200/90 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {tEnum('expenseCategory', exp.category)}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                            <PlatformBadge platform={exp.platform} />
+                          </td>
+
+                          <td className="px-4 py-3.5 align-top font-medium text-slate-600 whitespace-nowrap">
+                            {tEnum('paymentMode', exp.paymentMode)}
+                          </td>
+
+                          <td className="px-4 py-3.5 align-top text-right font-medium text-slate-600 whitespace-nowrap">
+                            {fmtINR(exp.gstInputCredit || 0)}
+                          </td>
+
+                          <td className="px-4 py-3.5 align-top text-right text-sm font-bold text-slate-900 whitespace-nowrap">
+                            {fmtINR(exp.amount)}
+                          </td>
+
+                          <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingExpense(exp);
+                                  setExpensePreset(null);
+                                  setExpenseModalOpen(true);
+                                }}
+                                title={t('common.edit')}
+                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
                               >
-                                {tEnum('expenseCategory', exp.category)}
-                              </span>
-                            </td>
-
-                            <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                              <PlatformBadge platform={exp.platform} />
-                            </td>
-
-                            <td className="px-4 py-3.5 align-top font-medium text-slate-600 whitespace-nowrap">
-                              {tEnum('paymentMode', exp.paymentMode)}
-                            </td>
-
-                            <td className="px-4 py-3.5 align-top text-right font-medium text-slate-600 whitespace-nowrap">
-                              {fmtINR(exp.gstInputCredit || 0)}
-                            </td>
-
-                            <td className="px-4 py-3.5 align-top text-right text-sm font-bold text-slate-900 whitespace-nowrap">
-                              {fmtINR(exp.amount)}
-                            </td>
-
-                            <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingExpense(exp);
-                                    setExpensePreset(null);
-                                    setExpenseModalOpen(true);
-                                  }}
-                                  title={t('common.edit')}
-                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteExpense(exp)}
-                                  title={t('common.delete')}
-                                  className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteExpense(exp)}
+                                title={t('common.delete')}
+                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -779,59 +790,56 @@ export default function ExpensesPage() {
 
               {/* Mobile Cards */}
               <div className="space-y-3 md:hidden">
-                {expenses.map((exp) => {
-                  const catCls = CATEGORY_BADGE_MAP[exp.category] || CATEGORY_BADGE_MAP.Other;
-                  return (
-                    <div
-                      key={exp._id}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-sm text-slate-900">{exp.title}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {fmtDate(exp.expenseDate)}
-                            {exp.invoiceNumber ? ` • #${exp.invoiceNumber}` : ''}
-                          </p>
-                        </div>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums shrink-0">
-                          {fmtINR(exp.amount)}
+                {expenses.map((exp) => (
+                  <div
+                    key={exp._id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-slate-900">{exp.title}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {fmtDate(exp.expenseDate)}
+                          {exp.invoiceNumber ? ` • #${exp.invoiceNumber}` : ''}
                         </p>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${catCls}`}>
-                          {tEnum('expenseCategory', exp.category)}
-                        </span>
-                        <PlatformBadge platform={exp.platform} />
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-600">
-                          {tEnum('paymentMode', exp.paymentMode)}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-end gap-2 border-t border-slate-100 pt-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingExpense(exp);
-                            setExpensePreset(null);
-                            setExpenseModalOpen(true);
-                          }}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
-                        >
-                          {t('common.edit')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExpense(exp)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
-                        >
-                          {t('common.delete')}
-                        </button>
-                      </div>
+                      <p className="text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                        {fmtINR(exp.amount)}
+                      </p>
                     </div>
-                  );
-                })}
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="rounded-md border border-slate-200/90 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700">
+                        {tEnum('expenseCategory', exp.category)}
+                      </span>
+                      <PlatformBadge platform={exp.platform} />
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-600">
+                        {tEnum('paymentMode', exp.paymentMode)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-end gap-2 border-t border-slate-100 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingExpense(exp);
+                          setExpensePreset(null);
+                          setExpenseModalOpen(true);
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                      >
+                        {t('common.edit')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExpense(exp)}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-rose-600 hover:border-rose-200 hover:bg-rose-50"
+                      >
+                        {t('common.delete')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </>
           )}
@@ -845,7 +853,7 @@ export default function ExpensesPage() {
           <div>
             {filteredSettlements.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600">
                   <Landmark className="h-6 w-6" />
                 </div>
                 <h3 className="mt-4 text-base font-bold text-slate-900">
@@ -866,7 +874,7 @@ export default function ExpensesPage() {
                 </button>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
                 <div className="border-b border-slate-100 px-5 py-4">
                   <h3 className="text-[15px] font-bold text-slate-900">
                     {t('expenses.recentPayoutsTitle')}
@@ -876,7 +884,7 @@ export default function ExpensesPage() {
 
                 <div className="hidden md:block overflow-x-auto">
                   <table className="min-w-full divide-y divide-slate-100 text-xs">
-                    <thead className="bg-slate-50/70 text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-5 py-3">
                           <span className="inline-flex items-center gap-1">
@@ -921,12 +929,12 @@ export default function ExpensesPage() {
 
                             <td className="px-4 py-3.5 whitespace-nowrap">
                               {linkedCount > 0 ? (
-                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                                   {linkedCount}{' '}
                                   {linkedCount === 1 ? t('common.order') : t('common.orders')}
                                 </span>
                               ) : (
-                                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                                   {t('expenses.lumpSumBadge')}
                                 </span>
                               )}
@@ -1121,6 +1129,16 @@ export default function ExpensesPage() {
         initialPreselect={settlementPreselect}
         onClose={() => setSettlementModalOpen(false)}
         onSave={handleCreateSettlement}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel}
+        loading={confirmLoading}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setConfirmState(null)}
       />
     </div>
   );

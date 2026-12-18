@@ -780,10 +780,14 @@ router.post('/:id/lots', async (req, res, next) => {
       for (const row of req.body.colorSizes) {
         const color = String(row?.color || '').trim();
         if (!color || !row?.sizes || typeof row.sizes !== 'object') continue;
+        const rowCost =
+          row.costPrice !== undefined && row.costPrice !== ''
+            ? Math.max(0, Number(row.costPrice) || 0)
+            : lotCost;
         for (const [rawSize, rawQty] of Object.entries(row.sizes)) {
           const size = String(rawSize || '').trim();
           const qty = Math.max(0, Number(rawQty) || 0);
-          if (size && qty > 0) incomingRows.push({ color, size, qty });
+          if (size && qty > 0) incomingRows.push({ color, size, qty, rowCost });
         }
       }
     } else if (Array.isArray(req.body.variants)) {
@@ -791,7 +795,11 @@ router.post('/:id/lots', async (req, res, next) => {
         const color = String(v.color || '').trim();
         const size = String(v.size || '').trim();
         const qty = Math.max(0, Number(v.stock ?? v.qty) || 0);
-        if (color && size && qty > 0) incomingRows.push({ color, size, qty });
+        const rowCost =
+          v.costPrice !== undefined && v.costPrice !== ''
+            ? Math.max(0, Number(v.costPrice) || 0)
+            : lotCost;
+        if (color && size && qty > 0) incomingRows.push({ color, size, qty, rowCost });
       }
     }
 
@@ -808,6 +816,7 @@ router.post('/:id/lots', async (req, res, next) => {
       (supplierName ? `Manufacturer Lot (${supplierName})` : 'Manufacturer Lot Inward');
 
     for (const row of incomingRows) {
+      const effectiveCost = row.rowCost !== undefined ? row.rowCost : lotCost;
       let variant = product.variants.find(
         (v) =>
           String(v.color || '').trim().toLowerCase() === row.color.toLowerCase() &&
@@ -817,7 +826,7 @@ router.post('/:id/lots', async (req, res, next) => {
       if (!variant) {
         const sku = generateInternalSku(product.title, row.color, row.size, usedSkus);
         const fallbackCost =
-          lotCost !== null ? lotCost : Number(product.variants[0]?.costPrice) || 0;
+          effectiveCost !== null ? effectiveCost : Number(product.variants[0]?.costPrice) || 0;
         const defaultThreshold = Number(product.variants[0]?.lowStockThreshold ?? 5);
         product.variants.push({
           sku,
@@ -831,9 +840,9 @@ router.post('/:id/lots', async (req, res, next) => {
       } else {
         const prevStock = Number(variant.stock) || 0;
         const nextStock = prevStock + row.qty;
-        if (lotCost !== null && nextStock > 0) {
+        if (effectiveCost !== null && nextStock > 0) {
           variant.costPrice = round2(
-            (prevStock * (Number(variant.costPrice) || 0) + row.qty * lotCost) / nextStock
+            (prevStock * (Number(variant.costPrice) || 0) + row.qty * effectiveCost) / nextStock
           );
         }
         variant.stock = nextStock;
@@ -850,7 +859,7 @@ router.post('/:id/lots', async (req, res, next) => {
         changeType: 'Manufacturer Inward',
         delta: row.qty,
         balanceAfter: Number(variant.stock) || 0,
-        unitCost: lotCost !== null ? lotCost : Number(variant.costPrice) || 0,
+        unitCost: effectiveCost !== null ? effectiveCost : Number(variant.costPrice) || 0,
         sizeBreakdown: `${variant.size}: +${row.qty}`,
         note: lotNote,
       });
@@ -1146,6 +1155,11 @@ router.delete('/:id', async (req, res, next) => {
     if (!deleted) {
       return res.status(404).json({ error: 'Product not found.' });
     }
+    await ReturnHold.deleteMany({
+      product: deleted._id,
+      user: req.user._id,
+      status: { $in: ['Pending QC', 'Needs Wash'] },
+    });
     return res.json({ ok: true, id: String(deleted._id) });
   } catch (err) {
     return next(err);

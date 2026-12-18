@@ -2,6 +2,7 @@ const express = require('express');
 const User = require('../models/User');
 const brand = require('../config/brand');
 const { seedDemoWorkspace } = require('../utils/seedDemoData');
+const { clearUserWorkspaceData } = require('../utils/clearUserWorkspaceData');
 const { protect, signToken, DEMO_RESTRICTED_MSG } = require('../middleware/auth');
 
 const router = express.Router();
@@ -187,6 +188,48 @@ router.put('/change-password', protect, async (req, res, next) => {
     userDoc.password = newPassword;
     await userDoc.save();
     return res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/auth/reset-workspace
+ * Clears all products, packaging, recipes, stock movements, orders, return QC holds,
+ * expenses, and settlements for the authenticated seller while preserving their User account.
+ */
+router.post('/reset-workspace', protect, async (req, res, next) => {
+  try {
+    if (req.user.isDemo) {
+      return res.status(403).json({ error: DEMO_RESTRICTED_MSG });
+    }
+
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const confirmation = String(req.body.confirmation || '').trim().toUpperCase();
+
+    if (!password) {
+      return res.status(400).json({ error: 'Account password is required to confirm reset.' });
+    }
+    if (confirmation !== 'RESET') {
+      return res.status(400).json({ error: 'Type RESET in the confirmation box to proceed.' });
+    }
+
+    const userDoc = await User.findById(req.user._id);
+    if (!userDoc) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const isMatch = await userDoc.comparePassword(password);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Password is incorrect.' });
+    }
+
+    const deleted = await clearUserWorkspaceData(userDoc._id);
+    return res.json({
+      ok: true,
+      message: 'All workspace business data cleared. Your seller account was preserved.',
+      deleted,
+    });
   } catch (err) {
     return next(err);
   }

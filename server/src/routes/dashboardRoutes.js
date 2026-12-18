@@ -167,9 +167,12 @@ router.get('/overview', async (req, res, next) => {
       const isReturn =
         o.status === 'RTO (Courier Return)' || o.status === 'Customer Return';
       const isDispatchOutflow = o.entryMode !== 'daily-return' && o.status !== 'Pending';
+      const countsAsActiveSale = !isReturn && o.entryMode !== 'daily-return';
 
-      totalRevenue = round2(totalRevenue + sellingPrice);
-      totalGstCollected = round2(totalGstCollected + gstAmt);
+      if (countsAsActiveSale) {
+        totalRevenue = round2(totalRevenue + sellingPrice);
+        totalGstCollected = round2(totalGstCollected + gstAmt);
+      }
 
       if (isDispatchOutflow) {
         dispatchedGarmentCost = round2(dispatchedGarmentCost + prodCost);
@@ -208,7 +211,9 @@ router.get('/overview', async (req, res, next) => {
         dayEntry.dispatchedUnits += itemQty;
         dayEntry.stockOutCost = round2(dayEntry.stockOutCost + prodCost + packCost);
       }
-      dayEntry.revenue = round2(dayEntry.revenue + sellingPrice);
+      if (countsAsActiveSale) {
+        dayEntry.revenue = round2(dayEntry.revenue + sellingPrice);
+      }
     }
 
     // Restocked return cost (only Restocked ReturnHold entries offset dispatched garment cost)
@@ -378,6 +383,37 @@ router.get('/overview', async (req, res, next) => {
       };
     });
 
+    const defaultBufPackCost = Number(
+      req.user.defaultBufferSettings?.packagingCostPerOrder ?? 7.5
+    );
+    const stockedPolybags = packagingItems.filter(
+      (pkg) => pkg.category === 'Platform Polybag' && (Number(pkg.currentStock) || 0) > 0
+    );
+    const pickBestPolybag = (list) =>
+      list.reduce(
+        (best, item) =>
+          !best || (Number(item.currentStock) || 0) > (Number(best.currentStock) || 0)
+            ? item
+            : best,
+        null
+      );
+    const platformPackagingCost = {};
+    for (const plat of platforms) {
+      const platRecipes = recipes.filter((r) => r.platform === plat);
+      const chosenRecipe = platRecipes.find((r) => r.isDefaultForPlatform) || platRecipes[0];
+      if (chosenRecipe) {
+        platformPackagingCost[plat] = chosenRecipe.totalPackagingCostPerOrder;
+      } else {
+        const platPolybag =
+          pickBestPolybag(stockedPolybags.filter((p) => p.platform === plat)) ||
+          pickBestPolybag(stockedPolybags.filter((p) => p.platform === 'All')) ||
+          pickBestPolybag(stockedPolybags);
+        platformPackagingCost[plat] = platPolybag
+          ? round2(Number(platPolybag.costPerUnit) || 0)
+          : defaultBufPackCost;
+      }
+    }
+
     let pendingQcQty = 0;
     let washHoldQty = 0;
     for (const h of activeHolds || []) {
@@ -435,11 +471,12 @@ router.get('/overview', async (req, res, next) => {
       recentMovements,
       calculatorDefaults: {
         defaultBufferSettings: req.user.defaultBufferSettings || {
-          packagingCostPerOrder: 12,
-          returnBufferPct: 15,
+          packagingCostPerOrder: 7.5,
+          returnBufferPct: 12,
           targetMarginPct: 20,
         },
         recipes,
+        platformPackagingCost,
         products: products.map((p) => ({
           _id: p._id,
           title: p.title,

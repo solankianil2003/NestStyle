@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  Calculator,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -10,7 +11,7 @@ import {
   Loader2,
   Save,
   Sliders,
-  Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -20,6 +21,7 @@ import brand from '../config/brand';
 import PlatformBadge from '../components/ui/PlatformBadge';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 import InfoTooltip from '../components/ui/InfoTooltip';
+import { evaluateListingEconomics, solveRecommendedPrice } from '../lib/listingEconomics';
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -62,10 +64,6 @@ const GST_STATE_CODES = {
   38: 'Ladakh',
 };
 
-function round2(n) {
-  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
-}
-
 export default function SettingsPage() {
   const { user, updateProfile } = useAuth();
   const { showSuccess, showError } = useToast();
@@ -92,6 +90,11 @@ export default function SettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
 
+  const [resetForm, setResetForm] = useState({ password: '', confirmation: '' });
+  const [showResetPw, setShowResetPw] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState('');
+
   useEffect(() => {
     if (!user) return;
     setForm({
@@ -99,8 +102,8 @@ export default function SettingsPage() {
       businessName: user.businessName || brand.defaultBusinessName,
       brandName: user.brandName || brand.defaultBrandName,
       gstNumber: user.gstNumber || '',
-      packagingCostPerOrder: user.defaultBufferSettings?.packagingCostPerOrder ?? 12,
-      returnBufferPct: user.defaultBufferSettings?.returnBufferPct ?? 15,
+      packagingCostPerOrder: user.defaultBufferSettings?.packagingCostPerOrder ?? 7.5,
+      returnBufferPct: user.defaultBufferSettings?.returnBufferPct ?? 12,
       targetMarginPct: user.defaultBufferSettings?.targetMarginPct ?? 20,
     });
   }, [user]);
@@ -197,6 +200,42 @@ export default function SettingsPage() {
     }
   };
 
+  const handleResetWorkspace = async (e) => {
+    e.preventDefault();
+    setResetError('');
+
+    if (user?.isDemo) {
+      setResetError(t('settings.errDemoReset'));
+      return;
+    }
+    if (!resetForm.password) {
+      setResetError(t('settings.errResetPwReq'));
+      return;
+    }
+    if (resetForm.confirmation.trim().toUpperCase() !== 'RESET') {
+      setResetError(t('settings.errResetConfirm'));
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const { data } = await api.post('/api/auth/reset-workspace', {
+        password: resetForm.password,
+        confirmation: resetForm.confirmation.trim().toUpperCase(),
+      });
+      setResetForm({ password: '', confirmation: '' });
+      showSuccess(
+        t('settings.toastResetDone', { count: data?.deleted?.totalDeleted ?? 0 })
+      );
+    } catch (err) {
+      const msg = extractApiError(err, t('settings.resetFailed'));
+      setResetError(msg);
+      showError(msg);
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const normalizedGst = form.gstNumber.trim().toUpperCase();
   const isValidGst = Boolean(normalizedGst && GSTIN_REGEX.test(normalizedGst));
   const gstStateCode = isValidGst ? normalizedGst.slice(0, 2) : '';
@@ -207,18 +246,46 @@ export default function SettingsPage() {
 
   const sampleBaseCost = 170;
   const pCost = Math.max(0, Number(form.packagingCostPerOrder) || 0);
-  const retBufRate = Math.max(0, Math.min(100, Number(form.returnBufferPct) || 0));
-  const marginRate = Math.max(0, Math.min(80, Number(form.targetMarginPct) || 0));
+  const retBufRate = Math.max(0, Math.min(60, Number(form.returnBufferPct) || 0));
+  const marginRate = Math.max(0, Math.min(65, Number(form.targetMarginPct) || 0));
   const gstRate = 5;
+  const sampleDtoPct = 8;
+  const sampleReverseReturnFee = 155;
+  const sampleForwardShipFee = 61;
 
-  const baseUnitCost = round2(sampleBaseCost + pCost);
-  const returnBufferReserve = round2(baseUnitCost * (retBufRate / 100));
-  const requiredNetRevenue = round2(baseUnitCost + returnBufferReserve);
-  const gstShareOfListing = gstRate / (100 + gstRate);
-  const safeDenom = Math.max(0.08, 1 - gstShareOfListing - marginRate / 100);
-  const recommendedPrice = Math.ceil(requiredNetRevenue / safeDenom);
-  const gstOutput = round2(recommendedPrice * gstShareOfListing);
-  const netProfitPerOrder = round2(recommendedPrice - gstOutput - baseUnitCost);
+  const { recommendedPrice } = solveRecommendedPrice({
+    wCost: sampleBaseCost,
+    tagCost: 0,
+    packCost: pCost,
+    gstRate,
+    commRate: 0,
+    closingFee: 0,
+    forwardShipFee: sampleForwardShipFee,
+    shipDeductedFromSeller: false,
+    rtoPct: retBufRate,
+    dtoPct: sampleDtoPct,
+    reverseReturnFee: sampleReverseReturnFee,
+    targetMarginPct: marginRate,
+  });
+
+  const simEval = evaluateListingEconomics({
+    sellingPrice: recommendedPrice,
+    wCost: sampleBaseCost,
+    tagCost: 0,
+    packCost: pCost,
+    gstRate,
+    commRate: 0,
+    closingFee: 0,
+    forwardShipFee: sampleForwardShipFee,
+    shipDeductedFromSeller: false,
+    rtoPct: retBufRate,
+    dtoPct: sampleDtoPct,
+    reverseReturnFee: sampleReverseReturnFee,
+  });
+
+  const returnBufferReserve = simEval.avgReturnLossPerOrder;
+  const gstOutput = simEval.gstDeduction;
+  const netProfitPerOrder = simEval.trueProfitPerOrder;
 
   const displayBusiness = form.businessName.trim() || brand.defaultBusinessName;
   const displayBrand = form.brandName.trim() || brand.defaultBrandName;
@@ -508,7 +575,7 @@ export default function SettingsPage() {
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                   <Globe className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -519,7 +586,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
                 {t('settings.activeLangBadge', { lang: currentLanguage.nativeLabel })}
               </span>
             </div>
@@ -535,7 +602,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {languages.map((item) => {
+              {(languages || []).map((item) => {
                 const selected = item.code === lang;
                 return (
                   <button
@@ -544,7 +611,7 @@ export default function SettingsPage() {
                     onClick={() => setLang(item.code)}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       selected
-                        ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -704,6 +771,101 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
+
+          {/* Card 4: Reset Workspace Business Data (Account Preserved) */}
+          <form
+            onSubmit={handleResetWorkspace}
+            className="rounded-2xl border border-rose-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rose-100 pb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600">
+                  <Trash2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {t('settings.resetTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-500">{t('settings.resetSub')}</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
+                {t('settings.resetBadge')}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-rose-200/70 bg-rose-50/60 px-4 py-3 text-xs font-medium text-rose-800">
+              {t('settings.resetWarning', { id: user?.id || user?._id || '—' })}
+            </div>
+
+            {resetError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+                {resetError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reset-pw" className="block text-xs font-semibold text-slate-700">
+                  {t('settings.resetPasswordLabel')}
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="reset-pw"
+                    type={showResetPw ? 'text' : 'password'}
+                    disabled={Boolean(user?.isDemo)}
+                    value={resetForm.password}
+                    onChange={(e) =>
+                      setResetForm((prev) => ({ ...prev, password: e.target.value }))
+                    }
+                    placeholder={t('settings.currentPwPlaceholder')}
+                    className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(user?.isDemo)}
+                    onClick={() => setShowResetPw((p) => !p)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
+                    aria-label={showResetPw ? t('auth.hidePassword') : t('auth.showPassword')}
+                  >
+                    {showResetPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="reset-confirm" className="block text-xs font-semibold text-slate-700">
+                  {t('settings.resetConfirmLabel')}
+                </label>
+                <input
+                  id="reset-confirm"
+                  type="text"
+                  disabled={Boolean(user?.isDemo)}
+                  value={resetForm.confirmation}
+                  onChange={(e) =>
+                    setResetForm((prev) => ({ ...prev, confirmation: e.target.value }))
+                  }
+                  placeholder={t('settings.resetConfirmPlaceholder')}
+                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm uppercase text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-rose-100 pt-4">
+              <button
+                type="submit"
+                disabled={resetting || Boolean(user?.isDemo)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50 transition-colors"
+              >
+                {resetting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+                {resetting ? t('settings.resetting') : t('settings.resetBtn')}
+              </button>
+            </div>
+          </form>
         </div>
 
         {/* Right Column (4 Cols): Live Preview + Simulation */}
@@ -745,10 +907,10 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white text-emerald-600">
-                <Sparkles className="h-4 w-4" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                <Calculator className="h-4 w-4" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -785,7 +947,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="border-t border-emerald-200 pt-4 space-y-2 tabular-nums">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2 tabular-nums">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-600">
                   {t('settings.recommendedPrice')}
@@ -793,7 +955,7 @@ export default function SettingsPage() {
                 <span className="text-lg font-extrabold text-slate-900">₹{recommendedPrice}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-800">
+                <span className="text-xs font-bold text-slate-700">
                   {t('settings.netProfitOrder')}
                 </span>
                 <span className="text-sm font-bold text-emerald-700">

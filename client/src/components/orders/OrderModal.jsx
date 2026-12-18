@@ -92,6 +92,7 @@ export default function OrderModal({
   initialMode = 'dispatch',
   products = [],
   recipes = [],
+  packagingItems = [],
   onClose,
   onSaveDispatch,
   onSaveReturn,
@@ -125,10 +126,32 @@ export default function OrderModal({
     [recipes, platform]
   );
 
+  const platformPolybags = useMemo(() => {
+    const polybags = (packagingItems || []).filter(
+      (it) => it.category === 'Platform Polybag'
+    );
+    return [...polybags].sort((a, b) => {
+      const aExact = a.platform === platform ? 0 : a.platform === 'All' ? 1 : 2;
+      const bExact = b.platform === platform ? 0 : b.platform === 'All' ? 1 : 2;
+      if (aExact !== bExact) return aExact - bExact;
+      return (Number(b.currentStock) || 0) - (Number(a.currentStock) || 0);
+    });
+  }, [packagingItems, platform]);
+
   const pickDefaultRecipeId = (targetPlat) => {
     const platList = recipes.filter((r) => r.platform === targetPlat);
     const chosen = platList.find((r) => r.isDefaultForPlatform) || platList[0];
-    return chosen ? chosen._id : 'none';
+    if (chosen) return chosen._id;
+
+    // Auto-fallback: if no Packing Kit exists, auto-select stocked Polybag for 1 pc/order deduction
+    const polybags = (packagingItems || []).filter(
+      (it) => it.category === 'Platform Polybag' && (Number(it.currentStock) || 0) > 0
+    );
+    const preferredBag =
+      polybags.find((it) => it.platform === targetPlat) ||
+      polybags.find((it) => it.platform === 'All') ||
+      polybags[0];
+    return preferredBag ? `pkg:${preferredBag._id}` : 'none';
   };
 
   useEffect(() => {
@@ -173,15 +196,27 @@ export default function OrderModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialMode]);
 
+  const activePolybag =
+    typeof selectedRecipeId === 'string' && selectedRecipeId.startsWith('pkg:')
+      ? packagingItems.find((it) => it._id === selectedRecipeId.slice(4)) || null
+      : null;
+
   const activeRecipe =
-    selectedRecipeId && selectedRecipeId !== 'none'
+    selectedRecipeId && selectedRecipeId !== 'none' && !activePolybag
       ? recipes.find((r) => r._id === selectedRecipeId) || null
       : null;
-  const packCostPerOrder = Number(activeRecipe?.totalPackagingCostPerOrder) || 0;
+
+  const packCostPerOrder = activePolybag
+    ? Number(activePolybag.costPerUnit) || 0
+    : Number(activeRecipe?.totalPackagingCostPerOrder) || 0;
 
   const defaultPlatRecipe =
     platformRecipes.find((r) => r.isDefaultForPlatform) || platformRecipes[0] || null;
-  const defaultPackCostPerUnit = Number(defaultPlatRecipe?.totalPackagingCostPerOrder) || 0;
+  const fallbackPlatBag =
+    platformPolybags.find((it) => (Number(it.currentStock) || 0) > 0) || null;
+  const defaultPackCostPerUnit = defaultPlatRecipe
+    ? Number(defaultPlatRecipe.totalPackagingCostPerOrder) || 0
+    : Number(fallbackPlatBag?.costPerUnit) || 0;
 
   const dispatchSummary = useMemo(() => {
     let totalUnits = 0;
@@ -196,6 +231,8 @@ export default function OrderModal({
       const payoutUnit = Math.max(0, Number(block.payoutPerUnit) || 0);
       const gstPct = Number(prod?.gstPct ?? 5);
 
+      const tagCost = Number(prod?.extraTagPackingCost) || 0;
+
       for (const v of variants) {
         const qty = Math.max(0, Number(block.sizeQtys?.[v._id]) || 0);
         if (qty <= 0) continue;
@@ -203,7 +240,7 @@ export default function OrderModal({
           hasStockShortage = true;
         }
         totalUnits += qty;
-        garmentCost = round2(garmentCost + qty * (Number(v.costPrice) || 0));
+        garmentCost = round2(garmentCost + qty * ((Number(v.costPrice) || 0) + tagCost));
         if (payoutUnit > 0) {
           const lineSettle = round2(qty * payoutUnit);
           expectedSettlement = round2(expectedSettlement + lineSettle);
@@ -241,11 +278,12 @@ export default function OrderModal({
       const prod = productMap.get(row.productId);
       const v = prod?.variants?.find((x) => x._id === row.variantId);
       const retQty = Math.max(0, Number(row.qty) || 0);
+      const unitLossCost = (Number(v?.costPrice) || 0) + (Number(prod?.extraTagPackingCost) || 0);
       totalReturned += retQty;
 
       if (row.initialCondition === 'Damaged') {
         damagedQty += retQty;
-        garmentLoss = round2(garmentLoss + retQty * (Number(v?.costPrice) || 0));
+        garmentLoss = round2(garmentLoss + retQty * unitLossCost);
       } else if (row.initialCondition === 'Needs Wash') {
         washQty += retQty;
       } else {
@@ -622,6 +660,11 @@ export default function OrderModal({
                         })}
                       </option>
                     ))}
+                    {platformPolybags.map((bag) => (
+                      <option key={`pkg:${bag._id}`} value={`pkg:${bag._id}`}>
+                        {bag.name} (₹{Number(bag.costPerUnit || 0).toFixed(2)}/pc • {bag.currentStock} {tEnum('unit', bag.unit)})
+                      </option>
+                    ))}
                     <option value="none">{t('modals.order.noKitOption')}</option>
                   </select>
                 </div>
@@ -840,9 +883,11 @@ export default function OrderModal({
                     </strong>{' '}
                     •{' '}
                     <strong className="text-slate-900">
-                      {activeRecipe
-                        ? t('modals.order.kitsCount', { count: dispatchSummary.totalUnits })
-                        : t('modals.order.noKitsCount')}
+                      {activePolybag
+                        ? `${dispatchSummary.totalUnits} ${activePolybag.name}`
+                        : activeRecipe
+                          ? t('modals.order.kitsCount', { count: dispatchSummary.totalUnits })
+                          : t('modals.order.noKitsCount')}
                     </strong>{' '}
                     ({fmtINR(dispatchSummary.totalPackCost)})
                   </div>

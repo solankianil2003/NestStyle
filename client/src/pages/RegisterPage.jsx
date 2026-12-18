@@ -101,7 +101,7 @@ export default function RegisterPage() {
         />
 
         <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-600/30 font-extrabold text-lg">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white ring-1 ring-emerald-400/30 font-extrabold text-lg">
             {brand.appName.charAt(0).toUpperCase()}
           </div>
           <div>

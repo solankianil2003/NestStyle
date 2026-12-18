@@ -106,7 +106,7 @@ function makeColorRow(color = 'Black', sizesObj = {}, colorCost = '') {
 export default function ProductModal({
   isOpen,
   initialProduct,
-  defaultExtraCost = 12,
+  defaultExtraCost = 0,
   onClose,
   onSave,
 }) {

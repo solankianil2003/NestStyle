@@ -17,6 +17,117 @@ function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+async function resolvePackagingConsumption(userId, platform, packingRecipeId, unitMultiplier = 1) {
+  const consumedPackaging = [];
+  let packagingCostTotal = 0;
+  let resolvedRecipeId = null;
+
+  if (packingRecipeId === 'none') {
+    return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
+  }
+
+  // Direct polybag / packaging item reference: "pkg:<objectId>"
+  if (typeof packingRecipeId === 'string' && packingRecipeId.startsWith('pkg:')) {
+    const pkgId = packingRecipeId.slice(4);
+    if (mongoose.isValidObjectId(pkgId)) {
+      const pkg = await PackagingItem.findOne({ _id: pkgId, user: userId });
+      if (pkg) {
+        const qty = round2(unitMultiplier);
+        const unitCost = Number(pkg.costPerUnit) || 0;
+        packagingCostTotal = round2(qty * unitCost);
+        consumedPackaging.push({
+          packagingItem: pkg._id,
+          name: pkg.name,
+          quantity: qty,
+          unitCostAtSale: unitCost,
+        });
+      }
+    }
+    return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
+  }
+
+  let recipe = null;
+  if (mongoose.isValidObjectId(packingRecipeId)) {
+    recipe = await PackingRecipe.findOne({
+      _id: packingRecipeId,
+      user: userId,
+    }).populate('items.packagingItem');
+  } else if (!packingRecipeId) {
+    recipe = await PackingRecipe.findOne({
+      user: userId,
+      platform,
+      isDefaultForPlatform: true,
+    }).populate('items.packagingItem');
+    if (!recipe) {
+      recipe = await PackingRecipe.findOne({ user: userId, platform })
+        .sort({ createdAt: -1 })
+        .populate('items.packagingItem');
+    }
+  }
+
+  if (recipe) {
+    resolvedRecipeId = recipe._id;
+    for (const entry of recipe.items || []) {
+      const pkg = entry.packagingItem;
+      if (!pkg) continue;
+      const perOrderQty = Number(entry.quantityPerOrder) || 0;
+      if (perOrderQty <= 0) continue;
+      const totalPkgQty = round2(unitMultiplier * perOrderQty);
+      const unitCost = Number(pkg.costPerUnit) || 0;
+      packagingCostTotal = round2(packagingCostTotal + totalPkgQty * unitCost);
+      consumedPackaging.push({
+        packagingItem: pkg._id,
+        name: pkg.name,
+        quantity: totalPkgQty,
+        unitCostAtSale: unitCost,
+      });
+    }
+    return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
+  }
+
+  // Fallback when no PackingRecipe exists for this platform:
+  // Automatically deduct 1 stocked Platform Polybag per unit/order if seller has one in stock.
+  if (!packingRecipeId) {
+    let polybag = await PackagingItem.findOne({
+      user: userId,
+      category: 'Platform Polybag',
+      platform,
+      currentStock: { $gt: 0 },
+    }).sort({ currentStock: -1 });
+
+    if (!polybag) {
+      polybag = await PackagingItem.findOne({
+        user: userId,
+        category: 'Platform Polybag',
+        platform: 'All',
+        currentStock: { $gt: 0 },
+      }).sort({ currentStock: -1 });
+    }
+
+    if (!polybag) {
+      polybag = await PackagingItem.findOne({
+        user: userId,
+        category: 'Platform Polybag',
+        currentStock: { $gt: 0 },
+      }).sort({ currentStock: -1 });
+    }
+
+    if (polybag) {
+      const totalPkgQty = round2(unitMultiplier);
+      const unitCost = Number(polybag.costPerUnit) || 0;
+      packagingCostTotal = round2(totalPkgQty * unitCost);
+      consumedPackaging.push({
+        packagingItem: polybag._id,
+        name: polybag.name,
+        quantity: totalPkgQty,
+        unitCostAtSale: unitCost,
+      });
+    }
+  }
+
+  return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
+}
+
 const PREFIX_MAP = {
   Meesho: 'MEE',
   Flipkart: 'FLK',
@@ -489,7 +600,9 @@ router.post('/daily-dispatch', async (req, res, next) => {
         return res.status(400).json({ error: 'Dispatch quantity must be at least 1.' });
       }
 
-      const unitCostAtSale = Number(variant.costPrice) || 0;
+      const unitCostAtSale = round2(
+        (Number(variant.costPrice) || 0) + (Number(prod.extraTagPackingCost) || 0)
+      );
       const payoutPerUnit = Math.max(0, Number(row.expectedPayoutPerUnit) || 0);
       const itemGstPct =
         row.gstPct !== undefined && row.gstPct !== ''
@@ -519,50 +632,17 @@ router.post('/daily-dispatch', async (req, res, next) => {
       });
     }
 
-    // Resolve Packing Recipe (skip if explicitly 'none')
-    let resolvedRecipeId = null;
-    const consumedPackaging = [];
-    let packagingCostTotal = 0;
-
-    if (req.body.packingRecipeId !== 'none') {
-      let recipe = null;
-      if (mongoose.isValidObjectId(req.body.packingRecipeId)) {
-        recipe = await PackingRecipe.findOne({
-          _id: req.body.packingRecipeId,
-          user: req.user._id,
-        }).populate('items.packagingItem');
-      } else if (!req.body.packingRecipeId) {
-        recipe = await PackingRecipe.findOne({
-          user: req.user._id,
-          platform,
-          isDefaultForPlatform: true,
-        }).populate('items.packagingItem');
-        if (!recipe) {
-          recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
-            .sort({ createdAt: -1 })
-            .populate('items.packagingItem');
-        }
-      }
-
-      if (recipe) {
-        resolvedRecipeId = recipe._id;
-        for (const entry of recipe.items || []) {
-          const pkg = entry.packagingItem;
-          if (!pkg) continue;
-          const perOrderQty = Number(entry.quantityPerOrder) || 0;
-          if (perOrderQty <= 0) continue;
-          const totalPkgQty = round2(totalUnits * perOrderQty);
-          const unitCost = Number(pkg.costPerUnit) || 0;
-          packagingCostTotal = round2(packagingCostTotal + totalPkgQty * unitCost);
-          consumedPackaging.push({
-            packagingItem: pkg._id,
-            name: pkg.name,
-            quantity: totalPkgQty,
-            unitCostAtSale: unitCost,
-          });
-        }
-      }
-    }
+    // Resolve Packing Recipe OR stocked Platform Polybag fallback (skip if explicitly 'none')
+    const {
+      resolvedRecipeId,
+      consumedPackaging,
+      packagingCostTotal,
+    } = await resolvePackagingConsumption(
+      req.user._id,
+      platform,
+      req.body.packingRecipeId,
+      totalUnits
+    );
 
     const orderDate = req.body.orderDate ? new Date(req.body.orderDate) : new Date();
     const batchRef = await generateBatchRef(req.user._id, platform, orderDate, 'dispatch');
@@ -688,7 +768,9 @@ router.post('/daily-return', async (req, res, next) => {
         return res.status(400).json({ error: 'Returned quantity must be at least 1.' });
       }
 
-      const unitCost = Number(variant.costPrice) || 0;
+      const unitCost = round2(
+        (Number(variant.costPrice) || 0) + (Number(prod.extraTagPackingCost) || 0)
+      );
       totalReturnedUnits += qty;
       productCostTotal = round2(productCostTotal + qty * unitCost);
 
@@ -811,38 +893,17 @@ router.post('/daily-return', async (req, res, next) => {
       });
     }
 
-    // Calculate sunk packaging cost from platform's default PackingRecipe
-    let recipe = await PackingRecipe.findOne({
-      user: req.user._id,
+    // Calculate sunk packaging cost from platform's default PackingRecipe or stocked Platform Polybag
+    const {
+      resolvedRecipeId: returnRecipeId,
+      consumedPackaging,
+      packagingCostTotal: sunkPackagingCost,
+    } = await resolvePackagingConsumption(
+      req.user._id,
       platform,
-      isDefaultForPlatform: true,
-    }).populate('items.packagingItem');
-    if (!recipe) {
-      recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
-        .sort({ createdAt: -1 })
-        .populate('items.packagingItem');
-    }
-
-    const consumedPackaging = [];
-    let sunkPackagingCost = 0;
-
-    if (recipe) {
-      for (const entry of recipe.items || []) {
-        const pkg = entry.packagingItem;
-        if (!pkg) continue;
-        const perOrderQty = Number(entry.quantityPerOrder) || 0;
-        if (perOrderQty <= 0) continue;
-        const totalPkgQty = round2(totalReturnedUnits * perOrderQty);
-        const unitCost = Number(pkg.costPerUnit) || 0;
-        sunkPackagingCost = round2(sunkPackagingCost + totalPkgQty * unitCost);
-        consumedPackaging.push({
-          packagingItem: pkg._id,
-          name: pkg.name,
-          quantity: totalPkgQty,
-          unitCostAtSale: unitCost,
-        });
-      }
-    }
+      undefined,
+      totalReturnedUnits
+    );
 
     const totalPenalty = round2(penaltyFeePerUnit * totalReturnedUnits);
     const netProfit = round2(-(garmentLoss + sunkPackagingCost + totalPenalty));
@@ -854,7 +915,7 @@ router.post('/daily-return', async (req, res, next) => {
       platform,
       orderDate: returnDate,
       items: resolvedItems,
-      packingRecipe: recipe?._id || null,
+      packingRecipe: returnRecipeId || null,
       consumedPackaging,
       financials: {
         sellingPrice: 0,
@@ -867,7 +928,7 @@ router.post('/daily-return', async (req, res, next) => {
         netProfit,
       },
       status: normalizedStatus,
-      stockDeducted: true,
+      stockDeducted: false,
       returnRestocked: false,
       returnBreakdown: {
         totalReturnedQty: totalReturnedUnits,
@@ -943,7 +1004,9 @@ router.post('/', async (req, res, next) => {
       if (!Number.isFinite(qty) || qty < 1) {
         return res.status(400).json({ error: 'Order item quantity must be at least 1.' });
       }
-      const unitCostAtSale = Number(variant.costPrice) || 0;
+      const unitCostAtSale = round2(
+        (Number(variant.costPrice) || 0) + (Number(prod.extraTagPackingCost) || 0)
+      );
       productCostTotal = round2(productCostTotal + qty * unitCostAtSale);
 
       resolvedItems.push({
@@ -993,42 +1056,15 @@ router.post('/', async (req, res, next) => {
         resolvedRecipeId = req.body.packingRecipeId;
       }
     } else {
-      let recipe = null;
-      if (mongoose.isValidObjectId(req.body.packingRecipeId)) {
-        recipe = await PackingRecipe.findOne({
-          _id: req.body.packingRecipeId,
-          user: req.user._id,
-        }).populate('items.packagingItem');
-      } else {
-        recipe = await PackingRecipe.findOne({
-          user: req.user._id,
-          platform,
-          isDefaultForPlatform: true,
-        }).populate('items.packagingItem');
-        if (!recipe) {
-          recipe = await PackingRecipe.findOne({ user: req.user._id, platform })
-            .sort({ createdAt: -1 })
-            .populate('items.packagingItem');
-        }
-      }
-
-      if (recipe) {
-        resolvedRecipeId = recipe._id;
-        for (const entry of recipe.items || []) {
-          const pkg = entry.packagingItem;
-          if (!pkg) continue;
-          const qty = Number(entry.quantityPerOrder) || 0;
-          if (qty <= 0) continue;
-          const unitCost = Number(pkg.costPerUnit) || 0;
-          packagingCostTotal = round2(packagingCostTotal + qty * unitCost);
-          consumedPackaging.push({
-            packagingItem: pkg._id,
-            name: pkg.name,
-            quantity: qty,
-            unitCostAtSale: unitCost,
-          });
-        }
-      }
+      const resolvedPkg = await resolvePackagingConsumption(
+        req.user._id,
+        platform,
+        req.body.packingRecipeId,
+        1
+      );
+      resolvedRecipeId = resolvedPkg.resolvedRecipeId;
+      consumedPackaging.push(...resolvedPkg.consumedPackaging);
+      packagingCostTotal = resolvedPkg.packagingCostTotal;
     }
 
     const initialStatus = ['Pending', 'Packed/Dispatched', 'Delivered'].includes(req.body.status)
@@ -1119,6 +1155,16 @@ router.patch('/:id/status', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid order status.' });
     }
 
+    if (
+      order.entryMode === 'daily-return' &&
+      !['RTO (Courier Return)', 'Customer Return'].includes(nextStatus)
+    ) {
+      return res.status(400).json({
+        error:
+          'Daily Return entries cannot be dispatched or cancelled; resolve items in Return QC or delete the return entry.',
+      });
+    }
+
     const fin = order.financials;
     const restockGarment = req.body.restockGarment !== false;
     const returnPenaltyFee = Math.max(0, Number(req.body.returnPenaltyFee) || 0);
@@ -1175,6 +1221,7 @@ router.patch('/:id/status', async (req, res, next) => {
         order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
       order.status = nextStatus;
       fin.returnPenaltyFee = returnPenaltyFee;
+      fin.gstAmount = 0;
 
       const initialCond = ['Pending QC', 'Needs Wash', 'Damaged'].includes(
         req.body.initialCondition
@@ -1203,7 +1250,13 @@ router.patch('/:id/status', async (req, res, next) => {
         fin.netProfit = round2(-((fin.packagingCostTotal || 0) + returnPenaltyFee));
       }
 
-      if (!wasAlreadyReturned && order.items?.length) {
+      if (wasAlreadyReturned) {
+        const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
+        await ReturnHold.updateMany(
+          { order: order._id, user: req.user._id },
+          { $set: { returnType: retType } }
+        );
+      } else if (order.items?.length) {
         const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
         const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
         const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
@@ -1258,18 +1311,31 @@ router.patch('/:id/status', async (req, res, next) => {
     }
     // Case 4: Transition to Cancelled
     else if (nextStatus === 'Cancelled') {
-      if (order.stockDeducted && !order.returnRestocked) {
+      if (order.returnRestocked) {
+        return res.status(400).json({
+          error:
+            'Return QC has already restocked items for this order. Delete the order entry if you need to void it.',
+        });
+      }
+      const wasReturnStatus =
+        order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
+      if (wasReturnStatus) {
+        await ReturnHold.deleteMany({ order: order._id, user: req.user._id });
+      }
+      if (order.stockDeducted) {
         await restoreGarmentStock(
           req.user._id,
           order.items,
           'Manual Adjustment',
           `Cancelled Order #${order.orderNumber} (${order.platform})`
         );
-        await restorePackagingStock(
-          req.user._id,
-          order.consumedPackaging,
-          `Cancelled Order #${order.orderNumber} (${order.platform})`
-        );
+        if (!wasReturnStatus) {
+          await restorePackagingStock(
+            req.user._id,
+            order.consumedPackaging,
+            `Cancelled Order #${order.orderNumber} (${order.platform})`
+          );
+        }
         order.stockDeducted = false;
       }
       order.status = 'Cancelled';
@@ -1305,25 +1371,49 @@ router.delete('/:id', async (req, res, next) => {
       order.status === 'Customer Return';
 
     if (isReturnOrder) {
-      await ReturnHold.deleteMany({ order: order._id, user: req.user._id });
-      const goodQtyTotal = Number(order.returnBreakdown?.goodQty) || 0;
-      if (order.returnRestocked && goodQtyTotal > 0 && order.items?.length) {
-        const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
+      const restockedHolds = await ReturnHold.find({
+        order: order._id,
+        user: req.user._id,
+        status: 'Restocked',
+      });
+
+      if (restockedHolds.length > 0) {
+        const prodIds = [...new Set(restockedHolds.map((h) => String(h.product)))];
         const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
         const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
-        let remainingUndo = goodQtyTotal;
-        for (const it of order.items) {
-          if (remainingUndo <= 0) break;
-          const prod = prodMap.get(String(it.product));
-          const variant = prod?.variants.id(it.variantId);
+        for (const h of restockedHolds) {
+          const prod = prodMap.get(String(h.product));
+          const variant = prod?.variants.id(h.variantId);
           if (!variant) continue;
-          const take = Math.min(remainingUndo, Number(it.quantity) || 0);
-          variant.stock = Math.max(0, round2((Number(variant.stock) || 0) - take));
-          remainingUndo -= take;
+          const undoQty = Number(h.qty) || 0;
+          if (undoQty > 0) {
+            variant.stock = Math.max(0, round2((Number(variant.stock) || 0) - undoQty));
+          }
         }
         await Promise.all(Array.from(prodMap.values()).map((p) => p.save()));
+      } else {
+        const goodQtyTotal = Number(order.returnBreakdown?.goodQty) || 0;
+        if (order.returnRestocked && goodQtyTotal > 0 && order.items?.length) {
+          const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
+          const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
+          const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+          let remainingUndo = goodQtyTotal;
+          for (const it of order.items) {
+            if (remainingUndo <= 0) break;
+            const prod = prodMap.get(String(it.product));
+            const variant = prod?.variants.id(it.variantId);
+            if (!variant) continue;
+            const take = Math.min(remainingUndo, Number(it.quantity) || 0);
+            variant.stock = Math.max(0, round2((Number(variant.stock) || 0) - take));
+            remainingUndo -= take;
+          }
+          await Promise.all(Array.from(prodMap.values()).map((p) => p.save()));
+        }
       }
-    } else if (order.stockDeducted && !order.returnRestocked) {
+      await ReturnHold.deleteMany({ order: order._id, user: req.user._id });
+    }
+
+    if (order.stockDeducted && order.entryMode !== 'daily-return') {
       await restoreGarmentStock(
         req.user._id,
         order.items,

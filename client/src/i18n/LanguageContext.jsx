@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LanguageContext } from '../context/contexts';
 import brand from '../config/brand';
-import { DEFAULT_LANGUAGE_CODE, LANGUAGE_MAP } from './languages';
+import { DEFAULT_LANGUAGE_CODE, LANGUAGES, LANGUAGE_MAP } from './languages';
 import enLocale from './locales/en';
 
 const LOCALE_LOADERS = {
@@ -152,6 +152,7 @@ export function LanguageProvider({ children }) {
       t,
       tEnum,
       currentLanguage,
+      languages: LANGUAGES,
       isLoadingLang,
     }),
     [lang, setLang, t, tEnum, currentLanguage, isLoadingLang]

@@ -20,7 +20,15 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
     setAlsoLogExpense(false);
     setPaymentMode('UPI');
     if (context.mode === 'pkg-bundle') {
-      setQty(context.item.lastBundleQty || 100);
+      const unitNow = context.item.unit || 'pcs';
+      const prevBundleQty = Number(context.item.lastBundleQty) || 0;
+      const sensibleDefaultQty =
+        prevBundleQty > 1
+          ? prevBundleQty
+          : unitNow === 'pcs' || unitNow === 'sheets'
+            ? 100
+            : 1;
+      setQty(sensibleDefaultQty);
       setUnitOrBundleCost(
         context.item.lastBundleCost > 0 ? String(context.item.lastBundleCost) : ''
       );

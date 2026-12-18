@@ -10,7 +10,6 @@ import {
   Landmark,
   Loader2,
   Plus,
-  Receipt,
   TrendingUp,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
@@ -186,30 +185,23 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            to="/expenses"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            <Receipt className="h-3.5 w-3.5 text-amber-600 shrink-0" /> {t('dashboard.quickSpend')}
-          </Link>
-
-          <Link
             to="/expenses?tab=settlements"
             className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <Landmark className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> {t('dashboard.recordPayout')}
+            <Landmark className="h-3.5 w-3.5 text-slate-500 shrink-0" /> {t('dashboard.recordPayout')}
           </Link>
         </div>
       </section>
 
       {/* First-Time Seller 4-Step Quick-Start Strip (Only shown when shop has 0 stock & 0 orders) */}
       {isEmptyShop && (
-        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
                 {t('dashboard.quickStartTitle')}
               </h3>
-              <p className="text-xs text-slate-600">{t('dashboard.quickStartSub')}</p>
+              <p className="text-xs text-slate-500">{t('dashboard.quickStartSub')}</p>
             </div>
             <Link
               to="/guide"
@@ -221,30 +213,30 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <Link
               to="/inventory?tab=packaging"
-              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 hover:border-emerald-400 hover:bg-white transition-colors"
             >
-              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep1Title')}</p>
+              <p className="text-xs font-bold text-slate-900">{t('dashboard.qsStep1Title')}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep1Sub')}</p>
             </Link>
             <Link
               to="/inventory"
-              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 hover:border-emerald-400 hover:bg-white transition-colors"
             >
-              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep2Title')}</p>
+              <p className="text-xs font-bold text-slate-900">{t('dashboard.qsStep2Title')}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep2Sub')}</p>
             </Link>
             <Link
               to="/orders"
-              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 hover:border-emerald-400 hover:bg-white transition-colors"
             >
-              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep3Title')}</p>
+              <p className="text-xs font-bold text-slate-900">{t('dashboard.qsStep3Title')}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep3Sub')}</p>
             </Link>
             <Link
               to="/expenses?tab=settlements"
-              className="rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 hover:border-emerald-400 transition-colors"
+              className="rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 hover:border-emerald-400 hover:bg-white transition-colors"
             >
-              <p className="text-xs font-bold text-emerald-700">{t('dashboard.qsStep4Title')}</p>
+              <p className="text-xs font-bold text-slate-900">{t('dashboard.qsStep4Title')}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">{t('dashboard.qsStep4Sub')}</p>
             </Link>
           </div>
@@ -254,17 +246,17 @@ export default function DashboardPage() {
       {/* Top 4 Executive KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: Real Profit (Actual Bank Payout Basis) */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-semibold text-slate-500">{t('dashboard.realProfit')}</p>
               <MiniSparkline
-                tone={!hasBankPayouts ? 'indigo' : trueProfit >= 0 ? 'emerald' : 'rose'}
+                tone={!hasBankPayouts ? 'slate' : trueProfit >= 0 ? 'emerald' : 'rose'}
                 series={trendSeries.map((pt) => pt.dispatchedUnits || 0)}
               />
             </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <TrendingUp className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <TrendingUp className="h-4 w-4" />
             </div>
           </div>
 
@@ -280,7 +272,7 @@ export default function DashboardPage() {
                 </p>
                 {bankAmt > 0 && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                       trueProfit >= 0
                         ? 'bg-emerald-50 text-emerald-700'
                         : 'bg-rose-50 text-rose-700'
@@ -304,7 +296,7 @@ export default function DashboardPage() {
               <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-700 tabular-nums">
                 ₹0
               </p>
-              <p className="mt-1 text-xs text-amber-700 font-medium">
+              <p className="mt-1 text-xs text-slate-500 font-medium">
                 {t('dashboard.addBankPayoutHint')}
               </p>
             </>
@@ -312,23 +304,26 @@ export default function DashboardPage() {
         </div>
 
         {/* Card 2: Bank Received */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-semibold text-slate-500">{t('dashboard.bankReceived')}</p>
-              <MiniSparkline tone="amber" />
+              <MiniSparkline
+                tone="slate"
+                series={trendSeries.map((pt) => pt.bankReceived || 0)}
+              />
             </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-              <Landmark className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <Landmark className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
+          <div className="mt-2.5 flex items-baseline gap-2 flex-wrap">
             <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {fmtINR(metrics.totalBankReceived)}
             </p>
             {(metrics.pendingReceivable || 0) > 0 && (
-              <span className="rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+              <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
                 {t('dashboard.pendingBadge', {
                   amount: fmtINR(metrics.pendingReceivable),
                   count: metrics.unsettledDeliveredCount || 0,
@@ -344,16 +339,16 @@ export default function DashboardPage() {
         </div>
 
         {/* Card 3: Inventory Value */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-semibold text-slate-500">
                 {t('dashboard.inventoryValue')}
               </p>
-              <MiniSparkline tone="indigo" />
+              <MiniSparkline tone="slate" />
             </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-              <Boxes className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <Boxes className="h-4 w-4" />
             </div>
           </div>
 
@@ -369,17 +364,17 @@ export default function DashboardPage() {
         </div>
 
         {/* Card 4: GST & Tax Summary */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
                 <span>{t('dashboard.gstTaxSummary')}</span>
                 <InfoTooltip text={t('tooltips.gst')} />
               </p>
-              <MiniSparkline tone="sky" />
+              <MiniSparkline tone="slate" />
             </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
-              <FileSpreadsheet className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <FileSpreadsheet className="h-4 w-4" />
             </div>
           </div>
 
@@ -401,7 +396,7 @@ export default function DashboardPage() {
       {/* Middle Analytics Row */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Platform Performance Comparison */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white p-5">
           <div className="mb-4">
             <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
               {t('dashboard.platformComparison')}
@@ -415,7 +410,7 @@ export default function DashboardPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-100 text-xs">
               <thead>
-                <tr className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-slate-200/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="py-2.5 pr-3">{t('dashboard.colPlatform')}</th>
                   <th className="px-3 py-2.5 text-right">{t('dashboard.colDispatchedPcs')}</th>
                   <th className="px-3 py-2.5 text-right">{t('dashboard.colDelivered')}</th>
@@ -537,7 +532,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Middle: Low Stock & Alerts */}
-        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between">
           <div>
             <h3 className="text-[15px] font-bold text-slate-900">
               {t('dashboard.lowStockAlertsTitle')}
@@ -547,24 +542,24 @@ export default function DashboardPage() {
             </p>
 
             {!hasAnyAlerts ? (
-              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center gap-3">
+              <div className="mt-5 rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 flex items-center gap-3">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <div>
-                  <p className="text-xs font-bold text-emerald-900">
+                  <p className="text-xs font-bold text-slate-900">
                     {t('dashboard.allHealthyTitle')}
                   </p>
-                  <p className="text-[11px] text-emerald-700">
+                  <p className="text-[11px] text-slate-500">
                     {t('dashboard.allHealthySub')}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-4 space-y-2">
                 {alerts.lowStockPackaging.slice(0, 2).map((pk) => (
                   <Link
                     key={pk.id}
                     to="/inventory?tab=packaging"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/70 transition-colors"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
@@ -576,7 +571,7 @@ export default function DashboardPage() {
                         })}
                       </span>
                     </span>
-                    <span className="text-[11px] text-amber-700 shrink-0">
+                    <span className="text-[11px] text-emerald-700 shrink-0">
                       {t('dashboard.restockArrow')}
                     </span>
                   </Link>
@@ -586,7 +581,7 @@ export default function DashboardPage() {
                   <Link
                     key={p.variantId}
                     to="/inventory"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs font-semibold text-rose-900 hover:bg-rose-100/70 transition-colors"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
@@ -599,7 +594,7 @@ export default function DashboardPage() {
                         })}
                       </span>
                     </span>
-                    <span className="text-[11px] text-rose-700 shrink-0">
+                    <span className="text-[11px] text-emerald-700 shrink-0">
                       {t('dashboard.addLotArrow')}
                     </span>
                   </Link>
@@ -608,7 +603,7 @@ export default function DashboardPage() {
                 {(alerts.returnQcHoldQty || 0) > 0 && (
                   <Link
                     to="/return-qc"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/70 transition-colors"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Clock className="h-4 w-4 text-amber-600 shrink-0" />
@@ -616,7 +611,7 @@ export default function DashboardPage() {
                         {t('dashboard.qcAwaitingMsg', { count: alerts.returnQcHoldQty })}
                       </span>
                     </span>
-                    <span className="text-[11px] text-amber-700 shrink-0">
+                    <span className="text-[11px] text-emerald-700 shrink-0">
                       {t('dashboard.inspectArrow')}
                     </span>
                   </Link>
@@ -625,10 +620,10 @@ export default function DashboardPage() {
                 {(alerts.pendingReceivable || 0) > 0 && (
                   <Link
                     to="/expenses?tab=settlements"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors tabular-nums"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100/70 transition-colors tabular-nums"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Landmark className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <Landmark className="h-4 w-4 text-slate-600 shrink-0" />
                       <span className="truncate">
                         {t('dashboard.deliveredAwaitingPayout', {
                           count: alerts.unsettledDeliveredCount,
@@ -649,7 +644,7 @@ export default function DashboardPage() {
         {/* Right: 1-Click CSV Exports */}
         <div
           id="exports"
-          className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between"
+          className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between"
         >
           <div>
             <h3 className="text-[15px] font-bold text-slate-900">{t('dashboard.csvTitle')}</h3>
