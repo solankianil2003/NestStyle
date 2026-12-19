@@ -12,9 +12,6 @@ function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * GET /api/expenses
- */
 router.get('/', async (req, res, next) => {
   try {
     const query = { user: req.user._id };
@@ -77,9 +74,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/expenses
- */
 router.post('/', async (req, res, next) => {
   try {
     const title = String(req.body.title || '').trim();
@@ -112,9 +106,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * PUT /api/expenses/:id
- */
 router.put('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -162,9 +153,6 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/expenses/:id
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

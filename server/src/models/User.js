@@ -43,8 +43,8 @@ const userSchema = new mongoose.Schema({
     maxlength: 20,
   },
   defaultBufferSettings: {
-    packagingCostPerOrder: { type: Number, default: 12, min: 0 },
-    returnBufferPct: { type: Number, default: 15, min: 0, max: 100 },
+    packagingCostPerOrder: { type: Number, default: 7.5, min: 0 },
+    returnBufferPct: { type: Number, default: 12, min: 0, max: 100 },
     targetMarginPct: { type: Number, default: 20, min: 0, max: 100 },
   },
   isDemo: {
@@ -76,8 +76,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     brandName: this.brandName || brand.defaultBrandName,
     gstNumber: this.gstNumber || '',
     defaultBufferSettings: {
-      packagingCostPerOrder: this.defaultBufferSettings?.packagingCostPerOrder ?? 12,
-      returnBufferPct: this.defaultBufferSettings?.returnBufferPct ?? 15,
+      packagingCostPerOrder: this.defaultBufferSettings?.packagingCostPerOrder ?? 7.5,
+      returnBufferPct: this.defaultBufferSettings?.returnBufferPct ?? 12,
       targetMarginPct: this.defaultBufferSettings?.targetMarginPct ?? 20,
     },
     isDemo: Boolean(this.isDemo),

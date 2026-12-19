@@ -5,9 +5,6 @@ const { protect } = require('../middleware/auth');
 const router = express.Router();
 router.use(protect);
 
-/**
- * GET /api/stock-movements?limit=50&itemType=...
- */
 router.get('/', async (req, res, next) => {
   try {
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));

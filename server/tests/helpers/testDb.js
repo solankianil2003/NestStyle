@@ -8,10 +8,6 @@ function normalizeUri(uri) {
   return String(uri || '').trim().replace(/\/+$/, '');
 }
 
-/**
- * Connects strictly to an isolated TEST_MONGO_URI database.
- * Refuses to run if TEST_MONGO_URI is missing or matches MONGO_URI.
- */
 async function connectTestDB() {
   const testUri = String(process.env.TEST_MONGO_URI || '').trim();
   const liveUri = String(process.env.MONGO_URI || '').trim();

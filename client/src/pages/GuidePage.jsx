@@ -43,7 +43,6 @@ export default function GuidePage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
       <section className="rounded-2xl bg-[#0B131E] text-white p-6 sm:p-7 shadow-lg border border-slate-800">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2.5 max-w-3xl">
@@ -76,7 +75,6 @@ export default function GuidePage() {
         </div>
       </section>
 
-      {/* Step Cards */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {sections.map((sec, idx) => {
           const Icon = sec.icon;
@@ -125,7 +123,6 @@ export default function GuidePage() {
         })}
       </section>
 
-      {/* Quick Cheat-Sheet */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -179,7 +176,6 @@ export default function GuidePage() {
         </div>
       </section>
 
-      {/* Daily Routine Footer */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white text-emerald-600">

@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
@@ -29,6 +30,7 @@ import AddLotModal from '../components/inventory/AddLotModal';
 import PackagingModal from '../components/inventory/PackagingModal';
 import StockAdjustModal from '../components/inventory/StockAdjustModal';
 import RecipeModal from '../components/inventory/RecipeModal';
+import MuiSelectField, { MuiMenuItem } from '../components/ui/MuiSelectField';
 
 const TABS = [
   { id: 'products', labelKey: 'inventory.tabProducts' },
@@ -195,6 +197,7 @@ function StockHealthIndicator({ stock = 0, threshold = 5, unit = 'pcs' }) {
 }
 
 export default function InventoryPage() {
+  const { canEditWorkspace } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, tEnum } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -650,7 +653,6 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      {/* Page Header */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -662,7 +664,7 @@ export default function InventoryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {activeTab === 'packaging' && (
+          {canEditWorkspace && activeTab === 'packaging' && (
             <>
               <button
                 type="button"
@@ -688,7 +690,7 @@ export default function InventoryPage() {
               </button>
             </>
           )}
-          {activeTab === 'recipes' && (
+          {canEditWorkspace && activeTab === 'recipes' && (
             <button
               type="button"
               onClick={handleAutoSetupKits}
@@ -704,7 +706,7 @@ export default function InventoryPage() {
             </button>
           )}
 
-          {activeTab === 'products' && products.length > 0 && (
+          {canEditWorkspace && activeTab === 'products' && products.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -717,32 +719,33 @@ export default function InventoryPage() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handlePrimaryToolbarAction}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            {activeTab === 'products'
-              ? t('inventory.addNewStock')
-              : activeTab === 'packaging'
-                ? t('inventory.addPackItem')
-                : activeTab === 'recipes'
-                  ? t('inventory.newRecipe')
-                  : t('inventory.refreshLog')}
-          </button>
+          {(canEditWorkspace || activeTab === 'history') && (
+            <button
+              type="button"
+              onClick={handlePrimaryToolbarAction}
+              className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-sky-600/20 hover:brightness-105 transition-all"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {activeTab === 'products'
+                ? t('inventory.addNewStock')
+                : activeTab === 'packaging'
+                  ? t('inventory.addPackItem')
+                  : activeTab === 'recipes'
+                    ? t('inventory.newRecipe')
+                    : t('inventory.refreshLog')}
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Top 4 KPI Cards (Contextual per tab) */}
       {activeTab === 'packaging' ? (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.totalPackItems')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
                 <Package className="h-4 w-4" />
               </div>
             </div>
@@ -754,10 +757,10 @@ export default function InventoryPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">{t('inventory.packValue')}</p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <p className="text-xs font-semibold text-slate-600">{t('inventory.packValue')}</p>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
@@ -767,16 +770,16 @@ export default function InventoryPage() {
             <p className="mt-1 text-xs text-slate-500">{t('inventory.weightedAvgCost')}</p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.avgPackCostOrder')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">
               ₹{avgPackCostPerOrder.toFixed(2)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
@@ -784,12 +787,12 @@ export default function InventoryPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-rose-50/55 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.lowStockAlerts')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -802,8 +805,8 @@ export default function InventoryPage() {
                 {t('inventory.itemsCount', { count: packagingSummary.lowStockCount })}
               </p>
               {packagingSummary.lowStockCount > 0 && (
-                <span className="rounded-md bg-rose-50 border border-rose-200/80 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-700">
-                  {t('inventory.reorderSoon')}
+                <span className="text-[11px] font-semibold text-rose-700">
+                  · {t('inventory.reorderSoon')}
                 </span>
               )}
             </div>
@@ -816,12 +819,12 @@ export default function InventoryPage() {
         </section>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.sellableStock')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
                 <Shirt className="h-4 w-4" />
               </div>
             </div>
@@ -831,12 +834,12 @@ export default function InventoryPage() {
             <p className="mt-1 text-xs text-slate-500">{t('inventory.readyToShip')}</p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.purchaseStockValue')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
@@ -848,13 +851,13 @@ export default function InventoryPage() {
 
           <Link
             to="/return-qc"
-            className="rounded-2xl border border-slate-200/90 bg-white p-5 hover:border-slate-300 transition-colors block"
+            className="sd-card-hover sd-stagger-3 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5 hover:border-amber-300 block"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.returnsToCheckWash')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -867,8 +870,8 @@ export default function InventoryPage() {
                 {returnHoldSummary.activeHoldQty} {t('common.pcs')}
               </p>
               {returnHoldSummary.activeHoldQty > 0 && (
-                <span className="rounded-md bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-700">
-                  {t('inventory.awaitingCheck')}
+                <span className="text-[11px] font-semibold text-amber-700">
+                  · {t('inventory.awaitingCheck')}
                 </span>
               )}
             </div>
@@ -880,12 +883,12 @@ export default function InventoryPage() {
             </p>
           </Link>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.packingStockValue')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
                 <Package className="h-4 w-4" />
               </div>
             </div>
@@ -901,7 +904,10 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* Unified Toolbar */}
+      <p className="rounded-xl border border-sky-200/75 bg-sky-50/70 px-3.5 py-2 text-xs font-medium text-sky-900">
+        {t('inventory.beginnerTipBanner')}
+      </p>
+
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-2.5">
         <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
           {TABS.map((tab) => {
@@ -911,9 +917,9 @@ export default function InventoryPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                className={`sd-btn-press rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-sky-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -960,7 +966,6 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* TAB 1: PRODUCTS & DATE LEDGER */}
       {activeTab === 'products' && (
         <section className="space-y-5">
           {filteredProducts.length === 0 ? (
@@ -974,16 +979,18 @@ export default function InventoryPage() {
               <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
                 {t('inventory.noDesignsSub')}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingProduct(null);
-                  setProductModalOpen(true);
-                }}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" /> {t('inventory.addFirstDesign')}
-              </button>
+              {canEditWorkspace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProduct(null);
+                    setProductModalOpen(true);
+                  }}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" /> {t('inventory.addFirstDesign')}
+                </button>
+              )}
             </div>
           ) : (
             filteredProducts.map((product) => {
@@ -1020,7 +1027,6 @@ export default function InventoryPage() {
                   key={product._id}
                   className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
                 >
-                  {/* Card Header */}
                   <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-600">
@@ -1067,40 +1073,41 @@ export default function InventoryPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLotInitialProductId(product._id);
-                          setAddLotModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProduct(product);
-                          setProductModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Edit3 className="h-3.5 w-3.5 text-slate-500" /> {t('common.edit')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProduct(product)}
-                        title={t('common.delete')}
-                        aria-label={t('common.delete')}
-                        className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    {canEditWorkspace && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLotInitialProductId(product._id);
+                            setAddLotModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(product);
+                            setProductModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Edit3 className="h-3.5 w-3.5 text-slate-500" /> {t('common.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(product)}
+                          title={t('common.delete')}
+                          aria-label={t('common.delete')}
+                          className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Color-Wise Stock Breakdown & Color Filter Chips */}
                   <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 space-y-2.5 tabular-nums">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
@@ -1211,10 +1218,10 @@ export default function InventoryPage() {
                                       ? 'border border-amber-200 bg-amber-50 text-amber-800 font-bold hover:bg-amber-100'
                                       : 'border border-transparent bg-slate-100 text-slate-800 font-semibold hover:border-emerald-300 hover:bg-emerald-50';
 
-                                  if (!matchedVar) {
+                                  if (!matchedVar || !canEditWorkspace) {
                                     return (
                                       <span key={sz} className={`rounded-md px-1.5 py-0.5 ${chipCls}`}>
-                                        {szLabel}: {qty}
+                                        {szLabel}: {isOut ? `0 (${t('inventory.outBadge')})` : qty}
                                       </span>
                                     );
                                   }
@@ -1245,7 +1252,6 @@ export default function InventoryPage() {
                     )}
                   </div>
 
-                  {/* Collapsible Date-Wise Stock & Order Ledger */}
                   <div className="px-5 py-3">
                     <button
                       type="button"
@@ -1283,7 +1289,6 @@ export default function InventoryPage() {
                           </p>
                         ) : (
                           <>
-                        {/* Desktop Table */}
                         <div className="hidden md:block overflow-x-auto">
                           <table className="min-w-full divide-y divide-slate-100 text-xs">
                             <thead>
@@ -1420,47 +1425,53 @@ export default function InventoryPage() {
                                       )}
 
                                       {isHoldActive && (
-                                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                          <button
-                                            type="button"
-                                            disabled={Boolean(resolvingKey)}
-                                            onClick={() =>
-                                              handleResolveHoldIds(
-                                                row.holdIds,
-                                                row.qcStatus === 'Needs Wash'
-                                                  ? 'WASHED_ADD_TO_STOCK'
-                                                  : 'ADD_TO_STOCK'
-                                              )
-                                            }
-                                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                                          >
-                                            {row.qcStatus === 'Needs Wash'
-                                              ? t('inventory.washedAndAdd')
-                                              : t('inventory.addToStock')}
-                                          </button>
-                                          {row.qcStatus === 'Pending QC' && (
+                                        canEditWorkspace ? (
+                                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                             <button
                                               type="button"
                                               disabled={Boolean(resolvingKey)}
                                               onClick={() =>
-                                                handleResolveHoldIds(row.holdIds, 'MOVE_TO_WASH')
+                                                handleResolveHoldIds(
+                                                  row.holdIds,
+                                                  row.qcStatus === 'Needs Wash'
+                                                    ? 'WASHED_ADD_TO_STOCK'
+                                                    : 'ADD_TO_STOCK'
+                                                )
                                               }
-                                              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+                                              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                                             >
-                                              {t('inventory.washHold')}
+                                              {row.qcStatus === 'Needs Wash'
+                                                ? t('inventory.washedAndAdd')
+                                                : t('inventory.addToStock')}
                                             </button>
-                                          )}
-                                          <button
-                                            type="button"
-                                            disabled={Boolean(resolvingKey)}
-                                            onClick={() =>
-                                              handleResolveHoldIds(row.holdIds, 'MARK_DAMAGED')
-                                            }
-                                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                                          >
-                                            {t('inventory.damagedBtn')}
-                                          </button>
-                                        </div>
+                                            {row.qcStatus === 'Pending QC' && (
+                                              <button
+                                                type="button"
+                                                disabled={Boolean(resolvingKey)}
+                                                onClick={() =>
+                                                  handleResolveHoldIds(row.holdIds, 'MOVE_TO_WASH')
+                                                }
+                                                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+                                              >
+                                                {t('inventory.washHold')}
+                                              </button>
+                                            )}
+                                            <button
+                                              type="button"
+                                              disabled={Boolean(resolvingKey)}
+                                              onClick={() =>
+                                                handleResolveHoldIds(row.holdIds, 'MARK_DAMAGED')
+                                              }
+                                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                                            >
+                                              {t('inventory.damagedBtn')}
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <span className="text-amber-700 font-medium">
+                                            {t('workspace.readOnlyShort')}
+                                          </span>
+                                        )
                                       )}
 
                                       {row.type === 'STOCK_ADJUST' && (
@@ -1490,7 +1501,6 @@ export default function InventoryPage() {
                           </table>
                         </div>
 
-                        {/* Mobile Ledger Cards (< md) */}
                         <div className="space-y-2.5 md:hidden">
                           {ledger.map((row) => {
                             const isReturn = row.type === 'RETURN_HOLD';
@@ -1560,7 +1570,7 @@ export default function InventoryPage() {
                                     {t('inventory.balShort', { qty: displayBalance })}
                                   </strong>
                                 </div>
-                                {isHoldActive && (
+                                {canEditWorkspace && isHoldActive && (
                                   <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
                                     <button
                                       type="button"
@@ -1616,10 +1626,8 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* TAB 2: PACKAGING & CONSUMABLES */}
       {activeTab === 'packaging' && (
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left 8 Cols: Micro-Packaging Stock */}
           <div className="lg:col-span-8 space-y-4">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -1632,19 +1640,23 @@ export default function InventoryPage() {
                   </p>
                 </div>
 
-                <select
-                  value={pkgCategoryFilter}
-                  onChange={(e) => setPkgCategoryFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none"
-                >
-                  {PACKAGING_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat === 'All'
-                        ? t('inventory.allCategories')
-                        : tEnum('packagingCategory', cat)}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-full sm:w-48">
+                  <MuiSelectField
+                    compact
+                    surface="subtle"
+                    value={pkgCategoryFilter}
+                    onChange={(e) => setPkgCategoryFilter(e.target.value)}
+                    ariaLabel={t('inventory.allCategories')}
+                  >
+                    {PACKAGING_CATEGORIES.map((cat) => (
+                      <MuiMenuItem key={cat} value={cat}>
+                        {cat === 'All'
+                          ? t('inventory.allCategories')
+                          : tEnum('packagingCategory', cat)}
+                      </MuiMenuItem>
+                    ))}
+                  </MuiSelectField>
+                </div>
               </div>
 
               {filteredPackaging.length === 0 ? (
@@ -1699,44 +1711,50 @@ export default function InventoryPage() {
                               />
                             </td>
                             <td className="pl-3 py-3 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
-                                >
-                                  <PackagePlus className="h-3 w-3 text-emerald-600" />{' '}
-                                  {t('inventory.addBundleBtn')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
-                                >
-                                  <Minus className="h-3 w-3" /> {t('inventory.wastageBtn')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPackaging(item);
-                                    setPackagingModalOpen(true);
-                                  }}
-                                  title={t('common.edit')}
-                                  aria-label={t('common.edit')}
-                                  className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeletePackaging(item)}
-                                  title={t('common.delete')}
-                                  aria-label={t('common.delete')}
-                                  className="rounded-lg border border-slate-200 bg-white p-1 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
+                              {canEditWorkspace ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+                                  >
+                                    <PackagePlus className="h-3 w-3 text-emerald-600" />{' '}
+                                    {t('inventory.addBundleBtn')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                  >
+                                    <Minus className="h-3 w-3" /> {t('inventory.wastageBtn')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingPackaging(item);
+                                      setPackagingModalOpen(true);
+                                    }}
+                                    title={t('common.edit')}
+                                    aria-label={t('common.edit')}
+                                    className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeletePackaging(item)}
+                                    title={t('common.delete')}
+                                    aria-label={t('common.delete')}
+                                    className="rounded-lg border border-slate-200 bg-white p-1 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  {t('workspace.readOnlyShort')}
+                                </span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -1744,7 +1762,6 @@ export default function InventoryPage() {
                     </table>
                   </div>
 
-                  {/* Mobile Packaging Cards */}
                   <div className="mt-3 space-y-2.5 md:hidden tabular-nums">
                     {filteredPackaging.map((item) => (
                       <div
@@ -1777,44 +1794,46 @@ export default function InventoryPage() {
                           />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
-                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
-                          >
-                            <PackagePlus className="h-3.5 w-3.5 text-emerald-600" />{' '}
-                            {t('inventory.addBundleBtn')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
-                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
-                          >
-                            <Minus className="h-3.5 w-3.5" /> {t('inventory.wastageBtn')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingPackaging(item);
-                              setPackagingModalOpen(true);
-                            }}
-                            title={t('common.edit')}
-                            aria-label={`${t('common.edit')} ${item.name}`}
-                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePackaging(item)}
-                            title={t('common.delete')}
-                            aria-label={`${t('common.delete')} ${item.name}`}
-                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {canEditWorkspace && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setAdjustContext({ mode: 'pkg-bundle', item })}
+                              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+                            >
+                              <PackagePlus className="h-3.5 w-3.5 text-emerald-600" />{' '}
+                              {t('inventory.addBundleBtn')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAdjustContext({ mode: 'pkg-wastage', item })}
+                              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                            >
+                              <Minus className="h-3.5 w-3.5" /> {t('inventory.wastageBtn')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPackaging(item);
+                                setPackagingModalOpen(true);
+                              }}
+                              title={t('common.edit')}
+                              aria-label={`${t('common.edit')} ${item.name}`}
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePackaging(item)}
+                              title={t('common.delete')}
+                              aria-label={`${t('common.delete')} ${item.name}`}
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1823,7 +1842,6 @@ export default function InventoryPage() {
             </div>
           </div>
 
-          {/* Right 4 Cols: Platform Packing Recipes (Cost/Order) */}
           <div className="lg:col-span-4">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
@@ -1835,16 +1853,18 @@ export default function InventoryPage() {
                     {t('inventory.recipesPanelSub')}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingRecipe(null);
-                    setRecipeModalOpen(true);
-                  }}
-                  className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
-                >
-                  {t('inventory.addRecipeShort')}
-                </button>
+                {canEditWorkspace && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingRecipe(null);
+                      setRecipeModalOpen(true);
+                    }}
+                    className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    {t('inventory.addRecipeShort')}
+                  </button>
+                )}
               </div>
 
               {recipes.length === 0 ? (
@@ -1852,26 +1872,28 @@ export default function InventoryPage() {
                   <p className="text-xs text-slate-500">
                     {t('inventory.noRecipesPanelSub')}
                   </p>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      type="button"
-                      onClick={handleAutoSetupKits}
-                      disabled={starterLoading}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      <PackagePlus className="h-3.5 w-3.5" /> {t('inventory.autoSetupKitsBtn')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingRecipe(null);
-                        setRecipeModalOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> {t('inventory.createRecipeBtn')}
-                    </button>
-                  </div>
+                  {canEditWorkspace && (
+                    <div className="flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={handleAutoSetupKits}
+                        disabled={starterLoading}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        <PackagePlus className="h-3.5 w-3.5" /> {t('inventory.autoSetupKitsBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRecipe(null);
+                          setRecipeModalOpen(true);
+                        }}
+                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> {t('inventory.createRecipeBtn')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1887,17 +1909,19 @@ export default function InventoryPage() {
                             {recipe.name}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRecipe(recipe);
-                            setRecipeModalOpen(true);
-                          }}
-                          className="text-slate-400 hover:text-slate-700"
-                          aria-label={t('common.edit')}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
+                        {canEditWorkspace && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRecipe(recipe);
+                              setRecipeModalOpen(true);
+                            }}
+                            className="text-slate-400 hover:text-slate-700"
+                            aria-label={t('common.edit')}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-3.5 py-2.5 text-[11px] text-slate-600 tabular-nums">
@@ -1931,7 +1955,6 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* TAB 3: PACKING RECIPES */}
       {activeTab === 'recipes' && (
         <section className="space-y-4">
           {filteredRecipes.length === 0 ? (
@@ -1943,16 +1966,18 @@ export default function InventoryPage() {
               <p className="mt-1 text-sm text-slate-500">
                 {t('inventory.noRecipesSub')}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingRecipe(null);
-                  setRecipeModalOpen(true);
-                }}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" /> {t('inventory.createPackingRecipeBtn')}
-              </button>
+              {canEditWorkspace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingRecipe(null);
+                    setRecipeModalOpen(true);
+                  }}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" /> {t('inventory.createPackingRecipeBtn')}
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1975,27 +2000,29 @@ export default function InventoryPage() {
                         <h4 className="mt-2.5 text-base font-bold text-slate-900">{recipe.name}</h4>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRecipe(recipe);
-                            setRecipeModalOpen(true);
-                          }}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50"
-                          aria-label={t('common.edit')}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRecipe(recipe)}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {canEditWorkspace && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRecipe(recipe);
+                              setRecipeModalOpen(true);
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50"
+                            aria-label={t('common.edit')}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRecipe(recipe)}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                            aria-label={t('common.delete')}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-1 text-xs tabular-nums">
@@ -2036,7 +2063,6 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* TAB 4: STOCK HISTORY AUDIT LOG */}
       {activeTab === 'history' && (
         <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
@@ -2102,7 +2128,6 @@ export default function InventoryPage() {
                 </table>
               </div>
 
-              {/* Mobile Stock History Cards */}
               <div className="divide-y divide-slate-100 md:hidden tabular-nums">
                 {filteredMovements.map((m) => (
                   <div key={m._id} className="p-4 space-y-2 text-xs">
@@ -2144,7 +2169,6 @@ export default function InventoryPage() {
         </section>
       )}
 
-      {/* Modals */}
       <ProductModal
         isOpen={productModalOpen}
         initialProduct={editingProduct}

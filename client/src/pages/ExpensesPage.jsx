@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
@@ -23,6 +24,7 @@ import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExpenseModal from '../components/finance/ExpenseModal';
 import SettlementModal from '../components/finance/SettlementModal';
+import MuiSelectField, { MuiMenuItem } from '../components/ui/MuiSelectField';
 
 const TABS = [
   { id: 'expenses', labelKey: 'expenses.tabExpenses' },
@@ -93,6 +95,7 @@ function fmtDate(iso) {
 }
 
 export default function ExpensesPage() {
+  const { canEditWorkspace } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, tEnum } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -327,7 +330,6 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Row */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -342,43 +344,44 @@ export default function ExpensesPage() {
           </p>
         </div>
 
-        {activeTab === 'expenses' ? (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingExpense(null);
-              setExpensePreset(null);
-              setExpenseModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            {t('expenses.addExpenseBtn')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setSettlementPreselect(null);
-              setSettlementModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            {t('expenses.recordPayoutBtn')}
-          </button>
+        {canEditWorkspace && (
+          activeTab === 'expenses' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingExpense(null);
+                setExpensePreset(null);
+                setExpenseModalOpen(true);
+              }}
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-rose-600/20 hover:brightness-105 transition-all"
+            >
+              <Plus className="h-4 w-4" />
+              {t('expenses.addExpenseBtn')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSettlementPreselect(null);
+                setSettlementModalOpen(true);
+              }}
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 transition-all"
+            >
+              <Plus className="h-4 w-4" />
+              {t('expenses.recordPayoutBtn')}
+            </button>
+          )
         )}
       </section>
 
-      {/* Top 4 KPI Cards (Contextual per tab) */}
       {activeTab === 'settlements' ? (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.totalBankReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -391,14 +394,14 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.payoutEntriesCount')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -408,7 +411,8 @@ export default function ExpensesPage() {
                   <p className="text-2xl font-bold text-amber-600 tabular-nums">
                     {fmtINR(settlementSummary.pendingReceivable)}
                   </p>
-                  <span className="rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 tabular-nums">
+                  <span className="text-[11px] font-semibold text-amber-800 tabular-nums">
+                    ·{' '}
                     {t('expenses.ordersWaiting', {
                       count: settlementSummary.unsettledDeliveredCount,
                     })}
@@ -426,13 +430,13 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-violet-200/75 bg-gradient-to-br from-violet-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
+              <p className="flex items-center gap-1 text-xs font-semibold text-slate-600">
                 <span>{t('expenses.tdsDeducted')}</span>
                 <InfoTooltip text={t('tooltips.tds')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100/80 text-violet-700">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
@@ -442,12 +446,12 @@ export default function ExpensesPage() {
             <p className="mt-1 text-xs text-slate-500">{t('expenses.claimableInTax')}</p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/60 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.adsPenaltiesDeducted')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -463,12 +467,12 @@ export default function ExpensesPage() {
         </section>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.expensesPurchases')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
@@ -483,12 +487,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.bankPayoutsReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -502,14 +506,14 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-600">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.stockPurchasesKpi')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -519,7 +523,8 @@ export default function ExpensesPage() {
                   <p className="text-2xl font-bold text-amber-600 tabular-nums">
                     {fmtINR(settlementSummary.pendingReceivable)}
                   </p>
-                  <span className="rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 tabular-nums">
+                  <span className="text-[11px] font-semibold text-amber-800 tabular-nums">
+                    ·{' '}
                     {t('expenses.unsettledOrdersBadge', {
                       count: settlementSummary.unsettledDeliveredCount,
                     })}
@@ -537,13 +542,13 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
-              <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
+              <p className="flex items-center gap-1 text-xs font-semibold text-slate-600">
                 <span>{t('expenses.gstItcAndTds')}</span>
                 <InfoTooltip text={t('tooltips.itc')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
@@ -560,7 +565,6 @@ export default function ExpensesPage() {
         </section>
       )}
 
-      {/* Toolbar */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-3 space-y-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
@@ -600,23 +604,25 @@ export default function ExpensesPage() {
             </div>
 
             {activeTab === 'expenses' && (
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                aria-label={t('expenses.categoryAll')}
-                className="block w-full sm:w-44 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
-              >
-                {EXPENSE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c === 'All' ? t('expenses.categoryAll') : tEnum('expenseCategory', c)}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-48">
+                <MuiSelectField
+                  compact
+                  surface="subtle"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  ariaLabel={t('expenses.categoryAll')}
+                >
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <MuiMenuItem key={c} value={c}>
+                      {c === 'All' ? t('expenses.categoryAll') : tEnum('expenseCategory', c)}
+                    </MuiMenuItem>
+                  ))}
+                </MuiSelectField>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Row 2: Platform Chips + Quick Daily Kharcha Presets */}
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {PLATFORM_PILLS.map((plat) => {
@@ -638,7 +644,7 @@ export default function ExpensesPage() {
             })}
           </div>
 
-          {activeTab === 'expenses' && (
+          {canEditWorkspace && activeTab === 'expenses' && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold text-slate-400 mr-1">
                 {t('expenses.quickSpendLabel')}
@@ -667,7 +673,6 @@ export default function ExpensesPage() {
         </div>
       </section>
 
-      {/* TAB 1: EXPENSES & PURCHASE BILLS */}
       {activeTab === 'expenses' && (
         <section>
           {expenses.length === 0 ? (
@@ -681,21 +686,22 @@ export default function ExpensesPage() {
               <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
                 {t('expenses.emptyExpSub')}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingExpense(null);
-                  setExpensePreset(null);
-                  setExpenseModalOpen(true);
-                }}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" /> {t('expenses.addFirstExpBtn')}
-              </button>
+              {canEditWorkspace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingExpense(null);
+                    setExpensePreset(null);
+                    setExpenseModalOpen(true);
+                  }}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" /> {t('expenses.addFirstExpBtn')}
+                </button>
+              )}
             </div>
           ) : (
             <>
-              {/* Desktop Table */}
               <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-slate-100 text-xs">
@@ -758,28 +764,34 @@ export default function ExpensesPage() {
                           </td>
 
                           <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingExpense(exp);
-                                  setExpensePreset(null);
-                                  setExpenseModalOpen(true);
-                                }}
-                                title={t('common.edit')}
-                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteExpense(exp)}
-                                title={t('common.delete')}
-                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            {canEditWorkspace ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingExpense(exp);
+                                    setExpensePreset(null);
+                                    setExpenseModalOpen(true);
+                                  }}
+                                  title={t('common.edit')}
+                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteExpense(exp)}
+                                  title={t('common.delete')}
+                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] font-medium text-slate-400">
+                                {t('workspace.readOnlyShort')}
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -788,7 +800,6 @@ export default function ExpensesPage() {
                 </div>
               </div>
 
-              {/* Mobile Cards */}
               <div className="space-y-3 md:hidden">
                 {expenses.map((exp) => (
                   <div
@@ -818,26 +829,28 @@ export default function ExpensesPage() {
                       </span>
                     </div>
 
-                    <div className="flex justify-end gap-2 border-t border-slate-100 pt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingExpense(exp);
-                          setExpensePreset(null);
-                          setExpenseModalOpen(true);
-                        }}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
-                      >
-                        {t('common.edit')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExpense(exp)}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-rose-600 hover:border-rose-200 hover:bg-rose-50"
-                      >
-                        {t('common.delete')}
-                      </button>
-                    </div>
+                    {canEditWorkspace && (
+                      <div className="flex justify-end gap-2 border-t border-slate-100 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingExpense(exp);
+                            setExpensePreset(null);
+                            setExpenseModalOpen(true);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                        >
+                          {t('common.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExpense(exp)}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-rose-600 hover:border-rose-200 hover:bg-rose-50"
+                        >
+                          {t('common.delete')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -846,10 +859,8 @@ export default function ExpensesPage() {
         </section>
       )}
 
-      {/* TAB 2: LUMP-SUM BANK PAYOUTS & OPTIONAL ORDER LINKING */}
       {activeTab === 'settlements' && (
         <section className="space-y-5">
-          {/* Primary Full-Width Recent Bank Payouts */}
           <div>
             {filteredSettlements.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -862,16 +873,18 @@ export default function ExpensesPage() {
                 <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
                   {t('expenses.emptySetSub')}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettlementPreselect(null);
-                    setSettlementModalOpen(true);
-                  }}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-                >
-                  <Plus className="h-4 w-4" /> {t('expenses.recordFirstPayoutBtn')}
-                </button>
+                {canEditWorkspace && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettlementPreselect(null);
+                      setSettlementModalOpen(true);
+                    }}
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Plus className="h-4 w-4" /> {t('expenses.recordFirstPayoutBtn')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
@@ -949,13 +962,19 @@ export default function ExpensesPage() {
                             </td>
 
                             <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSettlement(s)}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700 transition-colors"
-                              >
-                                {t('expenses.undoPayment')}
-                              </button>
+                              {canEditWorkspace ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSettlement(s)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700 transition-colors"
+                                >
+                                  {t('expenses.undoPayment')}
+                                </button>
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  {t('workspace.readOnlyShort')}
+                                </span>
+                              )}
                             </td>
                           </tr>
                         );
@@ -964,7 +983,6 @@ export default function ExpensesPage() {
                   </table>
                 </div>
 
-                {/* Mobile Bank Payouts Cards */}
                 <div className="divide-y divide-slate-100 md:hidden tabular-nums">
                   {filteredSettlements.map((s) => {
                     const dedTotal =
@@ -1008,13 +1026,15 @@ export default function ExpensesPage() {
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSettlement(s)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700 transition-colors"
-                        >
-                          {t('expenses.undoPayment')}
-                        </button>
+                        {canEditWorkspace && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSettlement(s)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700 transition-colors"
+                          >
+                            {t('expenses.undoPayment')}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -1023,8 +1043,8 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          {/* Optional Collapsible Order Matching Drawer */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          {canEditWorkspace && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <button
               type="button"
               onClick={() => setShowOrderMatchPanel((prev) => !prev)}
@@ -1112,7 +1132,8 @@ export default function ExpensesPage() {
                 )}
               </div>
             )}
-          </div>
+            </div>
+          )}
         </section>
       )}
 

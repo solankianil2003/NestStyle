@@ -5,13 +5,10 @@ mongoose.set('bufferCommands', false);
 let cachedPromise = null;
 let dbWarningLogged = false;
 
-/**
- * Connect to MongoDB using MONGO_URI when configured, or fall back gracefully to in-memory mode.
- */
 async function connectDB(uri = process.env.MONGO_URI) {
   if (!uri) {
     if (!dbWarningLogged) {
-      console.warn('[AI Studio] MONGO_URI not set — running with in-memory data store');
+      console.warn('[SellerDesk] MONGO_URI not set — running with in-memory data store');
       dbWarningLogged = true;
     }
     return null;

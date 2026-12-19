@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Loader2, Receipt, Sparkles, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import InfoTooltip from '../ui/InfoTooltip';
+import MuiDatePickerField from '../ui/MuiDatePickerField';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const CATEGORIES = [
   'Garment Purchase',
@@ -181,9 +184,9 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
               <Receipt className="h-5 w-5" />
@@ -205,7 +208,7 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
           {!isEditing && (
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -252,33 +255,35 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.expense.categoryLabel')}
               </label>
-              <select
+              <MuiSelectField
+                className="mt-1.5"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className={inputCls}
+                ariaLabel={t('modals.expense.categoryLabel')}
               >
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
+                  <MuiMenuItem key={c} value={c}>
                     {tEnum('expenseCategory', c)}
-                  </option>
+                  </MuiMenuItem>
                 ))}
-              </select>
+              </MuiSelectField>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.expense.platformLabel')}
               </label>
-              <select
+              <MuiSelectField
+                className="mt-1.5"
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
-                className={inputCls}
+                ariaLabel={t('modals.expense.platformLabel')}
               >
                 {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
+                  <MuiMenuItem key={p} value={p}>
                     {tEnum('platform', p)}
-                  </option>
+                  </MuiMenuItem>
                 ))}
-              </select>
+              </MuiSelectField>
             </div>
           </div>
 
@@ -316,11 +321,11 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.expense.dateLabel')}
               </label>
-              <input
-                type="date"
+              <MuiDatePickerField
+                className="mt-1.5"
                 value={expenseDate}
-                onChange={(e) => setExpenseDate(e.target.value)}
-                className={inputCls}
+                onChange={setExpenseDate}
+                ariaLabel={t('modals.expense.dateLabel')}
               />
             </div>
           </div>
@@ -354,17 +359,18 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.expense.paymentModeLabel')}
               </label>
-              <select
+              <MuiSelectField
+                className="mt-1.5"
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
-                className={inputCls}
+                ariaLabel={t('modals.expense.paymentModeLabel')}
               >
                 {PAYMENT_MODES.map((m) => (
-                  <option key={m} value={m}>
+                  <MuiMenuItem key={m} value={m}>
                     {tEnum('paymentMode', m)}
-                  </option>
+                  </MuiMenuItem>
                 ))}
-              </select>
+              </MuiSelectField>
             </div>
           </div>
 
@@ -400,6 +406,6 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

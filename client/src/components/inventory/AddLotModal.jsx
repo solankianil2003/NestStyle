@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, PackagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiDatePickerField from '../ui/MuiDatePickerField';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const PRESET_COLORS = ['Black', 'Grey', 'Navy', 'Olive', 'Maroon', 'White'];
 const QUICK_SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
@@ -282,9 +285,9 @@ export default function AddLotModal({
     'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
               <PackagePlus className="h-5 w-5" />
@@ -308,7 +311,7 @@ export default function AddLotModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -334,29 +337,35 @@ export default function AddLotModal({
                   </button>
                 )}
               </div>
-              <select
+              <MuiSelectField
+                className="mt-1.5"
                 value={productId}
                 onChange={(e) => handleProductPick(e.target.value)}
-                className={inputCls}
+                ariaLabel={t('modals.addLot.selectDesignLabel')}
               >
+                {products.length === 0 && (
+                  <MuiMenuItem value="" disabled>
+                    —
+                  </MuiMenuItem>
+                )}
                 {products.map((p) => (
-                  <option key={p._id} value={p._id}>
+                  <MuiMenuItem key={p._id} value={p._id}>
                     {p.title} ({t('modals.addLot.inStockSuffix', { count: p.totalStock })})
-                  </option>
+                  </MuiMenuItem>
                 ))}
-              </select>
+              </MuiSelectField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.addLot.lotDateLabel')}
               </label>
-              <input
-                type="date"
-                value={lotDate}
-                onChange={(e) => setLotDate(e.target.value)}
+              <MuiDatePickerField
+                className="mt-1.5"
                 required
-                className={inputCls}
+                value={lotDate}
+                onChange={setLotDate}
+                ariaLabel={t('modals.addLot.lotDateLabel')}
               />
             </div>
 
@@ -451,7 +460,6 @@ export default function AddLotModal({
               </div>
             </div>
 
-            {/* Flexible Sizes Toggle Bar */}
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
               <span className="text-[11px] font-semibold text-slate-500 mr-1">
                 {t('modals.product.activeSizesLabel')}
@@ -620,16 +628,17 @@ export default function AddLotModal({
                   <label className="block text-[11px] font-medium text-slate-600">
                     {t('modals.expense.paymentModeLabel')}
                   </label>
-                  <select
+                  <MuiSelectField
+                    className="mt-1.5"
                     value={paymentMode}
                     onChange={(e) => setPaymentMode(e.target.value)}
-                    className={inputCls}
+                    ariaLabel={t('modals.expense.paymentModeLabel')}
                   >
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Cash">Cash</option>
-                    <option value="Card">Card</option>
-                  </select>
+                    <MuiMenuItem value="Bank Transfer">Bank Transfer</MuiMenuItem>
+                    <MuiMenuItem value="UPI">UPI</MuiMenuItem>
+                    <MuiMenuItem value="Cash">Cash</MuiMenuItem>
+                    <MuiMenuItem value="Card">Card</MuiMenuItem>
+                  </MuiSelectField>
                 </div>
               </div>
             )}
@@ -693,6 +702,6 @@ export default function AddLotModal({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

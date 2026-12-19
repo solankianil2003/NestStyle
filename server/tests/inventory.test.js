@@ -22,7 +22,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
   let userId = null;
 
   try {
-    // Sign up user
     const regRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -41,7 +40,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
       Authorization: `Bearer ${token}`,
     };
 
-    // 1. Create Product with matrix generator (2 colors x 2 sizes = 4 variants)
     const prodRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
       headers: authHeaders,
@@ -68,7 +66,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(product.totalStock, 80);
     assert.equal(product.totalStockValue, 13600);
 
-    // 2. Quick restock & adjust variant stock
     const targetVariant = product.variants[0];
     const adjRes = await fetch(
       `${baseUrl}/api/products/${product._id}/variants/${targetVariant._id}/stock`,
@@ -86,10 +83,8 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     const adjData = await adjRes.json();
     const updatedVariant = adjData.product.variants.find((v) => v._id === targetVariant._id);
     assert.equal(updatedVariant.stock, 30);
-    // Weighted average: (20*170 + 10*200) / 30 = 180
     assert.equal(updatedVariant.costPrice, 180);
 
-    // Prevent negative stock deduction
     const overDeductRes = await fetch(
       `${baseUrl}/api/products/${product._id}/variants/${targetVariant._id}/stock`,
       {
@@ -100,7 +95,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     );
     assert.equal(overDeductRes.status, 400);
 
-    // 3. Starter Kit packaging items (idempotent)
     const kitRes = await fetch(`${baseUrl}/api/packaging/starter-kit`, {
       method: 'POST',
       headers: authHeaders,
@@ -110,7 +104,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(kitData.addedCount, 11);
     assert.equal(kitData.items.length, 11);
 
-    // Calling starter kit again creates 0 duplicates
     const kitRes2 = await fetch(`${baseUrl}/api/packaging/starter-kit`, {
       method: 'POST',
       headers: authHeaders,
@@ -118,7 +111,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(kitRes2.status, 201);
     assert.equal((await kitRes2.json()).addedCount, 0);
 
-    // 4. Add bundle purchase to Meesho Polybag (100 pcs for ₹240 -> ₹2.40/pc)
     const meeshoBag = kitData.items.find((i) => i.name.includes('Meesho Courier Polybag'));
     const hangTag = kitData.items.find((i) => i.name.includes('Hang Tag'));
     assert.ok(meeshoBag && hangTag);
@@ -133,7 +125,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(bundleData.item.currentStock, 100);
     assert.equal(bundleData.item.costPerUnit, 2.4);
 
-    // Add wastage (-5 pcs)
     const wasteRes = await fetch(`${baseUrl}/api/packaging/${meeshoBag._id}/stock`, {
       method: 'PATCH',
       headers: authHeaders,
@@ -146,14 +137,12 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(wasteRes.status, 200);
     assert.equal((await wasteRes.json()).item.currentStock, 95);
 
-    // Add bundle for Hang Tag (200 pcs for ₹120 -> ₹0.60/pc)
     await fetch(`${baseUrl}/api/packaging/${hangTag._id}/stock`, {
       method: 'PATCH',
       headers: authHeaders,
       body: JSON.stringify({ bundleQty: 200, bundleCost: 120 }),
     });
 
-    // 5. Create Platform Packing Recipe for Meesho
     const recipeRes = await fetch(`${baseUrl}/api/packing-recipes`, {
       method: 'POST',
       headers: authHeaders,
@@ -169,18 +158,15 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     });
     assert.equal(recipeRes.status, 201);
     const { recipe } = await recipeRes.json();
-    // 2.40 + 0.60 = ₹3.00 per order
     assert.equal(recipe.totalPackagingCostPerOrder, 3);
 
-    // 6. Verify StockMovement audit logs
     const movRes = await fetch(`${baseUrl}/api/stock-movements?limit=20`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(movRes.status, 200);
     const { movements } = await movRes.json();
-    assert.ok(movements.length >= 7); // 4 initial variants + 1 variant restock + 2 packaging bundles + 1 wastage
+    assert.ok(movements.length >= 7);
 
-    // 7. Create Design Lot using simplified colorSizes + auto-generated SKUs + extraTagPackingCost
     const designRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
       headers: authHeaders,
@@ -201,12 +187,10 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(designProd.extraTagPackingCost, 12);
     assert.equal(designProd.hsnCode, '6103');
     assert.equal(designProd.gstPct, 5);
-    // Grey XXL was 0 so only 4 + 3 = 7 variants should be created
     assert.equal(designProd.variants.length, 7);
     assert.equal(designProd.totalStock, 55);
     assert.ok(designProd.variants.every((v) => v.sku.startsWith('DESIGN-')));
 
-    // Update design via PUT colorSizes & confirm matching variant ID/SKU preserved
     const blackMBefore = designProd.variants.find((v) => v.color === 'Black' && v.size === 'M');
     const designEditRes = await fetch(`${baseUrl}/api/products/${designProd._id}`, {
       method: 'PUT',
@@ -230,7 +214,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.equal(blackMAfter._id, blackMBefore._id);
     assert.equal(blackMAfter.sku, blackMBefore.sku);
 
-    // 8. Add Manufacturer Lot (POST /api/products/:id/lots) & verify Product Date Ledger
     const lotRes = await fetch(`${baseUrl}/api/products/${designProd._id}/lots`, {
       method: 'POST',
       headers: authHeaders,
@@ -253,7 +236,6 @@ test('Phase 2 Inventory API: Products, Packaging Starter Kit & Bundles, Recipes,
     assert.ok(ledger.length >= 2);
     assert.equal(ledger[ledger.length - 1].balanceLeft, 65);
 
-    // 9. Multi-color inventory visibility & Date-Wise Ledger per-color breakdown
     const mcRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
       headers: authHeaders,

@@ -8,10 +8,6 @@ const ReturnHold = require('../models/ReturnHold');
 const Expense = require('../models/Expense');
 const Settlement = require('../models/Settlement');
 
-/**
- * Deletes all operational workspace records owned by a single user across every
- * business collection while keeping the User account document intact.
- */
 async function clearUserWorkspaceData(userId) {
   if (!mongoose.isValidObjectId(userId)) {
     throw new Error('Valid user ObjectId is required.');

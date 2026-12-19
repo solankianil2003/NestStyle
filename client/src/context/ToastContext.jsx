@@ -32,14 +32,14 @@ export function ToastProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed top-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 pointer-events-none"
+        className="fixed top-4 right-4 z-[1600] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0 pointer-events-none"
       >
         {toasts.map((toast) => {
           const isError = toast.type === 'error';
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-[0_12px_30px_rgba(15,23,42,0.12)] transition-all ${
+              className={`sd-toast-enter pointer-events-auto flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-[0_12px_30px_rgba(15,23,42,0.12)] ${
                 isError ? 'border-rose-200 text-rose-900' : 'border-emerald-200 text-emerald-950'
               }`}
             >

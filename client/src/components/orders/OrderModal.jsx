@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   CheckCircle2,
@@ -9,6 +9,9 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiDatePickerField from '../ui/MuiDatePickerField';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const SIZE_ORDER = [
@@ -138,12 +141,14 @@ export default function OrderModal({
     });
   }, [packagingItems, platform]);
 
+  const initListsRef = useRef({ products, recipes, packagingItems });
+  initListsRef.current = { products, recipes, packagingItems };
+
   const pickDefaultRecipeId = (targetPlat) => {
     const platList = recipes.filter((r) => r.platform === targetPlat);
     const chosen = platList.find((r) => r.isDefaultForPlatform) || platList[0];
     if (chosen) return chosen._id;
 
-    // Auto-fallback: if no Packing Kit exists, auto-select stocked Polybag for 1 pc/order deduction
     const polybags = (packagingItems || []).filter(
       (it) => it.category === 'Platform Polybag' && (Number(it.currentStock) || 0) > 0
     );
@@ -156,17 +161,37 @@ export default function OrderModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const {
+      products: latestProducts,
+      recipes: latestRecipes,
+      packagingItems: latestPackagingItems,
+    } = initListsRef.current;
+
+    const platList = latestRecipes.filter((r) => r.platform === 'Meesho');
+    const chosenRecipe = platList.find((r) => r.isDefaultForPlatform) || platList[0];
+    let defaultRecipe = chosenRecipe ? chosenRecipe._id : '';
+    if (!defaultRecipe) {
+      const polybags = (latestPackagingItems || []).filter(
+        (it) => it.category === 'Platform Polybag' && (Number(it.currentStock) || 0) > 0
+      );
+      const preferredBag =
+        polybags.find((it) => it.platform === 'Meesho') ||
+        polybags.find((it) => it.platform === 'All') ||
+        polybags[0];
+      defaultRecipe = preferredBag ? `pkg:${preferredBag._id}` : 'none';
+    }
+
     setError('');
     setNotes('');
     setMode(initialMode === 'return' ? 'return' : 'dispatch');
     setPlatform('Meesho');
     setEntryDate(new Date().toISOString().slice(0, 10));
-    setSelectedRecipeId(pickDefaultRecipeId('Meesho'));
+    setSelectedRecipeId(defaultRecipe);
     setReturnType('RTO');
     setPenaltyFeePerUnit('0');
     setShowReturnPenalty(false);
 
-    const firstProd = products[0];
+    const firstProd = latestProducts[0];
     const firstColors = getUniqueColors(firstProd);
     const firstColor = firstColors[0] || '';
     const firstVar = getVariantsForColor(firstProd, firstColor)[0] || firstProd?.variants?.[0];
@@ -193,7 +218,6 @@ export default function OrderModal({
       setDispatchBlocks([]);
       setReturnRows([]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialMode]);
 
   const activePolybag =
@@ -323,7 +347,6 @@ export default function OrderModal({
     const firstProd = products[0];
     if (!firstProd) return;
     const colors = getUniqueColors(firstProd);
-    // Prefer a color/product combo not yet used
     let chosenProd = firstProd;
     let chosenColor = colors[0] || '';
     const usedPairs = new Set(dispatchBlocks.map((b) => `${b.productId}::${b.color}`));
@@ -538,10 +561,9 @@ export default function OrderModal({
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
               <Box className="h-5 w-5" />
@@ -565,8 +587,7 @@ export default function OrderModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-          {/* Top Mode Switcher */}
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 border border-slate-200/70">
             <button
               type="button"
@@ -617,60 +638,69 @@ export default function OrderModal({
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.order.platformLabel')}
                   </label>
-                  <select
-                    value={platform}
-                    onChange={(e) => handlePlatformChange(e.target.value)}
-                    className={inputCls}
-                  >
-                    {PLATFORMS.map((p) => (
-                      <option key={p} value={p}>
-                        {tEnum('platform', p)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <MuiSelectField
+                      value={platform}
+                      onChange={(e) => handlePlatformChange(e.target.value)}
+                      ariaLabel={t('modals.order.platformLabel')}
+                    >
+                      {PLATFORMS.map((p) => (
+                        <MuiMenuItem key={p} value={p}>
+                          {tEnum('platform', p)}
+                        </MuiMenuItem>
+                      ))}
+                    </MuiSelectField>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.order.dispatchDateLabel')}
                   </label>
-                  <input
-                    type="date"
-                    value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
-                    required
-                    className={inputCls}
-                  />
+                  <div className="mt-1">
+                    <MuiDatePickerField
+                      value={entryDate}
+                      onChange={setEntryDate}
+                      required
+                      ariaLabel={t('modals.order.dispatchDateLabel')}
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.order.packingKitLabel')}
                   </label>
-                  <select
-                    value={selectedRecipeId}
-                    onChange={(e) => setSelectedRecipeId(e.target.value)}
-                    className={inputCls}
-                  >
-                    {platformRecipes.map((r) => (
-                      <option key={r._id} value={r._id}>
-                        {t('modals.order.kitOption', {
-                          name: r.name,
-                          cost: Number(r.totalPackagingCostPerOrder || 0).toFixed(2),
-                        })}
-                      </option>
-                    ))}
-                    {platformPolybags.map((bag) => (
-                      <option key={`pkg:${bag._id}`} value={`pkg:${bag._id}`}>
-                        {bag.name} (₹{Number(bag.costPerUnit || 0).toFixed(2)}/pc • {bag.currentStock} {tEnum('unit', bag.unit)})
-                      </option>
-                    ))}
-                    <option value="none">{t('modals.order.noKitOption')}</option>
-                  </select>
+                  <div className="mt-1">
+                    <MuiSelectField
+                      value={selectedRecipeId}
+                      onChange={(e) => setSelectedRecipeId(e.target.value)}
+                      ariaLabel={t('modals.order.packingKitLabel')}
+                    >
+                      {!selectedRecipeId && (
+                        <MuiMenuItem value="" disabled>
+                          —
+                        </MuiMenuItem>
+                      )}
+                      {platformRecipes.map((r) => (
+                        <MuiMenuItem key={r._id} value={r._id}>
+                          {t('modals.order.kitOption', {
+                            name: r.name,
+                            cost: Number(r.totalPackagingCostPerOrder || 0).toFixed(2),
+                          })}
+                        </MuiMenuItem>
+                      ))}
+                      {platformPolybags.map((bag) => (
+                        <MuiMenuItem key={`pkg:${bag._id}`} value={`pkg:${bag._id}`}>
+                          {bag.name} (₹{Number(bag.costPerUnit || 0).toFixed(2)}/pc • {bag.currentStock} {tEnum('unit', bag.unit)})
+                        </MuiMenuItem>
+                      ))}
+                      <MuiMenuItem value="none">{t('modals.order.noKitOption')}</MuiMenuItem>
+                    </MuiSelectField>
+                  </div>
                 </div>
               </div>
 
-              {/* Color + Size Matrix Dispatch Blocks */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -719,38 +749,54 @@ export default function OrderModal({
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.designProductLabel')}
                             </label>
-                            <select
-                              value={block.productId}
-                              onChange={(e) =>
-                                updateDispatchBlock(idx, { productId: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              {products.map((p) => (
-                                <option key={p._id} value={p._id}>
-                                  {p.title} ({p.totalStock} {t('common.pcs')})
-                                </option>
-                              ))}
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={block.productId}
+                                onChange={(e) =>
+                                  updateDispatchBlock(idx, { productId: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.designProductLabel')}
+                              >
+                                {products.length === 0 && (
+                                  <MuiMenuItem value="" disabled>
+                                    —
+                                  </MuiMenuItem>
+                                )}
+                                {products.map((p) => (
+                                  <MuiMenuItem key={p._id} value={p._id}>
+                                    {p.title} ({p.totalStock} {t('common.pcs')})
+                                  </MuiMenuItem>
+                                ))}
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="sm:col-span-3">
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.colorLabel')}
                             </label>
-                            <select
-                              value={activeColor}
-                              onChange={(e) =>
-                                updateDispatchBlock(idx, { color: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              {colorList.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={activeColor}
+                                onChange={(e) =>
+                                  updateDispatchBlock(idx, { color: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.colorLabel')}
+                              >
+                                {colorList.length === 0 && (
+                                  <MuiMenuItem value="" disabled>
+                                    —
+                                  </MuiMenuItem>
+                                )}
+                                {colorList.map((c) => (
+                                  <MuiMenuItem key={c} value={c}>
+                                    {c}
+                                  </MuiMenuItem>
+                                ))}
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="sm:col-span-3">
@@ -784,7 +830,6 @@ export default function OrderModal({
                           </div>
                         </div>
 
-                        {/* Inline break-even ready cost hint */}
                         {prod && (
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums px-0.5">
                             <span className="text-slate-500">
@@ -803,7 +848,6 @@ export default function OrderModal({
                           </div>
                         )}
 
-                        {/* Size-wise quantity inputs for selected Design + Color */}
                         <div className="flex flex-wrap items-center gap-2.5 pt-1 border-t border-slate-200/70">
                           {colorVariants.map((v) => {
                             const val = block.sizeQtys?.[v._id] ?? '';
@@ -873,7 +917,6 @@ export default function OrderModal({
                 />
               </div>
 
-              {/* Green Stock Summary Strip */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs tabular-nums">
                 <div className="text-slate-700 font-medium space-y-0.5">
                   <div>
@@ -912,36 +955,38 @@ export default function OrderModal({
             </>
           ) : (
             <>
-              {/* MODE 2: RETURNS & RTO */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.order.platformLabel')}
                   </label>
-                  <select
-                    value={platform}
-                    onChange={(e) => handlePlatformChange(e.target.value)}
-                    className={inputCls}
-                  >
-                    {PLATFORMS.map((p) => (
-                      <option key={p} value={p}>
-                        {tEnum('platform', p)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <MuiSelectField
+                      value={platform}
+                      onChange={(e) => handlePlatformChange(e.target.value)}
+                      ariaLabel={t('modals.order.platformLabel')}
+                    >
+                      {PLATFORMS.map((p) => (
+                        <MuiMenuItem key={p} value={p}>
+                          {tEnum('platform', p)}
+                        </MuiMenuItem>
+                      ))}
+                    </MuiSelectField>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.order.returnDateLabel')}
                   </label>
-                  <input
-                    type="date"
-                    value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
-                    required
-                    className={inputCls}
-                  />
+                  <div className="mt-1">
+                    <MuiDatePickerField
+                      value={entryDate}
+                      onChange={setEntryDate}
+                      required
+                      ariaLabel={t('modals.order.returnDateLabel')}
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1023,57 +1068,81 @@ export default function OrderModal({
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.designProductLabel')}
                             </label>
-                            <select
-                              value={row.productId}
-                              onChange={(e) =>
-                                updateReturnRow(idx, { productId: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              {products.map((p) => (
-                                <option key={p._id} value={p._id}>
-                                  {p.title}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={row.productId}
+                                onChange={(e) =>
+                                  updateReturnRow(idx, { productId: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.designProductLabel')}
+                              >
+                                {products.length === 0 && (
+                                  <MuiMenuItem value="" disabled>
+                                    —
+                                  </MuiMenuItem>
+                                )}
+                                {products.map((p) => (
+                                  <MuiMenuItem key={p._id} value={p._id}>
+                                    {p.title}
+                                  </MuiMenuItem>
+                                ))}
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="sm:col-span-2">
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.colorLabel')}
                             </label>
-                            <select
-                              value={activeColor}
-                              onChange={(e) =>
-                                updateReturnRow(idx, { color: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              {colorList.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={activeColor}
+                                onChange={(e) =>
+                                  updateReturnRow(idx, { color: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.colorLabel')}
+                              >
+                                {colorList.length === 0 && (
+                                  <MuiMenuItem value="" disabled>
+                                    —
+                                  </MuiMenuItem>
+                                )}
+                                {colorList.map((c) => (
+                                  <MuiMenuItem key={c} value={c}>
+                                    {c}
+                                  </MuiMenuItem>
+                                ))}
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="sm:col-span-2">
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.sizeLabel')}
                             </label>
-                            <select
-                              value={row.variantId}
-                              onChange={(e) =>
-                                updateReturnRow(idx, { variantId: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              {colorVariants.map((v) => (
-                                <option key={v._id} value={v._id}>
-                                  {v.size}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={row.variantId}
+                                onChange={(e) =>
+                                  updateReturnRow(idx, { variantId: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.sizeLabel')}
+                              >
+                                {colorVariants.length === 0 && (
+                                  <MuiMenuItem value="" disabled>
+                                    —
+                                  </MuiMenuItem>
+                                )}
+                                {colorVariants.map((v) => (
+                                  <MuiMenuItem key={v._id} value={v._id}>
+                                    {v.size}
+                                  </MuiMenuItem>
+                                ))}
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="sm:col-span-2">
@@ -1097,17 +1166,20 @@ export default function OrderModal({
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.initialQcLabel')}
                             </label>
-                            <select
-                              value={row.initialCondition}
-                              onChange={(e) =>
-                                updateReturnRow(idx, { initialCondition: e.target.value })
-                              }
-                              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
-                            >
-                              <option value="Pending QC">{t('modals.order.qcPendingHold')}</option>
-                              <option value="Needs Wash">{t('modals.order.qcWashHold')}</option>
-                              <option value="Damaged">{t('modals.order.qcDamagedLoss')}</option>
-                            </select>
+                            <div className="mt-1">
+                              <MuiSelectField
+                                compact
+                                value={row.initialCondition}
+                                onChange={(e) =>
+                                  updateReturnRow(idx, { initialCondition: e.target.value })
+                                }
+                                ariaLabel={t('modals.order.initialQcLabel')}
+                              >
+                                <MuiMenuItem value="Pending QC">{t('modals.order.qcPendingHold')}</MuiMenuItem>
+                                <MuiMenuItem value="Needs Wash">{t('modals.order.qcWashHold')}</MuiMenuItem>
+                                <MuiMenuItem value="Damaged">{t('modals.order.qcDamagedLoss')}</MuiMenuItem>
+                              </MuiSelectField>
+                            </div>
                           </div>
 
                           <div className="flex justify-end sm:col-span-1">
@@ -1205,7 +1277,6 @@ export default function OrderModal({
             </>
           )}
 
-          {/* Footer */}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
@@ -1237,6 +1308,6 @@ export default function OrderModal({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

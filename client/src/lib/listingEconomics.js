@@ -11,12 +11,6 @@ export function fmtINR(value) {
   }).format(num);
 }
 
-/**
- * Real-market marketplace profit & recommended price engine:
- * - Meesho Supplier Panel model (buyer pays customer shipping on top -> shipDeductedFromSeller = false,
- *   0% commission, Seller bears Reverse Return Fee on Customer Returns + Packing waste on RTO/DTO).
- * - Flipkart / Amazon / Free-Delivery model (forward shipping + 18% GST deducted from seller settlement).
- */
 export function evaluateListingEconomics({
   sellingPrice,
   wCost,
@@ -51,9 +45,6 @@ export function evaluateListingEconomics({
   const safeDto = Math.max(0, Math.min(60, Number(dtoPct) || 0)) / 100;
   const deliveredShare = Math.max(0.15, 1 - safeRto - safeDto);
 
-  // Real return leakage per dispatched order:
-  // RTO: loses packing + (forward ship if seller bears it)
-  // Customer Return (DTO): loses packing + reverse return fee (already incl. GST on panel)
   const rtoLossEach = round2(packCost + (shipDeductedFromSeller ? shipDeductWithGst : 0));
   const dtoLossEach = round2(packCost + reverseReturnFee);
   const avgReturnLossPerOrder = round2(safeRto * rtoLossEach + safeDto * dtoLossEach);
@@ -111,7 +102,6 @@ export function solveRecommendedPrice({
   const dtoLossEach = round2(packCost + reverseReturnFee);
   const avgReturnLossPerOrder = round2(safeRto * rtoLossEach + safeDto * dtoLossEach);
 
-  // Solve: deliveredShare * (P * (1 - commShare - gstShare) - closingFeeWithGst - shipDeductWithGst - baseUnitCost) - avgReturnLoss - adSpend = P * (targetMargin/100)
   const netRevenueFactorPerOrder = deliveredShare * (1 - commShareWithGst - gstShare);
   const marginShare = Math.max(0, Math.min(65, Number(targetMarginPct) || 0)) / 100;
   const denom = Math.max(0.08, netRevenueFactorPerOrder - marginShare);

@@ -58,9 +58,6 @@ async function sanitizeAndValidateRecipeItems(userId, rawItems) {
   return { items: parsed };
 }
 
-/**
- * GET /api/packing-recipes
- */
 router.get('/', async (req, res, next) => {
   try {
     const docs = await PackingRecipe.find({ user: req.user._id })
@@ -73,9 +70,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/packing-recipes
- */
 router.post('/', async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
@@ -110,9 +104,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * PUT /api/packing-recipes/:id
- */
 router.put('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -152,9 +143,6 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/packing-recipes/:id
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

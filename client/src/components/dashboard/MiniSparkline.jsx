@@ -1,12 +1,13 @@
 import { useId } from 'react';
 
 const STROKE_COLORS = {
-  emerald: '#059669',
+  emerald: '#10B981',
   slate: '#64748B',
-  amber: '#64748B',
-  indigo: '#64748B',
-  sky: '#64748B',
-  rose: '#E11D48',
+  amber: '#F59E0B',
+  indigo: '#6366F1',
+  sky: '#0EA5E9',
+  violet: '#8B5CF6',
+  rose: '#F43F5E',
 };
 
 const DEFAULT_PATHS = {
@@ -15,6 +16,7 @@ const DEFAULT_PATHS = {
   amber: 'M 2 21 C 12 18, 18 19, 26 14 C 34 9, 42 13, 50 7 C 54 4, 56 5, 58 3',
   indigo: 'M 2 12 C 12 10, 20 17, 30 16 C 40 15, 48 9, 58 11',
   sky: 'M 2 19 C 10 15, 18 20, 28 13 C 38 7, 46 12, 58 5',
+  violet: 'M 2 17 C 12 14, 22 18, 32 11 C 42 5, 50 9, 58 4',
   rose: 'M 2 6 C 12 8, 20 14, 30 13 C 40 12, 48 19, 58 21',
 };
 
@@ -51,18 +53,19 @@ export default function MiniSparkline({ tone = 'slate', series }) {
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />
-          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.24" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.01" />
         </linearGradient>
       </defs>
-      <path d={areaD} fill={`url(#${gradId})`} />
+      <path d={areaD} fill={`url(#${gradId})`} className="sd-chart-area" />
       <path
         d={d}
         fill="none"
         stroke={stroke}
-        strokeWidth="2"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className="sd-chart-line"
       />
     </svg>
   );

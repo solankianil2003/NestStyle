@@ -39,7 +39,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
       Authorization: `Bearer ${token}`,
     };
 
-    // 1. Expense CRUD & Summary
     const exp1Res = await fetch(`${baseUrl}/api/expenses`, {
       method: 'POST',
       headers: authHeaders,
@@ -80,7 +79,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(expList.summary.adsAndOpsSpend, 600);
     assert.equal(expList.summary.totalGstItc, 363);
 
-    // Update Expense 1
     const updExpRes = await fetch(`${baseUrl}/api/expenses/${exp1._id}`, {
       method: 'PUT',
       headers: authHeaders,
@@ -89,7 +87,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(updExpRes.status, 200);
     assert.equal((await updExpRes.json()).expense.amount, 5200);
 
-    // 2. Create Delivered Order for Settlement Reconciliation
     const prodRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
       headers: authHeaders,
@@ -117,10 +114,8 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     });
     assert.equal(ordRes.status, 201);
     const { order } = await ordRes.json();
-    // Initial netProfit = 320 - 15 - 170 - 0 = 135
     assert.equal(order.financials.netProfit, 135);
 
-    // Verify Unsettled Orders endpoint + pendingReceivable
     const unsettledRes = await fetch(
       `${baseUrl}/api/settlements/unsettled-orders?platform=Meesho`,
       { headers: authHeaders }
@@ -134,7 +129,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(setSummaryBefore.summary.pendingReceivable, 320);
     assert.equal(setSummaryBefore.summary.unsettledDeliveredCount, 1);
 
-    // 3. Record Bank Settlement linking Order (actual settled = 310, TDS = 5, Ads = 5)
     const setCreateRes = await fetch(`${baseUrl}/api/settlements`, {
       method: 'POST',
       headers: authHeaders,
@@ -150,13 +144,11 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(setCreateRes.status, 201);
     const { settlement } = await setCreateRes.json();
 
-    // Order should now be Settled with actualSettlement = 310 & netProfit = 310 - 15 - 170 = 125
     const ordCheck1 = await Order.findById(order._id);
     assert.equal(ordCheck1.settlementStatus, 'Settled');
     assert.equal(ordCheck1.financials.actualSettlement, 310);
     assert.equal(ordCheck1.financials.netProfit, 125);
 
-    // Duplicate settling should return 400
     const dupSetRes = await fetch(`${baseUrl}/api/settlements`, {
       method: 'POST',
       headers: authHeaders,
@@ -169,14 +161,12 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     });
     assert.equal(dupSetRes.status, 400);
 
-    // Pending receivable should now be 0, totalBankReceived = 300
     const setSummaryAfter = await (
       await fetch(`${baseUrl}/api/settlements`, { headers: authHeaders })
     ).json();
     assert.equal(setSummaryAfter.summary.pendingReceivable, 0);
     assert.equal(setSummaryAfter.summary.totalBankReceived, 300);
 
-    // 4. Delete Settlement -> reverts order back to Unsettled & restores netProfit = 135
     const delSetRes = await fetch(`${baseUrl}/api/settlements/${settlement._id}`, {
       method: 'DELETE',
       headers: authHeaders,
@@ -188,7 +178,6 @@ test('Phase 4 Finance API: Expenses CRUD + GST ITC & Settlements Order Reconcili
     assert.equal(ordReverted.financials.actualSettlement, 0);
     assert.equal(ordReverted.financials.netProfit, 135);
 
-    // 5. Lump-sum Settlement (no linkedOrders & blank settlementRef auto-generates)
     const lumpRes = await fetch(`${baseUrl}/api/settlements`, {
       method: 'POST',
       headers: authHeaders,

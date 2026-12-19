@@ -27,8 +27,8 @@ export default function LanguageSwitcher({ variant = 'header', align = 'right' }
 
   const buttonCls =
     variant === 'auth'
-      ? 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition-colors'
-      : 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors';
+      ? 'sd-btn-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition-colors'
+      : 'sd-btn-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors';
 
   return (
     <div className="relative" ref={wrapRef}>
@@ -46,14 +46,18 @@ export default function LanguageSwitcher({ variant = 'header', align = 'right' }
           <Globe className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
         )}
         <span className="max-w-[96px] truncate">{currentLanguage.nativeLabel}</span>
-        <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        <ChevronDown
+          className={`h-3.5 w-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
       </button>
 
       {open && (
         <div
           role="listbox"
           aria-label={t('common.chooseLanguage')}
-          className={`absolute ${
+          className={`sd-dropdown-enter absolute ${
             align === 'left' ? 'left-0' : 'right-0'
           } mt-2 w-64 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl z-50 max-h-80 overflow-y-auto`}
         >
@@ -81,8 +85,8 @@ export default function LanguageSwitcher({ variant = 'header', align = 'right' }
                       {item.nativeLabel}
                     </span>
                     {item.isDefault && (
-                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        {t('common.default')}
+                      <span className="text-[10px] font-semibold text-emerald-700">
+                        · {t('common.default')}
                       </span>
                     )}
                   </div>

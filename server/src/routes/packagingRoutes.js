@@ -119,9 +119,6 @@ function computeSummary(items) {
   };
 }
 
-/**
- * GET /api/packaging
- */
 router.get('/', async (req, res, next) => {
   try {
     const items = await PackagingItem.find({ user: req.user._id }).sort({
@@ -137,10 +134,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/packaging/starter-kit
- * Idempotently creates common Indian e-commerce micro-packaging items with 0 stock.
- */
 router.post('/starter-kit', async (req, res, next) => {
   try {
     const existing = await PackagingItem.find({ user: req.user._id }).select('name');
@@ -176,11 +169,6 @@ router.post('/starter-kit', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/packaging/auto-kits
- * Idempotently ensures starter packaging items exist AND creates default
- * Packing Kits for Meesho, Flipkart, and Amazon if a platform has none yet.
- */
 router.post('/auto-kits', async (req, res, next) => {
   try {
     const existingItems = await PackagingItem.find({ user: req.user._id });
@@ -296,9 +284,6 @@ router.post('/auto-kits', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/packaging
- */
 router.post('/', async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
@@ -354,9 +339,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * PUT /api/packaging/:id
- */
 router.put('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -424,11 +406,6 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-/**
- * PATCH /api/packaging/:id/stock
- * Mode A (Bundle Purchase): { bundleQty, bundleCost, note? }
- * Mode B (Wastage / Manual Adjustment): { delta, reason?, changeType? }
- */
 router.patch('/:id/stock', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -443,7 +420,6 @@ router.patch('/:id/stock', async (req, res, next) => {
     const prevStock = Number(item.currentStock) || 0;
     const prevCpu = Number(item.costPerUnit) || 0;
 
-    // Mode A: Bundle purchase
     if (req.body.bundleQty !== undefined && Number(req.body.bundleQty) > 0) {
       const bundleQty = Number(req.body.bundleQty);
       const bundleCost = Math.max(0, Number(req.body.bundleCost) || 0);
@@ -480,7 +456,6 @@ router.patch('/:id/stock', async (req, res, next) => {
       return res.json({ item, movement });
     }
 
-    // Mode B: Wastage / Manual delta
     const delta = Number(req.body.delta);
     if (!Number.isFinite(delta) || delta === 0) {
       return res.status(400).json({
@@ -521,9 +496,6 @@ router.patch('/:id/stock', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/packaging/:id
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -537,7 +509,6 @@ router.delete('/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Packaging item not found.' });
     }
 
-    // Cleanly remove deleted packaging item from any saved recipes
     await PackingRecipe.updateMany(
       { user: req.user._id },
       { $pull: { items: { packagingItem: deleted._id } } }

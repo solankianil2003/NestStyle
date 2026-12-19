@@ -1,17 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Building2,
   Calculator,
   CheckCircle2,
+  Database,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
   Globe,
   KeyRound,
   Loader2,
+  Lock,
   Save,
+  ShieldCheck,
   Sliders,
   Trash2,
+  Upload,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -22,6 +31,7 @@ import PlatformBadge from '../components/ui/PlatformBadge';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 import InfoTooltip from '../components/ui/InfoTooltip';
 import { evaluateListingEconomics, solveRecommendedPrice } from '../lib/listingEconomics';
+import MuiSelectField, { MuiMenuItem } from '../components/ui/MuiSelectField';
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -65,9 +75,21 @@ const GST_STATE_CODES = {
 };
 
 export default function SettingsPage() {
-  const { user, updateProfile } = useAuth();
+  const {
+    user,
+    authUser,
+    canEditWorkspace,
+    isPartnerWorkspace,
+    activeWorkspaceId,
+    sharedWorkspaces,
+    updateProfile,
+    switchWorkspace,
+    refreshAuth,
+  } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, currentLanguage, languages, lang, setLang } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [form, setForm] = useState({
     name: '',
@@ -94,6 +116,69 @@ export default function SettingsPage() {
   const [showResetPw, setShowResetPw] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState('');
+
+  const [workspaceSummary, setWorkspaceSummary] = useState({
+    partners: [],
+    sharedWithMe: [],
+    recordCounts: {
+      products: 0,
+      packagingItems: 0,
+      packingRecipes: 0,
+      stockMovements: 0,
+      orders: 0,
+      returnHolds: 0,
+      expenses: 0,
+      settlements: 0,
+      totalRecords: 0,
+    },
+  });
+  const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [backupPreview, setBackupPreview] = useState(null);
+  const [restoreMode, setRestoreMode] = useState('merge');
+  const [applyProfileSettings, setApplyProfileSettings] = useState(false);
+  const [importingBackup, setImportingBackup] = useState(false);
+  const backupFileInputRef = useRef(null);
+
+  const [partnerForm, setPartnerForm] = useState({
+    email: '',
+    name: '',
+    permission: 'read',
+  });
+  const [addingPartner, setAddingPartner] = useState(false);
+  const [togglingPartnerId, setTogglingPartnerId] = useState('');
+  const [removingPartnerId, setRemovingPartnerId] = useState('');
+
+  const loadWorkspaceSummary = useCallback(async () => {
+    if (!authUser || !user) return;
+    setLoadingWorkspace(true);
+    try {
+      const { data } = await api.get('/api/workspace/summary');
+      setWorkspaceSummary({
+        partners: Array.isArray(data?.partners) ? data.partners : [],
+        sharedWithMe: Array.isArray(data?.sharedWithMe) ? data.sharedWithMe : [],
+        recordCounts: data?.recordCounts || {},
+      });
+    } catch {
+    } finally {
+      setLoadingWorkspace(false);
+    }
+  }, [authUser, user]);
+
+  useEffect(() => {
+    loadWorkspaceSummary();
+  }, [loadWorkspaceSummary]);
+
+  useEffect(() => {
+    if (location.hash === '#backup-partners') {
+      const timer = setTimeout(() => {
+        const el = document.getElementById('backup-partners');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [location.hash]);
 
   useEffect(() => {
     if (!user) return;
@@ -139,6 +224,10 @@ export default function SettingsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!isOwnerSession) {
+      showError(t('workspace.partnerViewingNoticeSub'));
+      return;
+    }
     if (!validate()) return;
 
     setSaving(true);
@@ -166,7 +255,11 @@ export default function SettingsPage() {
     e.preventDefault();
     setPwError('');
 
-    if (user?.isDemo) {
+    if (!isOwnerSession) {
+      setPwError(t('workspace.partnerViewingNoticeSub'));
+      return;
+    }
+    if (authUser?.isDemo) {
       setPwError(t('settings.errDemoPw'));
       return;
     }
@@ -204,7 +297,11 @@ export default function SettingsPage() {
     e.preventDefault();
     setResetError('');
 
-    if (user?.isDemo) {
+    if (!isOwnerSession) {
+      setResetError(t('workspace.partnerViewingNoticeSub'));
+      return;
+    }
+    if (authUser?.isDemo) {
       setResetError(t('settings.errDemoReset'));
       return;
     }
@@ -224,6 +321,7 @@ export default function SettingsPage() {
         confirmation: resetForm.confirmation.trim().toUpperCase(),
       });
       setResetForm({ password: '', confirmation: '' });
+      await loadWorkspaceSummary();
       showSuccess(
         t('settings.toastResetDone', { count: data?.deleted?.totalDeleted ?? 0 })
       );
@@ -233,6 +331,183 @@ export default function SettingsPage() {
       showError(msg);
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    if (!canEditWorkspace) {
+      showError(t('workspace.downloadBackupBlockedReadOnly'));
+      return;
+    }
+    setDownloadingBackup(true);
+    try {
+      const res = await api.get('/api/workspace/backup', { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug =
+        String(user?.brandName || brand.csvPrefix || 'shop')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'shop';
+      a.href = url;
+      a.download = `${brand.csvPrefix}-backup-${slug}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showSuccess(t('workspace.downloadBackupSuccess'));
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
+  const handleSelectBackupFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
+        showError(t('workspace.invalidBackupFile'));
+        setBackupPreview(null);
+        return;
+      }
+      const d = parsed.data;
+      setBackupPreview({
+        fileName: file.name,
+        raw: parsed,
+        sourceBrand: parsed.sourceAccount?.brandName || brand.defaultBrandName,
+        sourceBusiness: parsed.sourceAccount?.businessName || brand.defaultBusinessName,
+        exportedAt: parsed.exportedAt || '',
+        counts: {
+          products: Array.isArray(d.products) ? d.products.length : 0,
+          orders: Array.isArray(d.orders) ? d.orders.length : 0,
+          packaging: Array.isArray(d.packagingItems) ? d.packagingItems.length : 0,
+          expenses: Array.isArray(d.expenses) ? d.expenses.length : 0,
+          settlements: Array.isArray(d.settlements) ? d.settlements.length : 0,
+        },
+      });
+    } catch {
+      showError(t('workspace.invalidBackupFile'));
+      setBackupPreview(null);
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    if (!backupPreview?.raw) return;
+    if (authUser?.isDemo || isPartnerWorkspace) return;
+
+    setImportingBackup(true);
+    try {
+      const { data } = await api.post('/api/workspace/restore', {
+        backup: backupPreview.raw,
+        mode: restoreMode,
+        applyProfileSettings,
+      });
+      setBackupPreview(null);
+      if (backupFileInputRef.current) {
+        backupFileInputRef.current.value = '';
+      }
+      await Promise.all([refreshAuth(), loadWorkspaceSummary()]);
+      showSuccess(
+        t('workspace.importSuccess', { count: data?.importedCounts?.totalImported ?? 0 })
+      );
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setImportingBackup(false);
+    }
+  };
+
+  const handleConnectPartner = async (e) => {
+    e.preventDefault();
+    if (authUser?.isDemo || isPartnerWorkspace) return;
+    const email = partnerForm.email.trim().toLowerCase();
+    if (!email) {
+      showError(t('auth.errEmailReq'));
+      return;
+    }
+
+    setAddingPartner(true);
+    try {
+      await api.post('/api/workspace/partners', {
+        email,
+        name: partnerForm.name.trim(),
+        permission: partnerForm.permission,
+      });
+      setPartnerForm({ email: '', name: '', permission: 'read' });
+      await loadWorkspaceSummary();
+      showSuccess(t('workspace.partnerConnectedToast', { email }));
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setAddingPartner(false);
+    }
+  };
+
+  const handleTogglePartnerPermission = async (partner, nextPermission) => {
+    if (!partner || partner.permission === nextPermission) return;
+    setTogglingPartnerId(partner.id);
+    try {
+      await api.patch(`/api/workspace/partners/${partner.id}`, {
+        permission: nextPermission,
+      });
+      await loadWorkspaceSummary();
+      showSuccess(
+        nextPermission === 'edit'
+          ? t('workspace.permUpdatedEdit', { email: partner.partnerEmail })
+          : t('workspace.permUpdatedRead', { email: partner.partnerEmail })
+      );
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setTogglingPartnerId('');
+    }
+  };
+
+  const handleRemovePartner = async (partner) => {
+    setRemovingPartnerId(partner.id);
+    try {
+      await api.delete(`/api/workspace/partners/${partner.id}`);
+      await loadWorkspaceSummary();
+      showSuccess(t('workspace.partnerRemovedToast', { email: partner.partnerEmail }));
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setRemovingPartnerId('');
+    }
+  };
+
+  const handleOpenSharedShop = async (ownerId) => {
+    try {
+      await switchWorkspace(ownerId);
+      const target = sharedWorkspaces.find((s) => s.ownerId === ownerId);
+      showSuccess(
+        target
+          ? t('workspace.switchedToPartner', { shop: target.brandName })
+          : t('workspace.switchedToOwn')
+      );
+      navigate('/dashboard');
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    }
+  };
+
+  const handleLeaveSharedShop = async (sw) => {
+    try {
+      await api.delete(`/api/workspace/leave/${sw.ownerId}`);
+      if (activeWorkspaceId === sw.ownerId) {
+        await switchWorkspace('');
+      } else {
+        await refreshAuth();
+      }
+      await loadWorkspaceSummary();
+      showSuccess(t('workspace.leftShopToast', { shop: sw.brandName }));
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
     }
   };
 
@@ -289,29 +564,64 @@ export default function SettingsPage() {
 
   const displayBusiness = form.businessName.trim() || brand.defaultBusinessName;
   const displayBrand = form.brandName.trim() || brand.defaultBrandName;
-  const brandInitial = displayBrand.charAt(0).toUpperCase() || 'N';
+  const brandInitial =
+    displayBrand.charAt(0).toUpperCase() ||
+    brand.defaultBrandName.charAt(0).toUpperCase() ||
+    'S';
 
   const inputCls =
-    'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
+    'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
+
+  const isOwnerSession = !isPartnerWorkspace;
+  const ownAccount = authUser || user;
+  const resetTargetName =
+    [ownAccount?.brandName, ownAccount?.name].filter(Boolean).join(' · ') ||
+    ownAccount?.businessName ||
+    ownAccount?.email ||
+    brand.defaultBrandName;
+  const counts = workspaceSummary.recordCounts || {};
+  const sharedList =
+    workspaceSummary.sharedWithMe.length > 0 ? workspaceSummary.sharedWithMe : sharedWorkspaces;
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <section>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-          {t('settings.title')}
-        </h2>
-        <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
-          {t('settings.subtitle')}
-        </p>
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            {t('settings.title')}
+          </h2>
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+            {t('settings.subtitle')}
+          </p>
+        </div>
       </section>
 
-      {/* 2-Column Layout */}
+      {isPartnerWorkspace && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3.5 text-amber-950">
+          <div className="flex items-start gap-3 min-w-0">
+            <Lock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold">
+                {t('workspace.partnerViewingNoticeTitle', { shop: displayBrand })}
+              </p>
+              <p className="text-xs text-amber-900/80">
+                {t('workspace.partnerViewingNoticeSub')}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => switchWorkspace('')}
+            className="sd-btn-press rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100/40 shrink-0"
+          >
+            {t('workspace.backToMyShop')}
+          </button>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column (8 Cols) */}
         <div className="space-y-6 lg:col-span-8">
           <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Card 1: Business & Brand Identity */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3 min-w-0">
@@ -342,6 +652,7 @@ export default function SettingsPage() {
                 <input
                   id="set-name"
                   type="text"
+                  disabled={!isOwnerSession}
                   value={form.name}
                   onChange={(e) => handleChange('name', e.target.value)}
                   placeholder={brand.sampleOwnerName}
@@ -382,6 +693,7 @@ export default function SettingsPage() {
                 <input
                   id="set-business"
                   type="text"
+                  disabled={!isOwnerSession}
                   value={form.businessName}
                   onChange={(e) => handleChange('businessName', e.target.value)}
                   placeholder={brand.defaultBusinessName}
@@ -401,6 +713,7 @@ export default function SettingsPage() {
                 <input
                   id="set-brand"
                   type="text"
+                  disabled={!isOwnerSession}
                   value={form.brandName}
                   onChange={(e) => handleChange('brandName', e.target.value)}
                   placeholder={brand.defaultBrandName}
@@ -426,10 +739,11 @@ export default function SettingsPage() {
                     id="set-gst"
                     type="text"
                     maxLength={15}
+                    disabled={!isOwnerSession}
                     value={form.gstNumber}
                     onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
                     placeholder={`e.g. ${brand.sampleGstin}`}
-                    className={`block w-full rounded-xl border bg-white py-2.5 pl-3.5 text-sm font-mono uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                    className={`block w-full rounded-xl border bg-white py-2.5 pl-3.5 text-sm font-mono uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
                       isValidGst ? 'pr-44' : 'pr-3.5'
                     } ${
                       errors.gstNumber
@@ -454,7 +768,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Card 2: Default Pricing & Buffer Rules */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
@@ -482,9 +795,10 @@ export default function SettingsPage() {
                     type="number"
                     min="0"
                     step="0.5"
+                    disabled={!isOwnerSession}
                     value={form.packagingCostPerOrder}
                     onChange={(e) => handleChange('packagingCostPerOrder', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
                   />
                   <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     ₹
@@ -509,9 +823,10 @@ export default function SettingsPage() {
                     min="0"
                     max="100"
                     step="0.5"
+                    disabled={!isOwnerSession}
                     value={form.returnBufferPct}
                     onChange={(e) => handleChange('returnBufferPct', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
                   />
                   <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     %
@@ -535,9 +850,10 @@ export default function SettingsPage() {
                     min="0"
                     max="100"
                     step="0.5"
+                    disabled={!isOwnerSession}
                     value={form.targetMarginPct}
                     onChange={(e) => handleChange('targetMarginPct', e.target.value)}
-                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
                   />
                   <span className="flex items-center justify-center border-l border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-500">
                     %
@@ -557,8 +873,8 @@ export default function SettingsPage() {
               </span>
               <button
                 type="submit"
-                disabled={saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                disabled={saving || !isOwnerSession}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition-colors"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -571,7 +887,6 @@ export default function SettingsPage() {
           </section>
         </form>
 
-          {/* Language & Easy Terms Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3 min-w-0">
@@ -622,7 +937,477 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Card 3: Account Security / Change Password */}
+          <div id="backup-partners" className="space-y-6 scroll-mt-24">
+            <section className="rounded-2xl border border-sky-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-600">
+                    <Database className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900">
+                      {t('workspace.backupTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-500">{t('workspace.backupSub')}</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 tabular-nums">
+                  {t('workspace.backupBadge', { count: counts.totalRecords || 0 })}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 tabular-nums">
+                {[
+                  { label: t('workspace.countProducts'), val: counts.products || 0 },
+                  { label: t('workspace.countOrders'), val: counts.orders || 0 },
+                  { label: t('workspace.countPackaging'), val: counts.packagingItems || 0 },
+                  { label: t('workspace.countExpenses'), val: counts.expenses || 0 },
+                  { label: t('workspace.countSettlements'), val: counts.settlements || 0 },
+                  { label: t('workspace.countReturns'), val: counts.returnHolds || 0 },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2"
+                  >
+                    <p className="text-[11px] font-medium text-slate-500 truncate">{stat.label}</p>
+                    <p className="text-base font-bold text-slate-900">
+                      {loadingWorkspace ? '—' : stat.val}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={handleDownloadBackup}
+                  disabled={downloadingBackup || !canEditWorkspace}
+                  className="sd-btn-press inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-sky-700 disabled:opacity-50 transition-colors"
+                >
+                  {downloadingBackup ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  {downloadingBackup
+                    ? t('workspace.downloadingBackup')
+                    : t('workspace.downloadBackupBtn')}
+                </button>
+
+                {!canEditWorkspace && (
+                  <span className="text-xs font-medium text-amber-700">
+                    {t('workspace.downloadBackupBlockedReadOnly')}
+                  </span>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">{t('workspace.restoreTitle')}</h4>
+                  <p className="text-xs text-slate-500">{t('workspace.restoreSub')}</p>
+                </div>
+
+                {(authUser?.isDemo || !isOwnerSession) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                    {authUser?.isDemo
+                      ? t('workspace.demoDisabledNote')
+                      : t('workspace.partnerViewingNoticeSub')}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={backupFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                    onChange={handleSelectBackupFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                    onClick={() => backupFileInputRef.current?.click()}
+                    className="sd-btn-press inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-slate-500" />
+                    {t('workspace.chooseBackupFile')}
+                  </button>
+                  {backupPreview && (
+                    <span className="text-xs font-semibold text-slate-700 truncate max-w-xs">
+                      {backupPreview.fileName}
+                    </span>
+                  )}
+                </div>
+
+                {backupPreview && (
+                  <div className="rounded-xl border border-sky-200 bg-white p-3.5 space-y-3">
+                    <div className="space-y-0.5 text-xs">
+                      <p className="font-bold text-slate-900">
+                        {t('workspace.previewFromShop', {
+                          brand: backupPreview.sourceBrand,
+                          business: backupPreview.sourceBusiness,
+                        })}
+                      </p>
+                      {backupPreview.exportedAt && (
+                        <p className="text-slate-500">
+                          {t('workspace.previewDate', {
+                            date: new Date(backupPreview.exportedAt).toLocaleString(),
+                          })}
+                        </p>
+                      )}
+                      <p className="font-medium text-sky-700 tabular-nums pt-0.5">
+                        {t('workspace.previewSummary', backupPreview.counts)}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 border-t border-slate-100 pt-2.5 text-xs">
+                      <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="restoreMode"
+                          checked={restoreMode === 'merge'}
+                          onChange={() => setRestoreMode('merge')}
+                          className="accent-emerald-600"
+                        />
+                        <span>{t('workspace.modeMergeLabel')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 font-medium text-rose-700 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="restoreMode"
+                          checked={restoreMode === 'replace'}
+                          onChange={() => setRestoreMode('replace')}
+                          className="accent-rose-600"
+                        />
+                        <span>{t('workspace.modeReplaceLabel')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 font-medium text-slate-600 cursor-pointer pt-1">
+                        <input
+                          type="checkbox"
+                          checked={applyProfileSettings}
+                          onChange={(e) => setApplyProfileSettings(e.target.checked)}
+                          className="rounded accent-emerald-600"
+                        />
+                        <span>{t('workspace.applyProfileLabel')}</span>
+                      </label>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        disabled={importingBackup}
+                        onClick={handleRestoreBackup}
+                        className="sd-btn-press inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {importingBackup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        {importingBackup
+                          ? t('workspace.importingBtn')
+                          : t('workspace.importBtn')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-indigo-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900">
+                      {t('workspace.partnerTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-500">{t('workspace.partnerSub')}</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {t('workspace.connectedPartnersTitle', {
+                    count: workspaceSummary.partners.length,
+                  })}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  {t('workspace.sharedWithMeTitle', { email: authUser?.email || '' })}
+                </h4>
+                {sharedList.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500">
+                    {t('workspace.sharedWithMeEmpty')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {sharedList.map((sw) => {
+                      const isCurrent = activeWorkspaceId === sw.ownerId;
+                      return (
+                        <div
+                          key={sw.ownerId}
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-3 ${
+                            isCurrent
+                              ? 'border-emerald-300 bg-emerald-50/60'
+                              : 'border-slate-200 bg-slate-50/60'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {sw.brandName} ({sw.businessName})
+                              </p>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                  sw.permission === 'edit'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {sw.permission === 'edit' ? (
+                                  t('workspace.canEditShort')
+                                ) : (
+                                  <>
+                                    <Eye className="h-3 w-3" />
+                                    {t('workspace.readOnlyShort')}
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 truncate">
+                              {sw.ownerName} · {sw.ownerEmail}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isCurrent ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {t('workspace.currentlyOpenBadge')}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenSharedShop(sw.ownerId)}
+                                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                {t('workspace.openShopBtn')}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleLeaveSharedShop(sw)}
+                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                            >
+                              {t('workspace.leaveShopBtn')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <form
+                onSubmit={handleConnectPartner}
+                className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3.5"
+              >
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-indigo-600" />
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {t('workspace.addPartnerTitle')}
+                  </h4>
+                </div>
+
+                {(authUser?.isDemo || !isOwnerSession) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                    {authUser?.isDemo
+                      ? t('workspace.demoDisabledNote')
+                      : t('workspace.partnerViewingNoticeSub')}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="partner-email"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {t('workspace.partnerEmailLabel')}
+                    </label>
+                    <input
+                      id="partner-email"
+                      type="email"
+                      disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                      value={partnerForm.email}
+                      onChange={(e) =>
+                        setPartnerForm((p) => ({ ...p, email: e.target.value }))
+                      }
+                      placeholder={t('workspace.partnerEmailPlaceholder')}
+                      className={`${inputCls} disabled:bg-slate-100`}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="partner-name"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {t('workspace.partnerNameLabel')}
+                    </label>
+                    <input
+                      id="partner-name"
+                      type="text"
+                      disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                      value={partnerForm.name}
+                      onChange={(e) =>
+                        setPartnerForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                      placeholder={t('workspace.partnerNamePlaceholder')}
+                      className={`${inputCls} disabled:bg-slate-100`}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="partner-perm"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {t('workspace.initialAccessLabel')}
+                    </label>
+                    <div className="mt-1">
+                      <MuiSelectField
+                        id="partner-perm"
+                        disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                        value={partnerForm.permission}
+                        onChange={(e) =>
+                          setPartnerForm((p) => ({ ...p, permission: e.target.value }))
+                        }
+                        ariaLabel={t('workspace.initialAccessLabel')}
+                      >
+                        <MuiMenuItem value="read">{t('workspace.permReadOption')}</MuiMenuItem>
+                        <MuiMenuItem value="edit">{t('workspace.permEditOption')}</MuiMenuItem>
+                      </MuiSelectField>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={addingPartner || Boolean(authUser?.isDemo) || !isOwnerSession}
+                    className="sd-btn-press inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {addingPartner ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                    {addingPartner
+                      ? t('workspace.connectingPartner')
+                      : t('workspace.connectPartnerBtn')}
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  {t('workspace.connectedPartnersTitle', {
+                    count: workspaceSummary.partners.length,
+                  })}
+                </h4>
+
+                {workspaceSummary.partners.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500">
+                    {t('workspace.noPartnersYet')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {workspaceSummary.partners.map((p) => {
+                      const isToggling = togglingPartnerId === p.id;
+                      const isRemoving = removingPartnerId === p.id;
+                      return (
+                        <div
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {p.partnerName || p.partnerEmail}
+                              </p>
+                              <span
+                                className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
+                                  p.partnerRegistered
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                }`}
+                              >
+                                {p.partnerRegistered
+                                  ? t('workspace.statusRegistered')
+                                  : t('workspace.statusWaitingSignup')}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 truncate">{p.partnerEmail}</p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                              <button
+                                type="button"
+                                disabled={isToggling || !isOwnerSession || Boolean(authUser?.isDemo)}
+                                onClick={() => handleTogglePartnerPermission(p, 'read')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                  p.permission === 'read'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <Eye className="h-3 w-3" />
+                                {t('workspace.readOnlyShort')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isToggling || !isOwnerSession || Boolean(authUser?.isDemo)}
+                                onClick={() => handleTogglePartnerPermission(p, 'edit')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                  p.permission === 'edit'
+                                    ? 'bg-emerald-600 text-white shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                {t('workspace.editShort')}
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={isRemoving || !isOwnerSession || Boolean(authUser?.isDemo)}
+                              onClick={() => handleRemovePartner(p)}
+                              aria-label={t('common.delete')}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              {isRemoving ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
           <form
             onSubmit={handlePasswordSubmit}
             className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
@@ -642,7 +1427,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {user?.isDemo ? (
+              {authUser?.isDemo ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   {t('settings.demoSandboxLocked')}
@@ -655,9 +1440,11 @@ export default function SettingsPage() {
               )}
             </div>
 
-            {user?.isDemo && (
+            {(authUser?.isDemo || !isOwnerSession) && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
-                {t('settings.demoPwNotice')}
+                {authUser?.isDemo
+                  ? t('settings.demoPwNotice')
+                  : t('workspace.partnerViewingNoticeSub')}
               </div>
             )}
 
@@ -676,7 +1463,7 @@ export default function SettingsPage() {
                   <input
                     id="pw-current"
                     type={showPw.current ? 'text' : 'password'}
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     value={pwForm.currentPassword}
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, currentPassword: e.target.value }))
@@ -686,7 +1473,7 @@ export default function SettingsPage() {
                   />
                   <button
                     type="button"
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     onClick={() => setShowPw((p) => ({ ...p, current: !p.current }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
                     aria-label={showPw.current ? t('auth.hidePassword') : t('auth.showPassword')}
@@ -704,7 +1491,7 @@ export default function SettingsPage() {
                   <input
                     id="pw-new"
                     type={showPw.next ? 'text' : 'password'}
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     value={pwForm.newPassword}
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, newPassword: e.target.value }))
@@ -714,7 +1501,7 @@ export default function SettingsPage() {
                   />
                   <button
                     type="button"
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     onClick={() => setShowPw((p) => ({ ...p, next: !p.next }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
                     aria-label={showPw.next ? t('auth.hidePassword') : t('auth.showPassword')}
@@ -732,7 +1519,7 @@ export default function SettingsPage() {
                   <input
                     id="pw-confirm"
                     type={showPw.confirm ? 'text' : 'password'}
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     value={pwForm.confirmPassword}
                     onChange={(e) =>
                       setPwForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
@@ -742,7 +1529,7 @@ export default function SettingsPage() {
                   />
                   <button
                     type="button"
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     onClick={() => setShowPw((p) => ({ ...p, confirm: !p.confirm }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
                     aria-label={showPw.confirm ? t('auth.hidePassword') : t('auth.showPassword')}
@@ -759,7 +1546,7 @@ export default function SettingsPage() {
               </span>
               <button
                 type="submit"
-                disabled={pwSaving || Boolean(user?.isDemo)}
+                disabled={pwSaving || Boolean(authUser?.isDemo) || !isOwnerSession}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition-colors"
               >
                 {pwSaving ? (
@@ -772,7 +1559,6 @@ export default function SettingsPage() {
             </div>
           </form>
 
-          {/* Card 4: Reset Workspace Business Data (Account Preserved) */}
           <form
             onSubmit={handleResetWorkspace}
             className="rounded-2xl border border-rose-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
@@ -795,8 +1581,16 @@ export default function SettingsPage() {
             </div>
 
             <div className="rounded-xl border border-rose-200/70 bg-rose-50/60 px-4 py-3 text-xs font-medium text-rose-800">
-              {t('settings.resetWarning', { id: user?.id || user?._id || '—' })}
+              {t('settings.resetWarning', { name: resetTargetName })}
             </div>
+
+            {(authUser?.isDemo || !isOwnerSession) && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+                {authUser?.isDemo
+                  ? t('settings.errDemoReset')
+                  : t('workspace.partnerViewingNoticeSub')}
+              </div>
+            )}
 
             {resetError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
@@ -813,7 +1607,7 @@ export default function SettingsPage() {
                   <input
                     id="reset-pw"
                     type={showResetPw ? 'text' : 'password'}
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     value={resetForm.password}
                     onChange={(e) =>
                       setResetForm((prev) => ({ ...prev, password: e.target.value }))
@@ -823,7 +1617,7 @@ export default function SettingsPage() {
                   />
                   <button
                     type="button"
-                    disabled={Boolean(user?.isDemo)}
+                    disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                     onClick={() => setShowResetPw((p) => !p)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-50"
                     aria-label={showResetPw ? t('auth.hidePassword') : t('auth.showPassword')}
@@ -840,7 +1634,7 @@ export default function SettingsPage() {
                 <input
                   id="reset-confirm"
                   type="text"
-                  disabled={Boolean(user?.isDemo)}
+                  disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
                   value={resetForm.confirmation}
                   onChange={(e) =>
                     setResetForm((prev) => ({ ...prev, confirmation: e.target.value }))
@@ -854,7 +1648,7 @@ export default function SettingsPage() {
             <div className="flex justify-end border-t border-rose-100 pt-4">
               <button
                 type="submit"
-                disabled={resetting || Boolean(user?.isDemo)}
+                disabled={resetting || Boolean(authUser?.isDemo) || !isOwnerSession}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50 transition-colors"
               >
                 {resetting ? (
@@ -868,7 +1662,6 @@ export default function SettingsPage() {
           </form>
         </div>
 
-        {/* Right Column (4 Cols): Live Preview + Simulation */}
         <aside className="space-y-6 lg:col-span-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
             <h3 className="text-sm font-bold text-slate-900">

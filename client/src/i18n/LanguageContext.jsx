@@ -24,7 +24,6 @@ function getStoredLang() {
     const saved = localStorage.getItem(brand.langStorageKey);
     if (saved && LANGUAGE_MAP[saved]) return saved;
   } catch {
-    // Ignore storage access errors
   }
   return DEFAULT_LANGUAGE_CODE;
 }
@@ -71,7 +70,6 @@ export function LanguageProvider({ children }) {
           setLoadedLocales((prev) => ({ ...prev, [lang]: mod.default }));
         }
       } catch {
-        // Fallback silently to English if chunk fails to load
       } finally {
         if (active) setIsLoadingLang(false);
       }
@@ -114,7 +112,6 @@ export function LanguageProvider({ children }) {
     try {
       localStorage.setItem(brand.langStorageKey, valid);
     } catch {
-      // Ignore storage access errors
     }
   }, []);
 

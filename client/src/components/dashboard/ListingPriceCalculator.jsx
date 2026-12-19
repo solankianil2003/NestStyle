@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, Image as ImageIcon, Layers } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronUp, Image as ImageIcon, Layers } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import InfoTooltip from '../ui/InfoTooltip';
 import {
@@ -8,11 +8,36 @@ import {
   solveRecommendedPrice,
 } from '../../lib/listingEconomics';
 import MeeshoStrategyModal from './MeeshoStrategyModal';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 
 const PLATFORMS = [
-  { id: 'Meesho', defaultComm: 0, defaultClosingFee: 0, defaultShipDeducted: false, defaultShipFee: 61, hintKey: 'dashboard.calcTipMeesho' },
-  { id: 'Flipkart', defaultComm: 0, defaultClosingFee: 18, defaultShipDeducted: true, defaultShipFee: 65, hintKey: 'dashboard.calcTipFlipkart' },
-  { id: 'Amazon', defaultComm: 15, defaultClosingFee: 20, defaultShipDeducted: true, defaultShipFee: 65, hintKey: 'dashboard.calcTipAmazon' },
+  {
+    id: 'Meesho',
+    activeCls: 'bg-fuchsia-600 text-white shadow-sm shadow-fuchsia-600/25',
+    defaultComm: 0,
+    defaultClosingFee: 0,
+    defaultShipDeducted: false,
+    defaultShipFee: 61,
+    hintKey: 'dashboard.calcTipMeesho',
+  },
+  {
+    id: 'Flipkart',
+    activeCls: 'bg-blue-600 text-white shadow-sm shadow-blue-600/25',
+    defaultComm: 0,
+    defaultClosingFee: 18,
+    defaultShipDeducted: true,
+    defaultShipFee: 65,
+    hintKey: 'dashboard.calcTipFlipkart',
+  },
+  {
+    id: 'Amazon',
+    activeCls: 'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
+    defaultComm: 15,
+    defaultClosingFee: 20,
+    defaultShipDeducted: true,
+    defaultShipFee: 65,
+    hintKey: 'dashboard.calcTipAmazon',
+  },
 ];
 
 const MEESHO_SLABS = {
@@ -21,7 +46,10 @@ const MEESHO_SLABS = {
   '500g-1kg': { label: '500g–1kg (Combo/Heavy)', tight: 86, loose: 105, returnFee: 185 },
 };
 
-export default function ListingPriceCalculator({ calculatorDefaults }) {
+export default function ListingPriceCalculator({
+  calculatorDefaults,
+  defaultAdvancedOpen = false,
+}) {
   const { t, tEnum } = useLanguage();
   const defaultBuf = calculatorDefaults?.defaultBufferSettings || {
     packagingCostPerOrder: 7.5,
@@ -35,6 +63,7 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
     [calculatorDefaults]
   );
 
+  const [showAdvanced, setShowAdvanced] = useState(defaultAdvancedOpen);
   const [platform, setPlatform] = useState('Meesho');
   const [selectedVariantKey, setSelectedVariantKey] = useState('custom');
   const [wholesaleCost, setWholesaleCost] = useState('170');
@@ -46,15 +75,19 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
   const [commissionPct, setCommissionPct] = useState('0');
   const [closingFee, setClosingFee] = useState('0');
   const [fixedShipFee, setFixedShipFee] = useState('61');
-  const [shipDeducted, setShipDeducted] = useState(false); // false = Meesho Supplier Price (customer sees +ship)
+  const [shipDeducted, setShipDeducted] = useState(false);
   const [rtoPct, setRtoPct] = useState(String(defaultBuf.returnBufferPct ?? 12));
-  const [dtoPct, setDtoPct] = useState('8'); // Customer return %
+  const [dtoPct, setDtoPct] = useState('8');
   const [reverseReturnFee, setReverseReturnFee] = useState('155');
   const [targetMarginPct, setTargetMarginPct] = useState(String(defaultBuf.targetMarginPct ?? 20));
 
   const [weightSlab, setWeightSlab] = useState('250-500g');
   const [imageMode, setImageMode] = useState('tight');
   const [strategyModal, setStrategyModal] = useState({ open: false, tab: 'ladder' });
+
+  useEffect(() => {
+    setShowAdvanced(defaultAdvancedOpen);
+  }, [defaultAdvancedOpen]);
 
   const variantOptions = useMemo(() => {
     const list = [];
@@ -159,42 +192,38 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
     reverseReturnFee: revFee,
   });
 
-  // WDRP (Wrong/Defective Return Only): buyer waives casual size/mind returns -> DTO drops to ~2%
-  const wdrpSolved = solveRecommendedPrice({
-    wCost,
-    tagCost,
-    packCost: pCost,
-    gstRate,
-    commRate,
-    closingFee: closingFeeNum,
-    forwardShipFee: fwdShipFee,
-    shipDeductedFromSeller: shipDeducted,
-    rtoPct: rtoRate,
-    dtoPct: Math.min(2, dtoRate),
-    reverseReturnFee: revFee,
-    targetMarginPct: Math.max(8, Math.min(12, marginRate - 3)),
-  });
-
   const activePlatMeta = PLATFORMS.find((p) => p.id === platform) || PLATFORMS[0];
   const currentSlabMeta = MEESHO_SLABS[weightSlab] || MEESHO_SLABS['250-500g'];
 
   const inputCls =
-    'mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
+    'mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
+
+  const splitTotal = Math.max(
+    1,
+    wCost + tagCost + pCost + mainEval.gstDeduction + mainEval.avgReturnLossPerOrder + Math.max(0, mainEval.trueProfitPerOrder)
+  );
+  const pctCloth = Math.round(((wCost + tagCost) / splitTotal) * 100);
+  const pctPack = Math.round((pCost / splitTotal) * 100);
+  const pctReserve = Math.round(
+    ((mainEval.gstDeduction + mainEval.avgReturnLossPerOrder) / splitTotal) * 100
+  );
+  const pctProfit = Math.max(0, 100 - pctCloth - pctPack - pctReserve);
 
   return (
-    <section className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <section className="sd-card-hover flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5">
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-1.5">
-              <Calculator className="h-4 w-4 text-emerald-600 shrink-0" />
-              {t('dashboard.calculatorTitle')}
-            </h3>
-            <p className="text-xs text-slate-500">{t('dashboard.calculatorSub')}</p>
-          </div>
+        <div>
+          <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs">
+              <Calculator className="h-3.5 w-3.5 shrink-0" />
+            </span>
+            {t('dashboard.calculatorTitle')}
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            {showAdvanced ? t('dashboard.calculatorSub') : t('dashboard.calcSimpleHint')}
+          </p>
         </div>
 
-        {/* Platform Switcher */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1">
             {PLATFORMS.map((plat) => (
@@ -202,9 +231,9 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
                 key={plat.id}
                 type="button"
                 onClick={() => handlePlatformChange(plat)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`sd-btn-press rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                   platform === plat.id
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? plat.activeCls
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -212,293 +241,351 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
               </button>
             ))}
           </div>
-          <span className="text-[11px] font-medium text-slate-500">
-            {t(activePlatMeta.hintKey)}
-          </span>
+          {showAdvanced && (
+            <span className="text-[11px] font-medium text-slate-500">
+              {t(activePlatMeta.hintKey)}
+            </span>
+          )}
         </div>
 
-        {/* Meesho Real Shipping & Supplier Panel Model Switch */}
-        {platform === 'Meesho' && (
-          <div className="mt-2.5 rounded-xl border border-slate-200/90 bg-slate-50/70 p-2.5 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <select
-                value={weightSlab}
-                onChange={(e) => handleMeeshoPreset(e.target.value, imageMode)}
-                aria-label="Meesho Weight Slab"
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 focus:border-emerald-600 focus:outline-none"
-              >
-                {Object.entries(MEESHO_SLABS).map(([key, val]) => (
-                  <option key={key} value={key}>
-                    {val.label}
-                  </option>
-                ))}
-              </select>
-
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[10.5px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => handleMeeshoPreset(weightSlab, 'tight')}
-                  className={`rounded-md px-2 py-0.5 transition-colors ${
-                    imageMode === 'tight'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Opt Img (₹{currentSlabMeta.tight})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMeeshoPreset(weightSlab, 'loose')}
-                  className={`rounded-md px-2 py-0.5 transition-colors ${
-                    imageMode === 'loose'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Normal (₹{currentSlabMeta.loose})
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-white p-0.5 text-[10.5px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setShipDeducted(false)}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  !shipDeducted
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Meesho Price (+Buyer Ship)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShipDeducted(true)}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  shipDeducted
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Free Delivery (You Bear Ship)
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Compact Form Grid */}
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="col-span-3">
-            <select
+        <div className="mt-3 space-y-2.5">
+          {variantOptions.length > 0 && (
+            <MuiSelectField
+              compact
+              surface="subtle"
               value={selectedVariantKey}
               onChange={(e) => handleVariantPick(e.target.value)}
-              aria-label={t('dashboard.pickDesignAria')}
-              className="block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              ariaLabel={t('dashboard.pickDesignAria')}
             >
-              <option value="custom">{t('dashboard.customCostEntry')}</option>
+              <MuiMenuItem value="custom">{t('dashboard.customCostEntry')}</MuiMenuItem>
               {variantOptions.map((opt) => (
-                <option key={opt.key} value={opt.key}>
+                <MuiMenuItem key={opt.key} value={opt.key}>
                   {opt.label} (₹{opt.costPrice}
                   {opt.extraTagPackingCost > 0 ? `+₹${opt.extraTagPackingCost}` : ''})
-                </option>
+                </MuiMenuItem>
               ))}
-            </select>
+            </MuiSelectField>
+          )}
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600">
+                {t('dashboard.costLabel')}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={wholesaleCost}
+                onChange={(e) => setWholesaleCost(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                <span>{t('dashboard.packLabel')}</span>
+                <InfoTooltip text={t('tooltips.packCost')} />
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={packingCost}
+                onChange={(e) => setPackingCost(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600">
+                {t('dashboard.marginPctLabel')}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="65"
+                step="1"
+                value={targetMarginPct}
+                onChange={(e) => setTargetMarginPct(e.target.value)}
+                className={inputCls}
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              {t('dashboard.costLabel')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={wholesaleCost}
-              onChange={(e) => setWholesaleCost(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              {t('dashboard.tagCostLabel')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              value={extraTagCost}
-              onChange={(e) => setExtraTagCost(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
-              <span>{t('dashboard.packLabel')}</span>
-              <InfoTooltip text={t('tooltips.packCost')} />
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              value={packingCost}
-              onChange={(e) => setPackingCost(e.target.value)}
-              className={inputCls}
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          >
+            {showAdvanced ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" />
+                {t('dashboard.calcHideAdvanced')}
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" />
+                {t('dashboard.calcShowAdvanced')}
+              </>
+            )}
+          </button>
 
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              {t('dashboard.commPctLabel')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="80"
-              step="0.5"
-              value={commissionPct}
-              onChange={(e) => setCommissionPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              {platform === 'Meesho' && !shipDeducted ? 'Buyer Ship (₹)' : t('dashboard.fixedShipFeeLabel')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={fixedShipFee}
-              onChange={(e) => setFixedShipFee(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
-              <span>{t('dashboard.gstPctLabel')}</span>
-              <InfoTooltip text={t('tooltips.gst')} />
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="28"
-              step="0.5"
-              value={gstPct}
-              onChange={(e) => setGstPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
+          {showAdvanced && (
+            <div className="sd-dropdown-enter space-y-2.5 pt-2 border-t border-slate-100">
+              {platform === 'Meesho' && (
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="w-full sm:w-44">
+                      <MuiSelectField
+                        compact
+                        value={weightSlab}
+                        onChange={(e) => handleMeeshoPreset(e.target.value, imageMode)}
+                        ariaLabel="Meesho Weight Slab"
+                      >
+                        {Object.entries(MEESHO_SLABS).map(([key, val]) => (
+                          <MuiMenuItem key={key} value={key}>
+                            {val.label}
+                          </MuiMenuItem>
+                        ))}
+                      </MuiSelectField>
+                    </div>
 
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              RTO % (₹0 fee)
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="60"
-              step="1"
-              value={rtoPct}
-              onChange={(e) => setRtoPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              Cust Ret % (DTO)
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="60"
-              step="1"
-              value={dtoPct}
-              onChange={(e) => setDtoPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              DTO Fee (₹)
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="5"
-              value={reverseReturnFee}
-              onChange={(e) => setReverseReturnFee(e.target.value)}
-              className={inputCls}
-            />
-          </div>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[10.5px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => handleMeeshoPreset(weightSlab, 'tight')}
+                        className={`rounded-md px-2 py-0.5 transition-colors ${
+                          imageMode === 'tight'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Opt Img (₹{currentSlabMeta.tight})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMeeshoPreset(weightSlab, 'loose')}
+                        className={`rounded-md px-2 py-0.5 transition-colors ${
+                          imageMode === 'loose'
+                            ? 'bg-slate-900 text-white'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Normal (₹{currentSlabMeta.loose})
+                      </button>
+                    </div>
+                  </div>
 
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              Closing Fee (₹)
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={closingFee}
-              onChange={(e) => setClosingFee(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-semibold text-slate-500">
-              {t('dashboard.marginPctLabel')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="65"
-              step="1"
-              value={targetMarginPct}
-              onChange={(e) => setTargetMarginPct(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div className="flex flex-col justify-end pb-1.5 text-right tabular-nums">
-            <span className="text-[10px] font-semibold text-slate-400">
-              {t('dashboard.readyCostShort')}
-            </span>
-            <span className="text-xs font-bold text-slate-800">{fmtINR(mainEval.baseUnitCost)}</span>
-          </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-white p-0.5 text-[10.5px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setShipDeducted(false)}
+                      className={`rounded-md px-2 py-1 transition-colors ${
+                        !shipDeducted
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Meesho Price (+Buyer Ship)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShipDeducted(true)}
+                      className={`rounded-md px-2 py-1 transition-colors ${
+                        shipDeducted
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Free Delivery (You Bear Ship)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    {t('dashboard.tagCostLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={extraTagCost}
+                    onChange={(e) => setExtraTagCost(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    {t('dashboard.commPctLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="80"
+                    step="0.5"
+                    value={commissionPct}
+                    onChange={(e) => setCommissionPct(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    {platform === 'Meesho' && !shipDeducted
+                      ? 'Buyer Ship (₹)'
+                      : t('dashboard.fixedShipFeeLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={fixedShipFee}
+                    onChange={(e) => setFixedShipFee(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+
+                <div>
+                  <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
+                    <span>{t('dashboard.gstPctLabel')}</span>
+                    <InfoTooltip text={t('tooltips.gst')} />
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="28"
+                    step="0.5"
+                    value={gstPct}
+                    onChange={(e) => setGstPct(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    RTO %
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="1"
+                    value={rtoPct}
+                    onChange={(e) => setRtoPct(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    Cust Ret %
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="1"
+                    value={dtoPct}
+                    onChange={(e) => setDtoPct(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    Return Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="5"
+                    value={reverseReturnFee}
+                    onChange={(e) => setReverseReturnFee(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-semibold text-slate-500">
+                    Closing Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={closingFee}
+                    onChange={(e) => setClosingFee(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div className="flex flex-col justify-end pb-1.5 text-right tabular-nums">
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {t('dashboard.readyCostShort')}
+                  </span>
+                  <span className="text-xs font-bold text-slate-800">
+                    {fmtINR(mainEval.baseUnitCost)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Real-Market Result Summary */}
-      <div className="mt-4 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 tabular-nums space-y-1.5">
+      <div className="mt-4 rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/75 via-teal-50/35 to-white p-3.5 tabular-nums space-y-2">
         <div className="flex items-baseline justify-between gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-slate-600">
-            {platform === 'Meesho' && !shipDeducted ? 'Meesho Price:' : t('dashboard.recommendedPrice')}{' '}
-            <strong className="text-base font-extrabold text-slate-900">
+          <span className="text-xs font-semibold text-slate-700">
+            {t('dashboard.calcSellAt', { platform: tEnum('platform', platform) })}
+          </span>
+          <div className="flex items-baseline gap-2">
+            <strong className="text-2xl font-extrabold tracking-tight text-slate-900">
               ₹{mainEval.sellingPrice.toLocaleString('en-IN')}
             </strong>
-          </span>
-          {platform === 'Meesho' && (
-            <span className="rounded bg-white border border-slate-200 px-2 py-0.5 text-[10.5px] font-semibold text-slate-700">
-              WDRP: ₹{wdrpSolved.recommendedPrice.toLocaleString('en-IN')}
-            </span>
-          )}
-          {solvedMain.denomUncapped <= 0.08 && (
-            <span className="rounded bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-              {t('dashboard.cappedBadge')}
-            </span>
-          )}
+            {solvedMain.denomUncapped <= 0.08 && (
+              <span className="text-[11px] font-semibold text-amber-700">
+                ({t('dashboard.cappedBadge')})
+              </span>
+            )}
+          </div>
         </div>
 
-        {platform === 'Meesho' && !shipDeducted && (
-          <p className="text-[11px] font-medium text-slate-600">
-            Buyer App Price: <strong className="text-slate-900">{fmtINR(mainEval.customerAppPrice)}</strong>{' '}
-            (₹{mainEval.sellingPrice} + ₹{fwdShipFee} ship) • Delivered Payout:{' '}
-            <strong className="text-slate-900">{fmtINR(mainEval.bankPayoutDelivered)}</strong>
-          </p>
-        )}
+        <p className="text-xs font-bold text-emerald-700">
+          {t('dashboard.calcYouKeep', { profit: fmtINR(mainEval.trueProfitPerOrder) })}
+        </p>
 
-        {(platform !== 'Meesho' || shipDeducted) && (
-          <p className="text-xs font-medium text-slate-600">
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+          <div
+            className="h-full bg-indigo-500 transition-all duration-300"
+            style={{ width: `${pctCloth}%` }}
+            title={`Cloth: ${fmtINR(wCost + tagCost)}`}
+          />
+          <div
+            className="h-full bg-sky-500 transition-all duration-300"
+            style={{ width: `${pctPack}%` }}
+            title={`Packing: ${fmtINR(pCost)}`}
+          />
+          <div
+            className="h-full bg-amber-400 transition-all duration-300"
+            style={{ width: `${pctReserve}%` }}
+            title={`GST & Return Reserve: ${fmtINR(mainEval.gstDeduction + mainEval.avgReturnLossPerOrder)}`}
+          />
+          <div
+            className="h-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${pctProfit}%` }}
+            title={`Your Profit: ${fmtINR(mainEval.trueProfitPerOrder)}`}
+          />
+        </div>
+
+        {platform === 'Meesho' && !shipDeducted ? (
+          <p className="text-[11px] text-slate-600">
+            {t('dashboard.calcBuyerPays', {
+              appPrice: fmtINR(mainEval.customerAppPrice),
+              sellPrice: fmtINR(mainEval.sellingPrice),
+              ship: fmtINR(fwdShipFee),
+            })}
+          </p>
+        ) : (
+          <p className="text-[11px] text-slate-600">
             {t('dashboard.bankPayoutEstLine', {
               payout: fmtINR(mainEval.bankPayoutDelivered),
               fees: fmtINR(mainEval.totalSellerFees),
@@ -506,34 +593,30 @@ export default function ListingPriceCalculator({ calculatorDefaults }) {
           </p>
         )}
 
-        <p className="text-xs font-bold text-emerald-700">
-          True Net Profit: +{fmtINR(mainEval.trueProfitPerOrder)}/order ({mainEval.trueMarginPct}%) •{' '}
-          <span className="font-semibold text-slate-600">
-            Delivered: +{fmtINR(mainEval.deliveredProfit)}
-          </span>
-        </p>
-
         <p className="text-[11px] text-slate-500">
-          GST: {fmtINR(mainEval.gstDeduction)} • Avg Return Loss/Order: {fmtINR(mainEval.avgReturnLossPerOrder)} ({mainEval.deliveredSharePct}% delivered)
+          {t('dashboard.calcCostSplit', {
+            cloth: fmtINR(wCost + tagCost),
+            pack: fmtINR(pCost),
+            reserve: fmtINR(mainEval.gstDeduction + mainEval.avgReturnLossPerOrder),
+          })}
         </p>
 
-        {/* Multi-listing Ladder + Image Optimizer Actions */}
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/80">
+        <div className="grid grid-cols-2 gap-2 pt-1.5">
           <button
             type="button"
             onClick={() => setStrategyModal({ open: true, tab: 'ladder' })}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 transition-colors"
+            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-2 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100/75 transition-colors"
           >
-            <Layers className="h-3.5 w-3.5 text-emerald-600" />
-            Price Check & 4 Tiers
+            <Layers className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+            <span className="truncate">{t('dashboard.calcPriceToolsBtn')}</span>
           </button>
           <button
             type="button"
             onClick={() => setStrategyModal({ open: true, tab: 'image' })}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 transition-colors"
+            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-fuchsia-200/80 bg-fuchsia-50/75 px-2.5 py-2 text-[11px] font-semibold text-fuchsia-800 hover:bg-fuchsia-100/75 transition-colors"
           >
-            <ImageIcon className="h-3.5 w-3.5 text-slate-600" />
-            12-Variant Image Tool
+            <ImageIcon className="h-3.5 w-3.5 text-fuchsia-600 shrink-0" />
+            <span className="truncate">{t('dashboard.calcPhotoToolBtn')}</span>
           </button>
         </div>
       </div>

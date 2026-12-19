@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const CATEGORIES = [
   'Platform Polybag',
@@ -140,9 +142,9 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
   const unitDisplay = tEnum('unit', unit);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <h3 className="text-lg font-bold text-slate-900">
             {isEditing ? t('modals.packaging.editTitle') : t('modals.packaging.addTitle')}
           </h3>
@@ -156,7 +158,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -182,45 +184,55 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.packaging.categoryLabel')}
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className={inputCls}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {tEnum('packagingCategory', c)}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1">
+                <MuiSelectField
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  ariaLabel={t('modals.packaging.categoryLabel')}
+                >
+                  {CATEGORIES.map((c) => (
+                    <MuiMenuItem key={c} value={c}>
+                      {tEnum('packagingCategory', c)}
+                    </MuiMenuItem>
+                  ))}
+                </MuiSelectField>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.packaging.platformLabel')}
               </label>
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                className={inputCls}
-              >
-                {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
-                    {tEnum('platform', p)}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1">
+                <MuiSelectField
+                  value={platform}
+                  onChange={(e) => setPlatform(e.target.value)}
+                  ariaLabel={t('modals.packaging.platformLabel')}
+                >
+                  {PLATFORMS.map((p) => (
+                    <MuiMenuItem key={p} value={p}>
+                      {tEnum('platform', p)}
+                    </MuiMenuItem>
+                  ))}
+                </MuiSelectField>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.packaging.unitLabel')}
               </label>
-              <select value={unit} onChange={(e) => setUnit(e.target.value)} className={inputCls}>
-                {UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {tEnum('unit', u)}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1">
+                <MuiSelectField
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  ariaLabel={t('modals.packaging.unitLabel')}
+                >
+                  {UNITS.map((u) => (
+                    <MuiMenuItem key={u} value={u}>
+                      {tEnum('unit', u)}
+                    </MuiMenuItem>
+                  ))}
+                </MuiSelectField>
+              </div>
             </div>
           </div>
 
@@ -308,7 +320,6 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
             </div>
           </div>
 
-          {/* Live Cost & Stock Value Check */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs tabular-nums space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-slate-600">
@@ -361,6 +372,6 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const RECIPE_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -101,9 +103,9 @@ export default function RecipeModal({
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">
               {isEditing ? t('modals.recipe.editTitle') : t('modals.recipe.addTitle')}
@@ -122,7 +124,7 @@ export default function RecipeModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -140,27 +142,29 @@ export default function RecipeModal({
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('modals.recipe.platformLabel')}
                   </label>
-                  <select
-                    value={platform}
-                    onChange={(e) => {
-                      const nextPlat = e.target.value;
-                      setPlatform(nextPlat);
-                      if (!isEditing) {
-                        setName(
-                          t('modals.recipe.defaultRecipeName', {
-                            platform: tEnum('platform', nextPlat),
-                          })
-                        );
-                      }
-                    }}
-                    className={inputCls}
-                  >
-                    {RECIPE_PLATFORMS.map((p) => (
-                      <option key={p} value={p}>
-                        {tEnum('platform', p)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <MuiSelectField
+                      value={platform}
+                      onChange={(e) => {
+                        const nextPlat = e.target.value;
+                        setPlatform(nextPlat);
+                        if (!isEditing) {
+                          setName(
+                            t('modals.recipe.defaultRecipeName', {
+                              platform: tEnum('platform', nextPlat),
+                            })
+                          );
+                        }
+                      }}
+                      ariaLabel={t('modals.recipe.platformLabel')}
+                    >
+                      {RECIPE_PLATFORMS.map((p) => (
+                        <MuiMenuItem key={p} value={p}>
+                          {tEnum('platform', p)}
+                        </MuiMenuItem>
+                      ))}
+                    </MuiSelectField>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
@@ -214,18 +218,23 @@ export default function RecipeModal({
                         className="grid grid-cols-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
                       >
                         <div className="col-span-6 sm:col-span-7">
-                          <select
+                          <MuiSelectField
+                            compact
                             value={row.packagingItem}
                             onChange={(e) => handleRowChange(idx, 'packagingItem', e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
                           >
+                            {packagingItems.length === 0 && (
+                              <MuiMenuItem value="" disabled>
+                                —
+                              </MuiMenuItem>
+                            )}
                             {packagingItems.map((it) => (
-                              <option key={it._id} value={it._id}>
+                              <MuiMenuItem key={it._id} value={it._id}>
                                 {it.name} (₹{Number(it.costPerUnit || 0).toFixed(2)}/
                                 {tEnum('unit', it.unit)})
-                              </option>
+                              </MuiMenuItem>
                             ))}
-                          </select>
+                          </MuiSelectField>
                         </div>
                         <div className="col-span-3 sm:col-span-2">
                           <input
@@ -292,6 +301,6 @@ export default function RecipeModal({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

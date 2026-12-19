@@ -1,5 +1,3 @@
-// Lightweight zero-dependency Store-mode ZIP archive builder (PKZIP spec)
-
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -30,10 +28,6 @@ export function dataUrlToUint8Array(dataUrl) {
   return out;
 }
 
-/**
- * entries: Array<{ name: string, bytes: Uint8Array }>
- * Returns a Blob ('application/zip')
- */
 export function buildZipBlob(entries) {
   const encoder = new TextEncoder();
   const localChunks = [];
@@ -45,13 +39,12 @@ export function buildZipBlob(entries) {
     const data = entry.bytes;
     const crc = crc32(data);
 
-    // Local file header (30 bytes + filename)
     const lh = new ArrayBuffer(30);
     const lv = new DataView(lh);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // Store (no compression — JPEGs are already compressed)
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true);
     lv.setUint16(12, 0, true);
     lv.setUint32(14, crc, true);
@@ -62,7 +55,6 @@ export function buildZipBlob(entries) {
 
     localChunks.push(new Uint8Array(lh), nameBytes, data);
 
-    // Central directory header (46 bytes + filename)
     const cd = new ArrayBuffer(46);
     const cv = new DataView(cd);
     cv.setUint32(0, 0x02014b50, true);

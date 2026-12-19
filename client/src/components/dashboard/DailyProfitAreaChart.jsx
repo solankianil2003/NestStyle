@@ -90,10 +90,10 @@ export default function DailyProfitAreaChart({
         )
       : trendSeries;
 
-  const strokeHex = '#059669';
+  const lineGradId = `${gradId}-line`;
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5">
+    <div className="sd-card-hover flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
@@ -109,7 +109,7 @@ export default function DailyProfitAreaChart({
           <p className="text-sm font-bold text-emerald-600">
             {totalDispatchedUnits} {t('common.pcs')}
           </p>
-          <p className="text-[11px] font-medium text-slate-500">
+          <p className="text-[11px] font-medium text-indigo-600">
             {t('dashboard.chartBankShort', { amount: fmtCompactINR(totalBankReceived) })}
           </p>
         </div>
@@ -124,8 +124,14 @@ export default function DailyProfitAreaChart({
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeHex} stopOpacity="0.22" />
-              <stop offset="100%" stopColor={strokeHex} stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
+              <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.10" />
+              <stop offset="100%" stopColor="#6366F1" stopOpacity="0.01" />
+            </linearGradient>
+            <linearGradient id={lineGradId} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#10B981" />
+              <stop offset="55%" stopColor="#0EA5E9" />
+              <stop offset="100%" stopColor="#6366F1" />
             </linearGradient>
           </defs>
 
@@ -144,14 +150,15 @@ export default function DailyProfitAreaChart({
             );
           })}
 
-          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={areaPath} fill={`url(#${gradId})`} className="sd-chart-area" />
           <path
             d={linePath}
             fill="none"
-            stroke={strokeHex}
-            strokeWidth="2.25"
+            stroke={`url(#${lineGradId})`}
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className="sd-chart-line"
           />
 
           {hasRealData &&
@@ -161,10 +168,11 @@ export default function DailyProfitAreaChart({
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r="3.25"
+                    r="3.75"
                     fill="#FFFFFF"
-                    stroke={strokeHex}
-                    strokeWidth="2"
+                    stroke="#0EA5E9"
+                    strokeWidth="2.25"
+                    className="transition-transform duration-150 hover:scale-125"
                   />
                   <title>
                     {fmtShortDate(pt.date)}: {pt.dispatchedUnits || 0} {t('common.pcs')} ·{' '}

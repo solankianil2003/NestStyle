@@ -54,9 +54,6 @@ function computeNetProfitForOrder(order, settlementAmt, useActual) {
   return baseAmt > 0 ? round2(baseAmt - gst - prodCost - packCost) : 0;
 }
 
-/**
- * GET /api/settlements
- */
 router.get('/', async (req, res, next) => {
   try {
     const [settlements, unsettledDelivered] = await Promise.all([
@@ -104,9 +101,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * GET /api/settlements/unsettled-orders?platform=Meesho
- */
 router.get('/unsettled-orders', async (req, res, next) => {
   try {
     const query = {
@@ -126,9 +120,6 @@ router.get('/unsettled-orders', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/settlements
- */
 router.post('/', async (req, res, next) => {
   try {
     const platform = req.body.platform;
@@ -220,10 +211,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/settlements/:id
- * Reverts linked Orders to Unsettled and deletes settlement.
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

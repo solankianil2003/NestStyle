@@ -26,7 +26,6 @@ async function resolvePackagingConsumption(userId, platform, packingRecipeId, un
     return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
   }
 
-  // Direct polybag / packaging item reference: "pkg:<objectId>"
   if (typeof packingRecipeId === 'string' && packingRecipeId.startsWith('pkg:')) {
     const pkgId = packingRecipeId.slice(4);
     if (mongoose.isValidObjectId(pkgId)) {
@@ -85,8 +84,6 @@ async function resolvePackagingConsumption(userId, platform, packingRecipeId, un
     return { resolvedRecipeId, consumedPackaging, packagingCostTotal };
   }
 
-  // Fallback when no PackingRecipe exists for this platform:
-  // Automatically deduct 1 stocked Platform Polybag per unit/order if seller has one in stock.
   if (!packingRecipeId) {
     let polybag = await PackagingItem.findOne({
       user: userId,
@@ -154,9 +151,6 @@ async function generateBatchRef(userId, platform, dateInput, mode = 'dispatch') 
   return candidate;
 }
 
-/**
- * Compensating rollback for stock deductions and StockMovement audit logs.
- */
 async function rollbackStockDeduction(userId, receipt) {
   if (!receipt) return;
   const { productDeductions = [], pkgDeductions = [], movementIds = [] } = receipt;
@@ -195,12 +189,7 @@ async function rollbackStockDeduction(userId, receipt) {
   }
 }
 
-/**
- * Verify stock sufficiency and deduct both garment variants and packaging items.
- * Returns a compensating rollback receipt so callers can revert if Order.create fails.
- */
 async function verifyAndDeductStock(userId, order, options = {}) {
-  // 1. Load products and verify variant stock
   const productIds = [...new Set(order.items.map((it) => String(it.product)))];
   const productDocs = await Product.find({ _id: { $in: productIds }, user: userId });
   const productMap = new Map(productDocs.map((p) => [String(p._id), p]));
@@ -234,7 +223,6 @@ async function verifyAndDeductStock(userId, order, options = {}) {
     }
   }
 
-  // 2. Load packaging items and verify stock
   const pkgIds = [...new Set((order.consumedPackaging || []).map((p) => String(p.packagingItem)))];
   const pkgDocs =
     pkgIds.length > 0 ? await PackagingItem.find({ _id: { $in: pkgIds }, user: userId }) : [];
@@ -264,7 +252,6 @@ async function verifyAndDeductStock(userId, order, options = {}) {
     }
   }
 
-  // 3. Apply deductions & prepare StockMovement audit entries
   const movements = [];
   const defaultNote = `Order #${order.orderNumber} (${order.platform})`;
 
@@ -358,9 +345,6 @@ async function verifyAndDeductStock(userId, order, options = {}) {
   };
 }
 
-/**
- * Restore garment variant stock (e.g. on resellable Return or Cancellation/Delete).
- */
 async function restoreGarmentStock(userId, items, changeType, note) {
   const productIds = [...new Set(items.map((it) => String(it.product)))];
   const productDocs = await Product.find({ _id: { $in: productIds }, user: userId });
@@ -398,9 +382,6 @@ async function restoreGarmentStock(userId, items, changeType, note) {
   }
 }
 
-/**
- * Restore packaging consumables stock (ONLY on Cancelled or Deleted before return).
- */
 async function restorePackagingStock(userId, consumedPackaging, note) {
   const pkgIds = [...new Set((consumedPackaging || []).map((p) => String(p.packagingItem)))];
   if (pkgIds.length === 0) return;
@@ -435,9 +416,6 @@ async function restorePackagingStock(userId, consumedPackaging, note) {
   }
 }
 
-/**
- * GET /api/orders
- */
 router.get('/', async (req, res, next) => {
   try {
     const query = { user: req.user._id };
@@ -553,10 +531,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/orders/daily-dispatch
- * Bulk / Product-Wise Daily Orders Dispatch (no AWB / Sub-Order ID / customer details required)
- */
 router.post('/daily-dispatch', async (req, res, next) => {
   try {
     const platform = req.body.platform;
@@ -632,7 +606,6 @@ router.post('/daily-dispatch', async (req, res, next) => {
       });
     }
 
-    // Resolve Packing Recipe OR stocked Platform Polybag fallback (skip if explicitly 'none')
     const {
       resolvedRecipeId,
       consumedPackaging,
@@ -697,10 +670,6 @@ router.post('/daily-dispatch', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/orders/daily-return
- * Daily Returns & RTO Entry -> NEVER auto-restocks; creates ReturnHold QC queue items (delta: 0).
- */
 router.post('/daily-return', async (req, res, next) => {
   try {
     const platform = req.body.platform;
@@ -893,7 +862,6 @@ router.post('/daily-return', async (req, res, next) => {
       });
     }
 
-    // Calculate sunk packaging cost from platform's default PackingRecipe or stocked Platform Polybag
     const {
       resolvedRecipeId: returnRecipeId,
       consumedPackaging,
@@ -965,9 +933,6 @@ router.post('/daily-return', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/orders
- */
 router.post('/', async (req, res, next) => {
   try {
     const platform = req.body.platform;
@@ -983,7 +948,6 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ error: 'Select at least one SKU item for this order.' });
     }
 
-    // Resolve Product Variants & Cost Snapshots
     const prodIds = [...new Set(rawItems.map((i) => i.product).filter(mongoose.isValidObjectId))];
     const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
     const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
@@ -1021,7 +985,6 @@ router.post('/', async (req, res, next) => {
       });
     }
 
-    // Resolve Packaging Recipe OR customPackaging overrides
     let resolvedRecipeId = null;
     const consumedPackaging = [];
     let packagingCostTotal = 0;
@@ -1126,10 +1089,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * PATCH /api/orders/:id/status
- * Smart Indian E-Commerce Status & Return Transition Engine
- */
 router.patch('/:id/status', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -1173,7 +1132,6 @@ router.patch('/:id/status', async (req, res, next) => {
       order.notes = String(req.body.notes || '').trim();
     }
 
-    // Case 1: Pending -> Packed/Dispatched or Delivered (deduct stock if not yet deducted)
     if (
       (nextStatus === 'Packed/Dispatched' || nextStatus === 'Delivered') &&
       !order.stockDeducted
@@ -1197,7 +1155,6 @@ router.patch('/:id/status', async (req, res, next) => {
             )
           : 0;
     }
-    // Case 2: Transition to Delivered when already stockDeducted
     else if (nextStatus === 'Delivered') {
       order.status = 'Delivered';
       if (req.body.actualSettlement !== undefined && req.body.actualSettlement !== '') {
@@ -1215,7 +1172,6 @@ router.patch('/:id/status', async (req, res, next) => {
             )
           : 0;
     }
-    // Case 3: Transition to RTO or Customer Return -> NEVER auto-restock; place in ReturnHold QC queue
     else if (nextStatus === 'RTO (Courier Return)' || nextStatus === 'Customer Return') {
       const wasAlreadyReturned =
         order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
@@ -1309,7 +1265,6 @@ router.patch('/:id/status', async (req, res, next) => {
         await StockMovement.insertMany(qcMovs);
       }
     }
-    // Case 4: Transition to Cancelled
     else if (nextStatus === 'Cancelled') {
       if (order.returnRestocked) {
         return res.status(400).json({
@@ -1351,9 +1306,6 @@ router.patch('/:id/status', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/orders/:id
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

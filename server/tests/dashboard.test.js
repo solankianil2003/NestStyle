@@ -42,7 +42,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       Authorization: `Bearer ${token}`,
     };
 
-    // 1. Product: 10 pcs @ ₹170, lowStockThreshold = 8
     const prodRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
       headers: authHeaders,
@@ -63,7 +62,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
     const { product } = await prodRes.json();
     const variant = product.variants[0];
 
-    // 2. Packaging: 10 pcs @ ₹4/pc, lowStockThreshold = 15
     const bagRes = await fetch(`${baseUrl}/api/packaging`, {
       method: 'POST',
       headers: authHeaders,
@@ -90,7 +88,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       }),
     });
 
-    // 3. Stock-Only Daily Dispatch of 3 pcs on Meesho (garmentCost = 510, packCost = 12)
     const dispRes = await fetch(`${baseUrl}/api/orders/daily-dispatch`, {
       method: 'POST',
       headers: authHeaders,
@@ -109,7 +106,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       body: JSON.stringify({ status: 'Delivered' }),
     });
 
-    // Daily Return of 2 pcs (1 Restocked -> ₹170 credit back; 1 Damaged -> stays in netGarmentCostUsed)
     const retRes = await fetch(`${baseUrl}/api/orders/daily-return`, {
       method: 'POST',
       headers: authHeaders,
@@ -123,7 +119,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
     const { holds } = await retRes.json();
     const holdId = holds[0]._id;
 
-    // Resolve 1 pc ADD_TO_STOCK, 1 pc MARK_DAMAGED
     await fetch(`${baseUrl}/api/return-holds/${holdId}/resolve`, {
       method: 'PATCH',
       headers: authHeaders,
@@ -135,16 +130,12 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       body: JSON.stringify({ action: 'MARK_DAMAGED', qty: 1 }),
     });
 
-    // Check before bank payout: hasBankPayouts === false
     const preDash = await (
       await fetch(`${baseUrl}/api/dashboard/overview?period=30d`, { headers: authHeaders })
     ).json();
     assert.equal(preDash.metrics.hasBankPayouts, false);
     assert.equal(preDash.metrics.bankReceived, 0);
 
-    // 4. Expenses:
-    // - Garment Purchase ₹1700 (MUST NOT subtract from trueNetProfit!)
-    // - Marketplace Ads ₹50 (MUST subtract from trueNetProfit!)
     await fetch(`${baseUrl}/api/expenses`, {
       method: 'POST',
       headers: authHeaders,
@@ -167,7 +158,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       }),
     });
 
-    // 5. Lump-Sum Settlement (linkedOrders: []) ₹650 bank credit; TDS 7 & Ads deduction 15 informational only
     await fetch(`${baseUrl}/api/settlements`, {
       method: 'POST',
       headers: authHeaders,
@@ -181,7 +171,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
       }),
     });
 
-    // 6. Check Dashboard Overview
     const dashRes = await fetch(`${baseUrl}/api/dashboard/overview?period=30d`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -196,7 +185,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
     assert.equal(dash.metrics.netGarmentCostUsed, 340);
     assert.equal(dash.metrics.packagingUsedCost, 12);
     assert.equal(dash.metrics.extraExpenses, 50);
-    // Real Profit = 650 - 340 - 12 - 50 = 248 (excludes 1700 Garment Purchase & 15 informational settlement deduction!)
     assert.equal(dash.metrics.trueNetProfit, 248);
     assert.equal(dash.metrics.totalStockPurchases, 1700);
     assert.equal(dash.metrics.cashflowNet, -1100);
@@ -204,19 +192,16 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
     assert.equal(dash.metrics.totalGstItc, 94);
     assert.equal(dash.metrics.totalTdsDeducted, 7);
 
-    // Remaining stock: 10 - 3 + 1 = 8 garments @ 170 = 1360; 7 bags @ 4 = 28
     assert.equal(dash.metrics.garmentStockUnits, 8);
     assert.equal(dash.metrics.garmentStockValue, 1360);
     assert.equal(dash.metrics.packagingStockValue, 28);
     assert.equal(dash.metrics.totalInventoryValue, 1388);
 
-    // Alerts
     assert.equal(dash.alerts.lowStockProducts.length, 1);
     assert.equal(dash.alerts.lowStockProducts[0].sku, 'NS-DASH-BLK-L');
     assert.equal(dash.alerts.lowStockPackaging.length, 1);
     assert.equal(dash.alerts.lowStockPackaging[0].name, 'Meesho Bag (10x12)');
 
-    // Platform breakdown & trend series
     const meeshoRow = dash.platformPerformance.find((p) => p.platform === 'Meesho');
     assert.equal(meeshoRow.dispatchedUnits, 3);
     assert.equal(meeshoRow.deliveredUnits, 3);
@@ -227,7 +212,6 @@ test('Phase 5 Dashboard API: Cash-accurate bank payout profit math without doubl
     assert.equal(dash.trendSeries[0].dispatchedUnits, 3);
     assert.equal(dash.trendSeries[0].bankReceived, 650);
 
-    // 7. Verify all 5 CSV exports
     for (const exportType of ['orders', 'inventory', 'packaging', 'expenses', 'settlements']) {
       const csvRes = await fetch(`${baseUrl}/api/dashboard/export/${exportType}`, {
         headers: { Authorization: `Bearer ${token}` },

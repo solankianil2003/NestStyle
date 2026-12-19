@@ -67,9 +67,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
-      {/* Left Brand / Value Showcase Panel */}
       <div className="relative flex flex-col justify-between bg-[#0B141D] text-white px-7 py-9 sm:px-12 sm:py-12 lg:w-1/2 overflow-hidden">
-        {/* Subtle technical grid & emerald radial glow */}
         <div
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
@@ -84,7 +82,6 @@ export default function LoginPage() {
           aria-hidden="true"
         />
 
-        {/* Top Logo */}
         <div className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white ring-1 ring-emerald-400/30 font-extrabold text-lg">
             {brand.appName.charAt(0).toUpperCase()}
@@ -95,7 +92,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Hero Copy + Live Preview Widget */}
         <div className="relative my-10 lg:my-0 space-y-6 max-w-lg">
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-white">
             {t('auth.heroLoginTitle')}
@@ -134,13 +130,11 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Footer Stack Badge */}
         <div className="relative text-xs font-medium text-slate-400">
           {t('auth.stackTagline')}
         </div>
       </div>
 
-      {/* Right Sign-In Form Panel */}
       <div className="relative flex flex-1 items-center justify-center bg-white px-6 py-14 sm:px-12 lg:w-1/2">
         <div className="absolute top-4 right-4 z-30 sm:top-6 sm:right-6">
           <LanguageSwitcher variant="auth" align="right" />
@@ -154,7 +148,6 @@ export default function LoginPage() {
             <p className="mt-1 text-sm text-slate-500">{t('auth.signInSub')}</p>
           </div>
 
-          {/* Segmented Auth Mode Switcher */}
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 border border-slate-200/70">
             <span className="flex items-center justify-center rounded-lg bg-white py-2 text-xs font-semibold text-slate-900 shadow-sm">
               {t('auth.signInTab')}

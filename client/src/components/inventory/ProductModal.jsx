@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Loader2, Plus, Shirt, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiDatePickerField from '../ui/MuiDatePickerField';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const PRESET_COLORS = ['Black', 'Grey', 'Navy', 'Olive', 'Maroon', 'White'];
 const QUICK_SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
@@ -338,7 +341,6 @@ export default function ProductModal({
             cleanedSizes[sz] = q;
           }
         }
-        // Preserve any extra non-toggled existing size if still present
         for (const [sz, val] of Object.entries(row.sizes || {})) {
           if (activeSet.has(sz)) continue;
           const q = Math.max(0, Number(val) || 0);
@@ -393,10 +395,9 @@ export default function ProductModal({
   const hasAllWaist = WAIST_SIZE_PRESET.every((s) => activeSizes.includes(s));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
               <Shirt className="h-5 w-5" />
@@ -420,14 +421,13 @@ export default function ProductModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700">
               {error}
             </div>
           )}
 
-          {/* Row 1 */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -463,16 +463,15 @@ export default function ProductModal({
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.product.purchaseDateLabel')}
               </label>
-              <input
-                type="date"
+              <MuiDatePickerField
+                className="mt-1.5"
                 value={purchaseDate}
-                onChange={(e) => setPurchaseDate(e.target.value)}
-                className={inputCls}
+                onChange={setPurchaseDate}
+                ariaLabel={t('modals.product.purchaseDateLabel')}
               />
             </div>
           </div>
 
-          {/* Row 2 */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -510,7 +509,6 @@ export default function ProductModal({
             </div>
           </div>
 
-          {/* Compact Collapsible Category, GST & Alert Settings */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
             <button
               type="button"
@@ -555,16 +553,18 @@ export default function ProductModal({
                   <label className="block text-[11px] font-semibold text-slate-600">
                     {t('modals.product.gstLabel')}
                   </label>
-                  <select
-                    value={gstPct}
+                  <MuiSelectField
+                    compact
+                    className="mt-1"
+                    value={String(gstPct)}
                     onChange={(e) => setGstPct(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    ariaLabel={t('modals.product.gstLabel')}
                   >
-                    <option value="5">5% (Apparel ≤ ₹1000)</option>
-                    <option value="12">12% (Apparel &gt; ₹1000)</option>
-                    <option value="18">18%</option>
-                    <option value="0">0%</option>
-                  </select>
+                    <MuiMenuItem value="5">5% (Apparel ≤ ₹1000)</MuiMenuItem>
+                    <MuiMenuItem value="12">12% (Apparel &gt; ₹1000)</MuiMenuItem>
+                    <MuiMenuItem value="18">18%</MuiMenuItem>
+                    <MuiMenuItem value="0">0%</MuiMenuItem>
+                  </MuiSelectField>
                 </div>
 
                 <div>
@@ -596,7 +596,6 @@ export default function ProductModal({
             )}
           </div>
 
-          {/* Section 3: Active Sizes Selector + Colors Matrix */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -648,7 +647,6 @@ export default function ProductModal({
               </div>
             </div>
 
-            {/* Flexible Sizes Toggle Bar */}
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
               <span className="text-[11px] font-semibold text-slate-500 mr-1">
                 {t('modals.product.activeSizesLabel')}
@@ -779,7 +777,6 @@ export default function ProductModal({
             </div>
           </div>
 
-          {/* Bottom Summary Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 tabular-nums">
             <div>
               <p className="text-[11px] font-medium text-slate-500">
@@ -819,7 +816,6 @@ export default function ProductModal({
             </div>
           </div>
 
-          {/* Footer */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
@@ -843,6 +839,6 @@ export default function ProductModal({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

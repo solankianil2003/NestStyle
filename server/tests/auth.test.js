@@ -17,14 +17,12 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
   let createdId = null;
 
   try {
-    // 1. Health check
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     const healthJson = await healthRes.json();
     assert.equal(healthJson.ok, true);
     assert.equal(healthJson.dbConnected, true);
 
-    // 2. Register user with defaults
     const regRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -42,7 +40,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     assert.equal(regData.user.password, undefined);
     createdId = regData.user.id;
 
-    // 3. Duplicate email rejected
     const dupRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -54,7 +51,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     });
     assert.equal(dupRes.status, 409);
 
-    // 4. Invalid login rejected
     const badLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -62,7 +58,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     });
     assert.equal(badLoginRes.status, 401);
 
-    // 5. Valid login succeeds
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -72,7 +67,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     const loginData = await loginRes.json();
     assert.ok(loginData.token);
 
-    // 6. Protected GET /api/auth/me rejects missing token & accepts Bearer token
     const unauthMe = await fetch(`${baseUrl}/api/auth/me`);
     assert.equal(unauthMe.status, 401);
 
@@ -83,7 +77,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     const meData = await meRes.json();
     assert.equal(meData.user.email, testEmail);
 
-    // 7. PUT /api/auth/profile updates business details, GSTIN & buffer settings
     const putRes = await fetch(`${baseUrl}/api/auth/profile`, {
       method: 'PUT',
       headers: {
@@ -111,7 +104,6 @@ test('Auth API: register, duplicate rejection, login, me, change-password, and p
     assert.equal(putData.user.defaultBufferSettings.returnBufferPct, 18);
     assert.equal(putData.user.defaultBufferSettings.targetMarginPct, 24);
 
-    // 8. PUT /api/auth/change-password validates current password and updates
     const badPwRes = await fetch(`${baseUrl}/api/auth/change-password`, {
       method: 'PUT',
       headers: {

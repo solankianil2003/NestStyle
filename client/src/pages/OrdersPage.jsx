@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
@@ -21,6 +22,7 @@ import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import OrderModal from '../components/orders/OrderModal';
 import ReturnStatusModal from '../components/orders/ReturnStatusModal';
+import MuiDatePickerField from '../components/ui/MuiDatePickerField';
 
 const PLATFORM_FILTERS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 const STATUS_PILLS = [
@@ -88,6 +90,7 @@ function getStatusDisplay(status) {
 }
 
 export default function OrdersPage() {
+  const { canEditWorkspace } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, tEnum } = useLanguage();
 
@@ -153,7 +156,6 @@ export default function OrdersPage() {
       setRecipes(recRes.data.recipes || []);
       setPackagingItems(pkgRes.data.items || []);
     } catch {
-      // Non-fatal
     }
   }, []);
 
@@ -306,7 +308,6 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Row */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -317,32 +318,33 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => openDailyModal('return')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-            {t('orders.logReturnRto')}
-          </button>
-          <button
-            type="button"
-            onClick={() => openDailyModal('dispatch')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            {t('orders.logDailyOrders')}
-          </button>
-        </div>
+        {canEditWorkspace && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => openDailyModal('return')}
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/75 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-amber-800 hover:bg-amber-100/80 transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              {t('orders.logReturnRto')}
+            </button>
+            <button
+              type="button"
+              onClick={() => openDailyModal('dispatch')}
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-violet-600/20 hover:brightness-105 transition-all"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {t('orders.logDailyOrders')}
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* Top 4 KPI Cards (Stock-Accurate) */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+        <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-violet-200/75 bg-gradient-to-br from-violet-50/65 via-white to-white p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">{t('orders.totalOrders')}</p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+            <p className="text-xs font-semibold text-slate-600">{t('orders.totalOrders')}</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100/80 text-violet-700">
               <Box className="h-4 w-4" />
             </div>
           </div>
@@ -351,38 +353,41 @@ export default function OrdersPage() {
             <span className="text-sm font-semibold text-slate-500">{t('common.pcs')}</span>
           </p>
           <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
-            Meesho <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Meesho ?? summary.platformBreakdown?.Meesho ?? 0}</span>
+            <span className="text-fuchsia-700 font-semibold">Meesho</span>{' '}
+            <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Meesho ?? summary.platformBreakdown?.Meesho ?? 0}</span>
             {' · '}
-            FK <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Flipkart ?? summary.platformBreakdown?.Flipkart ?? 0}</span>
+            <span className="text-blue-700 font-semibold">FK</span>{' '}
+            <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Flipkart ?? summary.platformBreakdown?.Flipkart ?? 0}</span>
             {' · '}
-            AMZ <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Amazon ?? summary.platformBreakdown?.Amazon ?? 0}</span>
+            <span className="text-amber-700 font-semibold">AMZ</span>{' '}
+            <span className="font-semibold text-slate-800">{summary.platformUnitsBreakdown?.Amazon ?? summary.platformBreakdown?.Amazon ?? 0}</span>
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs font-semibold text-slate-600">
               {t('orders.inTransitDispatched')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
               <Truck className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="mt-2 text-2xl font-bold text-sky-700 tabular-nums">
             {summary.inTransitPcs ?? summary.inTransitCount}{' '}
-            <span className="text-sm font-semibold text-slate-500">{t('common.pcs')}</span>
+            <span className="text-sm font-semibold text-sky-600/80">{t('common.pcs')}</span>
           </p>
           <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
             {t('orders.batchesCountSub', { count: summary.inTransitCount || 0 })}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs font-semibold text-slate-600">
               {t('orders.deliveredQty')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
               <PackageCheck className="h-4 w-4" />
             </div>
           </div>
@@ -395,13 +400,13 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+        <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-rose-50/55 via-white to-white p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+            <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
               <span>{t('orders.returnsRtoPcs')}</span>
               <InfoTooltip text={t('tooltips.rto')} />
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50 text-slate-600">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
               <RotateCcw className="h-4 w-4" />
             </div>
           </div>
@@ -419,7 +424,6 @@ export default function OrdersPage() {
         </div>
       </section>
 
-      {/* Filter Toolbar */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-3 space-y-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
@@ -452,25 +456,30 @@ export default function OrdersPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                aria-label={t('orders.fromDateLabel')}
-                className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
-              />
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                aria-label={t('orders.toDateLabel')}
-                className="block w-full sm:w-[136px] rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none"
-              />
+              <div className="w-full sm:w-[172px]">
+                <MuiDatePickerField
+                  compact
+                  clearable
+                  surface="subtle"
+                  value={fromDate}
+                  onChange={setFromDate}
+                  ariaLabel={t('orders.fromDateLabel')}
+                />
+              </div>
+              <div className="w-full sm:w-[172px]">
+                <MuiDatePickerField
+                  compact
+                  clearable
+                  surface="subtle"
+                  value={toDate}
+                  onChange={setToDate}
+                  ariaLabel={t('orders.toDateLabel')}
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Status Chips */}
         <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
           {STATUS_PILLS.map((st) => {
             const active = statusFilter === st.id;
@@ -500,7 +509,6 @@ export default function OrdersPage() {
         </div>
       </section>
 
-      {/* Batches Table (Desktop) + Mobile Cards */}
       {visibleOrders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600">
@@ -512,26 +520,27 @@ export default function OrdersPage() {
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
             {t('orders.emptySub')}
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => openDailyModal('dispatch')}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              <Plus className="h-4 w-4" /> {t('orders.logFirstBatch')}
-            </button>
-            <button
-              type="button"
-              onClick={() => openDailyModal('return')}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <RotateCcw className="h-4 w-4 text-slate-500" /> {t('orders.logReturnRto')}
-            </button>
-          </div>
+          {canEditWorkspace && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => openDailyModal('dispatch')}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" /> {t('orders.logFirstBatch')}
+              </button>
+              <button
+                type="button"
+                onClick={() => openDailyModal('return')}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-4 w-4 text-slate-500" /> {t('orders.logReturnRto')}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <>
-          {/* Desktop Table */}
           <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-100 text-xs">
@@ -639,81 +648,91 @@ export default function OrdersPage() {
                         </td>
 
                         <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            {order.status === 'Pending' && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                              >
-                                <Truck className="h-3 w-3" /> {t('orders.dispatchBtn')}
-                              </button>
-                            )}
-                            {(order.status === 'Pending' ||
-                              order.status === 'Packed/Dispatched') && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickStatus(order, 'Delivered')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                              >
-                                <Check className="h-3 w-3" /> {t('orders.markDelivered')}
-                              </button>
-                            )}
-                            {!isReturn && order.status !== 'Cancelled' && (
-                              <>
+                          {canEditWorkspace ? (
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {order.status === 'Pending' && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setReturnContext({
-                                      order,
-                                      targetStatus: 'RTO (Courier Return)',
-                                    })
-                                  }
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
+                                  onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                                 >
-                                  {t('orders.rtoBtn')}
+                                  <Truck className="h-3 w-3" /> {t('orders.dispatchBtn')}
                                 </button>
+                              )}
+                              {(order.status === 'Pending' ||
+                                order.status === 'Packed/Dispatched') && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setReturnContext({
-                                      order,
-                                      targetStatus: 'Customer Return',
-                                    })
-                                  }
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                  onClick={() => handleQuickStatus(order, 'Delivered')}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                                 >
-                                  {t('orders.returnBtn')}
+                                  <Check className="h-3 w-3" /> {t('orders.markDelivered')}
                                 </button>
-                              </>
-                            )}
-                            {isReturn && (
-                              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
-                                {order.returnRestocked
+                              )}
+                              {!isReturn && order.status !== 'Cancelled' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReturnContext({
+                                        order,
+                                        targetStatus: 'RTO (Courier Return)',
+                                      })
+                                    }
+                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
+                                  >
+                                    {t('orders.rtoBtn')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReturnContext({
+                                        order,
+                                        targetStatus: 'Customer Return',
+                                      })
+                                    }
+                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                  >
+                                    {t('orders.returnBtn')}
+                                  </button>
+                                </>
+                              )}
+                              {isReturn && (
+                                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                  {order.returnRestocked
+                                    ? t('orders.restockedLabel')
+                                    : t('orders.inQcQueueLabel')}
+                                </span>
+                              )}
+                              {(order.status === 'Pending' ||
+                                order.status === 'Packed/Dispatched') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStatus(order, 'Cancelled')}
+                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:border-slate-400 hover:text-slate-800"
+                                >
+                                  {t('orders.cancelBtn')}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteOrder(order)}
+                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                title={t('common.delete')}
+                                aria-label={t('common.delete')}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-400">
+                              {isReturn
+                                ? order.returnRestocked
                                   ? t('orders.restockedLabel')
-                                  : t('orders.inQcQueueLabel')}
-                              </span>
-                            )}
-                            {(order.status === 'Pending' ||
-                              order.status === 'Packed/Dispatched') && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickStatus(order, 'Cancelled')}
-                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:border-slate-400 hover:text-slate-800"
-                              >
-                                {t('orders.cancelBtn')}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteOrder(order)}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                              title={t('common.delete')}
-                              aria-label={t('common.delete')}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                                  : t('orders.inQcQueueLabel')
+                                : t('workspace.readOnlyShort')}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -723,7 +742,6 @@ export default function OrdersPage() {
             </div>
           </div>
 
-          {/* Mobile Cards (< md) */}
           <div className="space-y-3 md:hidden">
             {visibleOrders.map((order) => {
               const fin = order.financials || {};
@@ -787,44 +805,46 @@ export default function OrdersPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                  {canEditWorkspace && (
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickStatus(order, 'Delivered')}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+                        >
+                          {t('orders.markDelivered')}
+                        </button>
+                      )}
+                      {!isReturn && order.status !== 'Cancelled' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
+                          }
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
+                        >
+                          {t('orders.rtoOrReturnBtn')}
+                        </button>
+                      )}
+                      {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickStatus(order, 'Cancelled')}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
+                        >
+                          {t('orders.cancelBtn')}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => handleQuickStatus(order, 'Delivered')}
-                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+                        onClick={() => handleDeleteOrder(order)}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
                       >
-                        {t('orders.markDelivered')}
+                        {t('common.delete')}
                       </button>
-                    )}
-                    {!isReturn && order.status !== 'Cancelled' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
-                        }
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
-                      >
-                        {t('orders.rtoOrReturnBtn')}
-                      </button>
-                    )}
-                    {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickStatus(order, 'Cancelled')}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
-                      >
-                        {t('orders.cancelBtn')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteOrder(order)}
-                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
-                    >
-                      {t('common.delete')}
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

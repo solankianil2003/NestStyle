@@ -8,9 +8,6 @@ const Settlement = require('../models/Settlement');
 const ReturnHold = require('../models/ReturnHold');
 const StockMovement = require('../models/StockMovement');
 
-/**
- * Seeds a realistic, neutral demo workspace for a seller user (used by POST /api/auth/demo and CLI seed).
- */
 async function seedDemoWorkspace(user, options = {}) {
   const force = Boolean(options.force);
   const existingHolds = await ReturnHold.countDocuments({ user: user._id });

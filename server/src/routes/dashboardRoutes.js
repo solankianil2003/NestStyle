@@ -42,9 +42,6 @@ function formatDateIso(d) {
   return new Date(d).toISOString().slice(0, 10);
 }
 
-/**
- * GET /api/dashboard/overview?period=7d|30d|90d|all
- */
 router.get('/overview', async (req, res, next) => {
   try {
     const period = ['7d', '30d', '90d', 'all'].includes(req.query.period)
@@ -104,7 +101,6 @@ router.get('/overview', async (req, res, next) => {
       }),
     ]);
 
-    // 1. Cash-Accurate Order Aggregates, Platform Breakdown & Activity Trend
     const platforms = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
     const platformMap = new Map(
       platforms.map((p) => [
@@ -216,7 +212,6 @@ router.get('/overview', async (req, res, next) => {
       }
     }
 
-    // Restocked return cost (only Restocked ReturnHold entries offset dispatched garment cost)
     let restockedReturnCost = 0;
     for (const h of restockedHolds) {
       const val = round2((Number(h.qty) || 0) * (Number(h.unitCost) || 0));
@@ -228,7 +223,6 @@ router.get('/overview', async (req, res, next) => {
     }
     const netGarmentCostUsed = Math.max(0, round2(dispatchedGarmentCost - restockedReturnCost));
 
-    // 2. Expenses & Lump-Sum Bank Settlements (without COGS or TDS/Ads double-counting)
     let extraExpenses = 0;
     let totalStockPurchases = 0;
     let totalGstItc = 0;
@@ -315,7 +309,6 @@ router.get('/overview', async (req, res, next) => {
       )
     );
 
-    // 3. Live Inventory Valuation & Low Stock Alerts
     let garmentStockUnits = 0;
     let garmentStockValue = 0;
     const lowStockProducts = [];
@@ -363,7 +356,6 @@ router.get('/overview', async (req, res, next) => {
       }
     }
 
-    // 4. Packing Recipes & Calculator Defaults
     const recipes = recipesRaw.map((doc) => {
       const obj = doc.toObject();
       const validItems = (obj.items || []).filter((it) => it.packagingItem);
@@ -497,10 +489,6 @@ router.get('/overview', async (req, res, next) => {
   }
 });
 
-/**
- * GET /api/dashboard/export/:type
- * Supported types: orders, inventory, packaging, expenses, settlements
- */
 router.get('/export/:type', async (req, res, next) => {
   try {
     const type = String(req.params.type || '').toLowerCase();

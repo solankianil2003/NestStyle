@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Loader2, RotateCcw, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 export default function ReturnStatusModal({ context, onClose, onConfirm }) {
   const { t, tEnum } = useLanguage();
@@ -54,9 +56,9 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
               <RotateCcw className="h-5 w-5" />
@@ -83,7 +85,7 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -94,15 +96,17 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
             <label className="block text-xs font-semibold text-slate-700">
               {t('modals.returnStatus.queueLabel')}
             </label>
-            <select
-              value={initialCondition}
-              onChange={(e) => setInitialCondition(e.target.value)}
-              className={inputCls}
-            >
-              <option value="Pending QC">{t('modals.returnStatus.optPending')}</option>
-              <option value="Needs Wash">{t('modals.returnStatus.optWash')}</option>
-              <option value="Damaged">{t('modals.returnStatus.optDamaged')}</option>
-            </select>
+            <div className="mt-1">
+              <MuiSelectField
+                value={initialCondition}
+                onChange={(e) => setInitialCondition(e.target.value)}
+                ariaLabel={t('modals.returnStatus.queueLabel')}
+              >
+                <MuiMenuItem value="Pending QC">{t('modals.returnStatus.optPending')}</MuiMenuItem>
+                <MuiMenuItem value="Needs Wash">{t('modals.returnStatus.optWash')}</MuiMenuItem>
+                <MuiMenuItem value="Damaged">{t('modals.returnStatus.optDamaged')}</MuiMenuItem>
+              </MuiSelectField>
+            </div>
             <p className="mt-1.5 text-xs text-amber-700 leading-relaxed">
               {t('modals.returnStatus.zeroAutoNote')}
             </p>
@@ -179,6 +183,6 @@ export default function ReturnStatusModal({ context, onClose, onConfirm }) {
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

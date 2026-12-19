@@ -3,6 +3,9 @@ import { ChevronDown, ChevronUp, Landmark, Loader2, X } from 'lucide-react';
 import api, { extractApiError } from '../../lib/api';
 import { useLanguage } from '../../hooks/useLanguage';
 import InfoTooltip from '../ui/InfoTooltip';
+import MuiDatePickerField from '../ui/MuiDatePickerField';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 const PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -165,9 +168,9 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
               <Landmark className="h-5 w-5" />
@@ -187,7 +190,7 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -199,32 +202,33 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.settlement.platformLabel')}
               </label>
-              <select
+              <MuiSelectField
+                className="mt-1.5"
                 value={platform}
                 onChange={(e) => {
                   userChangedPlatformRef.current = true;
                   setPlatform(e.target.value);
                   setSelectedMap({});
                 }}
-                className={inputCls}
+                ariaLabel={t('modals.settlement.platformLabel')}
               >
                 {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
+                  <MuiMenuItem key={p} value={p}>
                     {tEnum('platform', p)}
-                  </option>
+                  </MuiMenuItem>
                 ))}
-              </select>
+              </MuiSelectField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 {t('modals.settlement.payoutDateLabel')}
               </label>
-              <input
-                type="date"
+              <MuiDatePickerField
+                className="mt-1.5"
                 value={settlementDate}
-                onChange={(e) => setSettlementDate(e.target.value)}
-                className={inputCls}
+                onChange={setSettlementDate}
+                ariaLabel={t('modals.settlement.payoutDateLabel')}
               />
             </div>
 
@@ -273,7 +277,6 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
             </div>
           </div>
 
-          {/* Collapsed Optional Details (TDS, Ads/Penalty & Optional Order Linking) */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/70">
             <button
               type="button"
@@ -464,6 +467,6 @@ export default function SettlementModal({ isOpen, initialPreselect, onClose, onS
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

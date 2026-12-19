@@ -12,5 +12,12 @@
     "build:frontend": "npm run build --workspace=sellerdesk-client",
     "lint": "npm run lint --workspace=sellerdesk-client",
     "start": "node server/src/server.js"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0",
+    "@mui/x-date-pickers": "^9.20.0",
+    "dayjs": "^1.11.23"
   }
 }

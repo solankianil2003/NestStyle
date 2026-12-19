@@ -84,7 +84,6 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
-      {/* Left Brand / Value Showcase Panel */}
       <div className="relative flex flex-col justify-between bg-[#0B141D] text-white px-7 py-9 sm:px-12 sm:py-12 lg:w-1/2 overflow-hidden">
         <div
           className="pointer-events-none absolute inset-0 opacity-20"
@@ -140,7 +139,6 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      {/* Right Sign-Up Form Panel */}
       <div className="relative flex flex-1 items-center justify-center bg-white px-6 py-14 sm:px-12 lg:w-1/2">
         <div className="absolute top-4 right-4 z-30 sm:top-6 sm:right-6">
           <LanguageSwitcher variant="auth" align="right" />

@@ -6,7 +6,11 @@ All protected endpoints require:
 ```http
 Authorization: Bearer <jwt_token>
 ```
-Every resource query and mutation is scoped strictly to `req.user._id`. Demo accounts (`isDemo: true`) are sandboxed against profile edits, password updates, and `DELETE` requests (and optionally all writes when `DEMO_READ_ONLY=true`).
+Optional header when a connected partner switches into a shared shop:
+```http
+X-Workspace-Id: <owner_user_id>
+```
+Every resource query and mutation is scoped strictly to `req.user._id`. Read-only partners (`partner-read`) are blocked from `POST`/`PUT`/`PATCH`/`DELETE` mutations except leaving the shared workspace. Demo accounts (`isDemo: true`) are sandboxed against profile edits, password updates, and `DELETE` requests (and optionally all writes when `DEMO_READ_ONLY=true`).
 
 ---
 
@@ -28,6 +32,7 @@ Every resource query and mutation is scoped strictly to `req.user._id`. Demo acc
 | `GET` | `/api/auth/me` | JWT | Returns `{ user }`. |
 | `PUT` | `/api/auth/profile` | JWT | `{ name?, businessName?, brandName?, gstNumber?, defaultBufferSettings?: { packagingCostPerOrder, returnBufferPct, targetMarginPct } }` (disabled on demo account). |
 | `PUT` | `/api/auth/change-password` | JWT | `{ currentPassword, newPassword }` (min 8 chars; disabled on demo account). |
+| `POST` | `/api/auth/reset-workspace` | JWT (Owner) | `{ confirmationText: "RESET" }`. Clears business collections while preserving the owner login account (disabled on demo account). |
 
 ---
 
@@ -127,3 +132,17 @@ Every resource query and mutation is scoped strictly to `req.user._id`. Demo acc
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/dashboard/overview` | JWT | Query: `period?` (`7d` \| `30d` \| `90d` \| `all`). Returns net profit, cashflow, inventory valuation, platform breakdown, trend series, alerts, and calculator defaults. |
 | `GET` | `/api/dashboard/export/:type` | JWT | Path `type`: `orders` \| `inventory` \| `packaging` \| `expenses` \| `settlements`. Streams formula-injection-hardened CSV (`text/csv`). |
+
+---
+
+## Workspace Backup, Restore & Partner Access (`/api/workspace`)
+
+| Method | Endpoint | Auth | Key Request Body / Params |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/workspace/summary` | JWT | Returns `{ counts, partners, sharedWithMe, workspaceRole, canEditWorkspace }`. |
+| `GET` | `/api/workspace/backup` | JWT | Exports complete portable `.json` backup (`sellerdesk-backup`, `version: 1`) of products, packaging, recipes, orders, return holds, expenses, settlements, stock movements, and settings. |
+| `POST` | `/api/workspace/restore` | JWT (Owner) | `{ backup, mode?: "replace" \| "merge", applyProfileSettings?: boolean }`. Validates schema and restores records with clean ObjectId remapping. |
+| `POST` | `/api/workspace/partners` | JWT (Owner) | `{ email, permission?: "read" \| "edit", note? }`. Connects a partner email (works even before partner signs up). |
+| `PATCH` | `/api/workspace/partners/:id` | JWT (Owner) | `{ permission: "read" \| "edit", note? }`. Toggles partner `Read Only` vs `Allow Edit` access. |
+| `DELETE` | `/api/workspace/partners/:id` | JWT (Owner) | Revokes connected partner access. |
+| `DELETE` | `/api/workspace/leave/:ownerId` | JWT | Disconnects the signed-in partner from an owner's shared shop. |

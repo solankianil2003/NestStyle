@@ -11,10 +11,6 @@ router.use(protect);
 
 const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 
-/**
- * GET /api/return-holds
- * Optional query: status ("ACTIVE" | "Pending QC" | "Needs Wash" | "Restocked" | "Damaged")
- */
 router.get('/', async (req, res, next) => {
   try {
     const query = { user: req.user._id };
@@ -64,10 +60,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * PATCH /api/return-holds/:id/resolve
- * Body: { action: "ADD_TO_STOCK" | "MOVE_TO_WASH" | "WASHED_ADD_TO_STOCK" | "MARK_DAMAGED", qty? }
- */
 router.patch('/:id/resolve', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

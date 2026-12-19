@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Minus, Plus, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
+import ModalPortal from '../ui/ModalPortal';
 
 export default function StockAdjustModal({ context, onClose, onConfirm }) {
   const { t, tEnum } = useLanguage();
@@ -107,9 +109,9 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
     'mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
           <div className="min-w-0 pr-2">
             <h3 className="text-base font-bold text-slate-900 truncate">{title}</h3>
             {context.product?.title && (
@@ -126,7 +128,7 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
               {error}
@@ -262,16 +264,18 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
                   <label className="block text-[11px] font-medium text-slate-600">
                     {t('modals.expense.paymentModeLabel')}
                   </label>
-                  <select
-                    value={paymentMode}
-                    onChange={(e) => setPaymentMode(e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="UPI">UPI</option>
-                    <option value="Cash">Cash</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="Card">Card</option>
-                  </select>
+                  <div className="mt-1">
+                    <MuiSelectField
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value)}
+                      ariaLabel={t('modals.expense.paymentModeLabel')}
+                    >
+                      <MuiMenuItem value="UPI">UPI</MuiMenuItem>
+                      <MuiMenuItem value="Cash">Cash</MuiMenuItem>
+                      <MuiMenuItem value="Bank Transfer">Bank Transfer</MuiMenuItem>
+                      <MuiMenuItem value="Card">Card</MuiMenuItem>
+                    </MuiSelectField>
+                  </div>
                 </div>
               )}
             </div>
@@ -300,6 +304,6 @@ export default function StockAdjustModal({ context, onClose, onConfirm }) {
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

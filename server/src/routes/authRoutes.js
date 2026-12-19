@@ -3,15 +3,19 @@ const User = require('../models/User');
 const brand = require('../config/brand');
 const { seedDemoWorkspace } = require('../utils/seedDemoData');
 const { clearUserWorkspaceData } = require('../utils/clearUserWorkspaceData');
-const { protect, signToken, DEMO_RESTRICTED_MSG } = require('../middleware/auth');
+const {
+  protect,
+  requireWorkspaceOwner,
+  linkPendingPartnerInvites,
+  signToken,
+  DEMO_RESTRICTED_MSG,
+} = require('../middleware/auth');
+const { getSharedWorkspacesForUser } = require('./workspaceRoutes');
 
 const router = express.Router();
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
-/**
- * POST /api/auth/register
- */
 router.post('/register', async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
@@ -48,19 +52,23 @@ router.post('/register', async (req, res, next) => {
       gstNumber,
     });
 
+    await linkPendingPartnerInvites(user);
+    const sharedWorkspaces = await getSharedWorkspacesForUser(user);
+
     const token = signToken(user._id);
     return res.status(201).json({
       token,
       user: user.toSafeJSON(),
+      workspaceUser: user.toSafeJSON(),
+      workspaceRole: 'owner',
+      canEditWorkspace: true,
+      sharedWorkspaces,
     });
   } catch (err) {
     return next(err);
   }
 });
 
-/**
- * POST /api/auth/login
- */
 router.post('/login', async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -80,39 +88,58 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
+    await linkPendingPartnerInvites(user);
+    const sharedWorkspaces = await getSharedWorkspacesForUser(user);
+
     const token = signToken(user._id);
     return res.json({
       token,
       user: user.toSafeJSON(),
+      workspaceUser: user.toSafeJSON(),
+      workspaceRole: 'owner',
+      canEditWorkspace: true,
+      sharedWorkspaces,
     });
   } catch (err) {
     return next(err);
   }
 });
 
-/**
- * GET /api/auth/me
- */
-router.get('/me', protect, async (req, res) => {
-  return res.json({ user: req.user.toSafeJSON() });
+router.get('/me', protect, async (req, res, next) => {
+  try {
+    const authSafe = req.authUser.toSafeJSON();
+    const workspaceSafe = req.user.toSafeJSON();
+    const sharedWorkspaces = await getSharedWorkspacesForUser(req.authUser);
+    return res.json({
+      user: authSafe,
+      workspaceUser: workspaceSafe,
+      workspaceRole: req.workspaceRole,
+      canEditWorkspace: req.canEditWorkspace,
+      sharedWorkspaces,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
-/**
- * PUT /api/auth/profile
- */
-router.put('/profile', protect, async (req, res, next) => {
+router.put('/profile', protect, requireWorkspaceOwner, async (req, res, next) => {
   try {
-    const name = req.body.name !== undefined ? String(req.body.name).trim() : req.user.name;
+    const ownerDoc = await User.findById(req.authUser._id);
+    if (!ownerDoc) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const name = req.body.name !== undefined ? String(req.body.name).trim() : ownerDoc.name;
     const businessName =
       req.body.businessName !== undefined
         ? String(req.body.businessName).trim()
-        : req.user.businessName;
+        : ownerDoc.businessName;
     const brandName =
-      req.body.brandName !== undefined ? String(req.body.brandName).trim() : req.user.brandName;
+      req.body.brandName !== undefined ? String(req.body.brandName).trim() : ownerDoc.brandName;
     const gstNumber =
       req.body.gstNumber !== undefined
         ? String(req.body.gstNumber).trim().toUpperCase()
-        : req.user.gstNumber;
+        : ownerDoc.gstNumber;
 
     if (!name) {
       return res.status(400).json({ error: 'Owner name cannot be empty.' });
@@ -127,10 +154,10 @@ router.put('/profile', protect, async (req, res, next) => {
       return res.status(400).json({ error: 'GSTIN format looks invalid (expected 15-character GSTIN).' });
     }
 
-    req.user.name = name;
-    req.user.businessName = businessName;
-    req.user.brandName = brandName;
-    req.user.gstNumber = gstNumber;
+    ownerDoc.name = name;
+    ownerDoc.businessName = businessName;
+    ownerDoc.brandName = brandName;
+    ownerDoc.gstNumber = gstNumber;
 
     if (req.body.defaultBufferSettings && typeof req.body.defaultBufferSettings === 'object') {
       const buf = req.body.defaultBufferSettings;
@@ -139,27 +166,24 @@ router.put('/profile', protect, async (req, res, next) => {
       const marginPct = Number(buf.targetMarginPct);
 
       if (Number.isFinite(pkgCost) && pkgCost >= 0) {
-        req.user.defaultBufferSettings.packagingCostPerOrder = pkgCost;
+        ownerDoc.defaultBufferSettings.packagingCostPerOrder = pkgCost;
       }
       if (Number.isFinite(retBuf) && retBuf >= 0 && retBuf <= 100) {
-        req.user.defaultBufferSettings.returnBufferPct = retBuf;
+        ownerDoc.defaultBufferSettings.returnBufferPct = retBuf;
       }
       if (Number.isFinite(marginPct) && marginPct >= 0 && marginPct <= 100) {
-        req.user.defaultBufferSettings.targetMarginPct = marginPct;
+        ownerDoc.defaultBufferSettings.targetMarginPct = marginPct;
       }
     }
 
-    await req.user.save();
-    return res.json({ user: req.user.toSafeJSON() });
+    await ownerDoc.save();
+    return res.json({ user: ownerDoc.toSafeJSON() });
   } catch (err) {
     return next(err);
   }
 });
 
-/**
- * PUT /api/auth/change-password
- */
-router.put('/change-password', protect, async (req, res, next) => {
+router.put('/change-password', protect, requireWorkspaceOwner, async (req, res, next) => {
   try {
     if (req.user.isDemo) {
       return res.status(403).json({ error: DEMO_RESTRICTED_MSG });
@@ -193,12 +217,7 @@ router.put('/change-password', protect, async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/auth/reset-workspace
- * Clears all products, packaging, recipes, stock movements, orders, return QC holds,
- * expenses, and settlements for the authenticated seller while preserving their User account.
- */
-router.post('/reset-workspace', protect, async (req, res, next) => {
+router.post('/reset-workspace', protect, requireWorkspaceOwner, async (req, res, next) => {
   try {
     if (req.user.isDemo) {
       return res.status(403).json({ error: DEMO_RESTRICTED_MSG });
@@ -235,10 +254,6 @@ router.post('/reset-workspace', protect, async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/auth/demo
- * Signs into a dedicated sandbox demo seller account, seeding sample data on first call.
- */
 router.post('/demo', async (req, res, next) => {
   try {
     const demoEmail = brand.demoEmail;
@@ -270,6 +285,10 @@ router.post('/demo', async (req, res, next) => {
     return res.json({
       token,
       user: user.toSafeJSON(),
+      workspaceUser: user.toSafeJSON(),
+      workspaceRole: 'owner',
+      canEditWorkspace: true,
+      sharedWorkspaces: [],
     });
   } catch (err) {
     return next(err);

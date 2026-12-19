@@ -16,10 +16,8 @@ import {
   solveRecommendedPrice,
 } from '../../lib/listingEconomics';
 import { buildZipBlob, dataUrlToUint8Array } from '../../lib/zipBuilder';
+import ModalPortal from '../ui/ModalPortal';
 
-/**
- * Detect tight bounding box of non-white subject pixels so excess padding/borders are trimmed cleanly.
- */
 function findTightSubjectBounds(img, canvasSize = 400) {
   const tmp = document.createElement('canvas');
   const scale = Math.min(canvasSize / img.width, canvasSize / img.height, 1);
@@ -67,7 +65,6 @@ function findTightSubjectBounds(img, canvasSize = 400) {
   };
 }
 
-// 12 ListIQ / AILabelCrop style low-shipping border & framing variants (1000x1000 JPEG < 100KB)
 const IMAGE_VARIANTS = [
   { id: 'v01', label: 'Tight 86% • Pure White', fill: 86, border: null, borderWidth: 0, shiftX: 0, shiftY: 0 },
   { id: 'v02', label: 'Tight 80% • Pure White', fill: 80, border: null, borderWidth: 0, shiftX: 0, shiftY: 0 },
@@ -113,7 +110,6 @@ function renderVariantDataUrl(img, bounds, cfg, autoTrim) {
     ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
   }
 
-  // Export compressed under 100 KB when possible
   let quality = 0.88;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
   while (dataUrl.length * 0.75 > 98000 && quality > 0.55) {
@@ -158,7 +154,6 @@ export default function MeeshoStrategyModal({
     }
   }, [isOpen, initialTab]);
 
-  // Combo shipping estimate (~500g-1kg slab when 2 garments are packed together)
   const comboShipFee = useMemo(() => {
     if (weightSlab === '0-250g') return Math.max(shipFee, 61);
     if (weightSlab === '250-500g') return Math.max(shipFee, 86);
@@ -234,7 +229,7 @@ export default function MeeshoStrategyModal({
     const combo2 = solveAndEval({
       wCost: wCost * 2,
       tagCost: tagCost * 2,
-      packCost, // 1 polybag + 1 label for Pack of 2
+      packCost,
       gstRate,
       commRate,
       closingFee,
@@ -367,10 +362,9 @@ export default function MeeshoStrategyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+    <ModalPortal>
+      <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
           <div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
               {platform} Real Profit Check, 4-Listing Ladder & 12 Image Variants
@@ -389,8 +383,7 @@ export default function MeeshoStrategyModal({
           </button>
         </div>
 
-        {/* Sub-tab Switcher */}
-        <div className="border-b border-slate-100 px-6 py-2.5 bg-slate-50/70">
+        <div className="shrink-0 border-b border-slate-100 px-5 sm:px-6 py-2.5 bg-slate-50/70">
           <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 gap-1">
             <button
               type="button"
@@ -419,10 +412,9 @@ export default function MeeshoStrategyModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {activeTab === 'ladder' ? (
             <>
-              {/* Reverse "Check Any Selling Price" Sandbox */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -657,6 +649,6 @@ export default function MeeshoStrategyModal({
           )}
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

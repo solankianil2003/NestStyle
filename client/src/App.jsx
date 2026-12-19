@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { LanguageProvider } from './i18n/LanguageContext';
+import AppMuiProvider from './components/ui/AppMuiProvider';
 import AppShell from './components/AppShell';
 import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import LoginPage from './pages/LoginPage';
@@ -28,32 +29,34 @@ export default function App() {
   return (
     <BrowserRouter>
       <LanguageProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <Suspense fallback={<PageLoader />}>
-            <Routes>
-              <Route element={<PublicOnlyRoute />}>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-              </Route>
-
-              <Route element={<ProtectedRoute />}>
-                <Route element={<AppShell />}>
-                  <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/inventory" element={<InventoryPage />} />
-                  <Route path="/return-qc" element={<ReturnQCPage />} />
-                  <Route path="/orders" element={<OrdersPage />} />
-                  <Route path="/expenses" element={<ExpensesPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/guide" element={<GuidePage />} />
+        <AppMuiProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route element={<PublicOnlyRoute />}>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
                 </Route>
-              </Route>
 
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-            </Suspense>
-          </AuthProvider>
-        </ToastProvider>
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<AppShell />}>
+                    <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/inventory" element={<InventoryPage />} />
+                    <Route path="/return-qc" element={<ReturnQCPage />} />
+                    <Route path="/orders" element={<OrdersPage />} />
+                    <Route path="/expenses" element={<ExpensesPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/guide" element={<GuidePage />} />
+                  </Route>
+                </Route>
+
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+              </Suspense>
+            </AuthProvider>
+          </ToastProvider>
+        </AppMuiProvider>
       </LanguageProvider>
     </BrowserRouter>
   );

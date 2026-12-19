@@ -102,7 +102,6 @@ function buildVariantsFromBody(body, title = '', existingVariants = [], options 
   const usedSkus = new Set();
   const { preserveExistingZero = false } = options;
 
-  // 1. Simple Design Lot Format: colorSizes: [{ color: "Black", costPrice?: 170, sizes: { M: 5, L: 10 } }]
   if (Array.isArray(body.colorSizes) && body.colorSizes.length > 0) {
     const bodyCostPrice =
       body.costPrice !== undefined && body.costPrice !== ''
@@ -168,7 +167,6 @@ function buildVariantsFromBody(body, title = '', existingVariants = [], options 
     return generated;
   }
 
-  // 2. Direct variants array (auto-generate sku when omitted/blank)
   if (Array.isArray(body.variants) && body.variants.length > 0) {
     for (const v of body.variants) {
       const s = String(v.sku || '').trim().toUpperCase();
@@ -192,7 +190,6 @@ function buildVariantsFromBody(body, title = '', existingVariants = [], options 
     });
   }
 
-  // 3. Matrix helper on API
   if (body.matrix && Array.isArray(body.matrix.colors) && Array.isArray(body.matrix.sizes)) {
     const prefix = String(body.matrix.skuPrefix || 'NS')
       .trim()
@@ -348,7 +345,6 @@ async function attachLedgersToProducts(userId, productsList) {
 
     const events = [];
 
-    // 1. Manufacturer Inwards & Manual Adjustments (grouped by date + changeType + note, preserving byColor)
     const movGroups = new Map();
     for (const m of movements) {
       const belongsToProd =
@@ -428,7 +424,6 @@ async function attachLedgersToProducts(userId, productsList) {
       });
     }
 
-    // 2. Orders Dispatched
     for (const ord of orders) {
       const matchingItems = (ord.items || []).filter((it) => String(it.product) === pidStr);
       if (matchingItems.length === 0) continue;
@@ -473,7 +468,6 @@ async function attachLedgersToProducts(userId, productsList) {
       });
     }
 
-    // 3. Return QC Holds & Resolutions
     let activeHoldCount = 0;
     const holdGroups = new Map();
     for (const h of holds) {
@@ -556,7 +550,6 @@ async function attachLedgersToProducts(userId, productsList) {
       });
     }
 
-    // Sort chronologically ascending & align running balances (overall + per-color) with actual stock
     events.sort((a, b) => {
       const da = new Date(a.date).getTime();
       const db = new Date(b.date).getTime();
@@ -614,9 +607,6 @@ async function attachLedgersToProducts(userId, productsList) {
   });
 }
 
-/**
- * GET /api/products
- */
 router.get('/', async (req, res, next) => {
   try {
     const docs = await Product.find({ user: req.user._id }).sort({ createdAt: -1 });
@@ -647,9 +637,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * GET /api/products/:id/ledger
- */
 router.get('/:id/ledger', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -666,9 +653,6 @@ router.get('/:id/ledger', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/products
- */
 router.post('/', async (req, res, next) => {
   try {
     const title = String(req.body.title || '').trim();
@@ -742,10 +726,6 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/products/:id/lots
- * Add a subsequent manufacturer lot batch (increments sellable stock + logs Manufacturer Inward)
- */
 router.post('/:id/lots', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -774,7 +754,6 @@ router.post('/:id/lots', async (req, res, next) => {
       product.extraTagPackingCost = Math.max(0, Number(req.body.extraTagPackingCost) || 0);
     }
 
-    // Parse incoming colorSizes or variants
     const incomingRows = [];
     if (Array.isArray(req.body.colorSizes)) {
       for (const row of req.body.colorSizes) {
@@ -877,9 +856,6 @@ router.post('/:id/lots', async (req, res, next) => {
   }
 });
 
-/**
- * PUT /api/products/:id
- */
 router.put('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -1055,10 +1031,6 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-/**
- * PATCH /api/products/:id/variants/:variantId/stock
- * Body: { delta, reason?, changeType?, unitCost? }
- */
 router.patch('/:id/variants/:variantId/stock', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.variantId)) {
@@ -1143,9 +1115,6 @@ router.patch('/:id/variants/:variantId/stock', async (req, res, next) => {
   }
 });
 
-/**
- * DELETE /api/products/:id
- */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

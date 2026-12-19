@@ -1,5 +1,6 @@
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import ModalPortal from './ModalPortal';
 
 export default function ConfirmDialog({
   isOpen,
@@ -15,12 +16,9 @@ export default function ConfirmDialog({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
-      onClick={loading ? undefined : onCancel}
-    >
+    <ModalPortal onBackdropClick={loading ? undefined : onCancel}>
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+        className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -68,6 +66,6 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }
