@@ -1106,6 +1106,481 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+async function applyOrderStatusTransition(userId, order, nextStatus, body = {}) {
+  const validStatuses = [
+    'Pending',
+    'Packed/Dispatched',
+    'Delivered',
+    'RTO (Courier Return)',
+    'Customer Return',
+    'Cancelled',
+  ];
+  if (!validStatuses.includes(nextStatus)) {
+    const err = new Error('Invalid order status.');
+    err.status = 400;
+    throw err;
+  }
+
+  if (
+    order.entryMode === 'daily-return' &&
+    !['RTO (Courier Return)', 'Customer Return'].includes(nextStatus)
+  ) {
+    const err = new Error(
+      'Daily Return entries cannot be dispatched or cancelled; resolve items in Return QC or delete the return entry.'
+    );
+    err.status = 400;
+    throw err;
+  }
+
+  const fin = order.financials;
+  const restockGarment = body.restockGarment !== false;
+  const returnPenaltyFee = Math.max(0, Number(body.returnPenaltyFee) || 0);
+
+  if (body.notes !== undefined && body.notes !== '') {
+    order.notes = String(body.notes || '').trim();
+  }
+
+  if (
+    (nextStatus === 'Packed/Dispatched' || nextStatus === 'Delivered') &&
+    !order.stockDeducted
+  ) {
+    await verifyAndDeductStock(userId, order);
+    order.stockDeducted = true;
+    order.status = nextStatus;
+
+    if (nextStatus === 'Delivered' && body.actualSettlement !== undefined) {
+      fin.actualSettlement = Number(body.actualSettlement) || 0;
+    }
+    const payout =
+      fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
+    fin.netProfit =
+      payout > 0
+        ? round2(
+            payout -
+              (fin.gstAmount || 0) -
+              (fin.productCostTotal || 0) -
+              (fin.packagingCostTotal || 0)
+          )
+        : 0;
+  } else if (nextStatus === 'Delivered') {
+    order.status = 'Delivered';
+    if (body.actualSettlement !== undefined && body.actualSettlement !== '') {
+      fin.actualSettlement = Number(body.actualSettlement) || 0;
+    }
+    const payout =
+      fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
+    fin.netProfit =
+      payout > 0
+        ? round2(
+            payout -
+              (fin.gstAmount || 0) -
+              (fin.productCostTotal || 0) -
+              (fin.packagingCostTotal || 0)
+          )
+        : 0;
+  } else if (nextStatus === 'RTO (Courier Return)' || nextStatus === 'Customer Return') {
+    const wasAlreadyReturned =
+      order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
+    order.status = nextStatus;
+    fin.returnPenaltyFee = returnPenaltyFee;
+    fin.gstAmount = 0;
+
+    const initialCond = ['Pending QC', 'Needs Wash', 'Damaged'].includes(body.initialCondition)
+      ? body.initialCondition
+      : restockGarment === false
+        ? 'Damaged'
+        : 'Pending QC';
+
+    order.returnRestocked = false;
+    const totalReturnQty = (order.items || []).reduce(
+      (s, it) => s + (Number(it.quantity) || 0),
+      0
+    );
+    order.returnBreakdown = {
+      totalReturnedQty: totalReturnQty,
+      goodQty: 0,
+      damagedQty: initialCond === 'Damaged' ? totalReturnQty : 0,
+    };
+
+    if (initialCond === 'Damaged') {
+      fin.netProfit = round2(
+        -((fin.productCostTotal || 0) + (fin.packagingCostTotal || 0) + returnPenaltyFee)
+      );
+    } else {
+      fin.netProfit = round2(-((fin.packagingCostTotal || 0) + returnPenaltyFee));
+    }
+
+    if (wasAlreadyReturned) {
+      const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
+      await ReturnHold.updateMany(
+        { order: order._id, user: userId },
+        { $set: { returnType: retType } }
+      );
+    } else if (order.items?.length) {
+      const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
+      const prodDocs = await Product.find({ _id: { $in: prodIds }, user: userId });
+      const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
+      const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
+
+      const holdsToInsert = [];
+      const qcMovs = [];
+      for (const it of order.items) {
+        const prod = prodMap.get(String(it.product));
+        const variant = prod?.variants.id(it.variantId);
+        const q = Number(it.quantity) || 0;
+        holdsToInsert.push({
+          user: userId,
+          product: it.product,
+          variantId: it.variantId,
+          order: order._id,
+          orderNumber: order.orderNumber,
+          platform: order.platform,
+          returnType: retType,
+          returnDate: new Date(),
+          sku: it.sku,
+          productTitle: it.productTitle,
+          color: it.color,
+          size: it.size,
+          qty: q,
+          remainingQty: initialCond === 'Damaged' ? 0 : q,
+          unitCost: Number(it.unitCostAtSale) || 0,
+          returnPenaltyFee: 0,
+          status: initialCond,
+          resolvedAt: initialCond === 'Damaged' ? new Date() : null,
+          notes: order.notes || '',
+        });
+        qcMovs.push({
+          user: userId,
+          productId: it.product,
+          activityDate: new Date(),
+          itemType: 'ProductVariant',
+          itemName: `${it.productTitle} (${it.color} / ${it.size})`,
+          skuOrCategory: it.sku,
+          color: it.color || variant?.color || '',
+          changeType: 'Return QC Hold',
+          delta: 0,
+          balanceAfter: Number(variant?.stock) || 0,
+          unitCost: Number(it.unitCostAtSale) || 0,
+          sizeBreakdown: `${it.size}: ${q} pcs`,
+          note: `${nextStatus} — Order #${order.orderNumber} (${initialCond})`,
+        });
+      }
+      await ReturnHold.insertMany(holdsToInsert);
+      await StockMovement.insertMany(qcMovs);
+    }
+  } else if (nextStatus === 'Cancelled') {
+    if (order.returnRestocked) {
+      const err = new Error(
+        'Return QC has already restocked items for this order. Delete the order entry if you need to void it.'
+      );
+      err.status = 400;
+      throw err;
+    }
+    const wasReturnStatus =
+      order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
+    if (wasReturnStatus) {
+      await ReturnHold.deleteMany({ order: order._id, user: userId });
+    }
+    if (order.stockDeducted) {
+      await restoreGarmentStock(
+        userId,
+        order.items,
+        'Manual Adjustment',
+        `Cancelled Order #${order.orderNumber} (${order.platform})`
+      );
+      if (!wasReturnStatus) {
+        await restorePackagingStock(
+          userId,
+          order.consumedPackaging,
+          `Cancelled Order #${order.orderNumber} (${order.platform})`
+        );
+      }
+      order.stockDeducted = false;
+    }
+    order.status = 'Cancelled';
+    fin.netProfit = 0;
+  } else {
+    order.status = nextStatus;
+  }
+
+  await order.save();
+  return order;
+}
+
+function normalizeCsvPlatform(raw, fallback = 'Meesho') {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s.includes('meesho')) return 'Meesho';
+  if (s.includes('flipkart') || s.includes('shopsy')) return 'Flipkart';
+  if (s.includes('amazon')) return 'Amazon';
+  if (s.includes('offline') || s.includes('other') || s.includes('website')) return 'Offline/Other';
+  return ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(fallback)
+    ? fallback
+    : 'Meesho';
+}
+
+function normalizeCsvOrderStatus(raw, fallback = 'Packed/Dispatched') {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return fallback;
+  if (s.includes('deliver')) return 'Delivered';
+  if (s.includes('rto') || s.includes('courier return') || s.includes('undeliver')) {
+    return 'RTO (Courier Return)';
+  }
+  if (s.includes('return') || s.includes('dto') || s.includes('refund')) {
+    return 'Customer Return';
+  }
+  if (s.includes('cancel')) return 'Cancelled';
+  if (s.includes('pend') || s.includes('hold') || s.includes('ready to ship')) {
+    return 'Pending';
+  }
+  if (s.includes('ship') || s.includes('dispatch') || s.includes('pack') || s.includes('transit')) {
+    return 'Packed/Dispatched';
+  }
+  return fallback;
+}
+
+router.post('/bulk-import', async (req, res, next) => {
+  try {
+    const rawRows = Array.isArray(req.body.rows) ? req.body.rows : [];
+    const defaultPlatform = normalizeCsvPlatform(req.body.defaultPlatform || 'Meesho');
+    const deductStock = req.body.deductStock !== false;
+
+    if (rawRows.length === 0) {
+      return res.status(400).json({ error: 'Upload at least one CSV row to import.' });
+    }
+    if (rawRows.length > 500) {
+      return res.status(400).json({ error: 'Maximum 500 rows can be imported at once.' });
+    }
+
+    const [products, existingOrders] = await Promise.all([
+      Product.find({ user: req.user._id, isActive: { $ne: false } }),
+      Order.find({ user: req.user._id }).select('orderNumber'),
+    ]);
+
+    const skuIndex = new Map();
+    for (const prod of products) {
+      for (const variant of prod.variants || []) {
+        const key = String(variant.sku || '').trim().toUpperCase();
+        if (key) {
+          skuIndex.set(key, { product: prod, variant });
+        }
+      }
+    }
+
+    const existingOrderNums = new Set(
+      existingOrders.map((o) => String(o.orderNumber || '').trim().toLowerCase()).filter(Boolean)
+    );
+
+    let createdCount = 0;
+    let skippedDuplicates = 0;
+    const failedRows = [];
+
+    for (let i = 0; i < rawRows.length; i += 1) {
+      const row = rawRows[i] || {};
+      const rowNum = i + 1;
+      const skuRaw = String(row.sku || '').trim().toUpperCase();
+      const orderNumRaw = String(row.orderNumber || '').trim();
+      const qty = Math.max(1, Math.round(Number(row.quantity) || 1));
+
+      if (!skuRaw) {
+        failedRows.push({ rowNumber: rowNum, orderNumber: orderNumRaw, sku: '', error: 'Missing SKU' });
+        continue;
+      }
+
+      const match = skuIndex.get(skuRaw);
+      if (!match) {
+        failedRows.push({
+          rowNumber: rowNum,
+          orderNumber: orderNumRaw,
+          sku: skuRaw,
+          error: `SKU "${skuRaw}" not found in Stock`,
+        });
+        continue;
+      }
+
+      if (orderNumRaw && existingOrderNums.has(orderNumRaw.toLowerCase())) {
+        skippedDuplicates += 1;
+        continue;
+      }
+
+      const platform = normalizeCsvPlatform(row.platform, defaultPlatform);
+      const status = normalizeCsvOrderStatus(row.status, 'Packed/Dispatched');
+      const parsedDate = row.orderDate ? new Date(row.orderDate) : new Date();
+      const orderDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+      const orderNumber =
+        orderNumRaw || (await generateBatchRef(req.user._id, platform, orderDate, 'dispatch'));
+
+      const unitCostAtSale = round2(
+        (Number(match.variant.costPrice) || 0) + (Number(match.product.extraTagPackingCost) || 0)
+      );
+      const productCostTotal = round2(qty * unitCostAtSale);
+
+      const resolvedPkg = await resolvePackagingConsumption(req.user._id, platform, undefined, qty);
+      const sellingPrice = Math.max(0, Number(row.sellingPrice) || 0);
+      const expectedSettlement = Number(row.expectedSettlement) || 0;
+      const gstPct = Number(match.product.gstPct ?? 5);
+      const gstAmount =
+        sellingPrice > 0 ? round2(sellingPrice - sellingPrice / (1 + gstPct / 100)) : 0;
+
+      const isReturn =
+        status === 'RTO (Courier Return)' || status === 'Customer Return';
+
+      const orderDraft = {
+        user: req.user._id,
+        orderNumber,
+        platform,
+        orderDate,
+        customerName: String(row.customerName || '').trim(),
+        customerCity: String(row.customerCity || '').trim(),
+        customerState: String(row.customerState || '').trim(),
+        items: [
+          {
+            product: match.product._id,
+            variantId: match.variant._id,
+            sku: match.variant.sku,
+            productTitle: match.product.title,
+            color: match.variant.color,
+            size: match.variant.size,
+            quantity: qty,
+            unitCostAtSale,
+          },
+        ],
+        packingRecipe: resolvedPkg.resolvedRecipeId,
+        consumedPackaging: resolvedPkg.consumedPackaging,
+        financials: {
+          sellingPrice,
+          expectedSettlement,
+          actualSettlement: status === 'Delivered' ? expectedSettlement : 0,
+          gstAmount: isReturn ? 0 : gstAmount,
+          productCostTotal,
+          packagingCostTotal: resolvedPkg.packagingCostTotal,
+          returnPenaltyFee: 0,
+          netProfit: isReturn
+            ? round2(-resolvedPkg.packagingCostTotal)
+            : expectedSettlement > 0
+              ? round2(
+                  expectedSettlement -
+                    gstAmount -
+                    productCostTotal -
+                    resolvedPkg.packagingCostTotal
+                )
+              : 0,
+        },
+        status,
+        stockDeducted: false,
+        returnRestocked: false,
+        returnBreakdown: isReturn
+          ? { totalReturnedQty: qty, goodQty: 0, damagedQty: 0 }
+          : { totalReturnedQty: 0, goodQty: 0, damagedQty: 0 },
+        notes: String(row.notes || 'Imported via CSV').trim(),
+      };
+
+      try {
+        if (deductStock && (status === 'Packed/Dispatched' || status === 'Delivered')) {
+          const freshVariant = match.product.variants.id(match.variant._id);
+          if ((Number(freshVariant?.stock) || 0) >= qty) {
+            await verifyAndDeductStock(req.user._id, orderDraft);
+            orderDraft.stockDeducted = true;
+            freshVariant.stock = round2((Number(freshVariant.stock) || 0) - qty);
+          }
+        }
+
+        const created = await Order.create(orderDraft);
+        existingOrderNums.add(orderNumber.toLowerCase());
+
+        if (isReturn) {
+          const retType = status === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
+          await ReturnHold.create({
+            user: req.user._id,
+            product: match.product._id,
+            variantId: match.variant._id,
+            order: created._id,
+            orderNumber: created.orderNumber,
+            platform,
+            returnType: retType,
+            returnDate: orderDate,
+            sku: match.variant.sku,
+            productTitle: match.product.title,
+            color: match.variant.color,
+            size: match.variant.size,
+            qty,
+            remainingQty: qty,
+            unitCost: unitCostAtSale,
+            returnPenaltyFee: 0,
+            status: 'Pending QC',
+            notes: created.notes,
+          });
+        }
+
+        createdCount += 1;
+      } catch (rowErr) {
+        failedRows.push({
+          rowNumber: rowNum,
+          orderNumber,
+          sku: skuRaw,
+          error: rowErr.message || 'Import error',
+        });
+      }
+    }
+
+    return res.status(201).json({
+      createdCount,
+      skippedDuplicates,
+      failedRows,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/bulk-status', async (req, res, next) => {
+  try {
+    const rawIds = Array.isArray(req.body.orderIds) ? req.body.orderIds : [];
+    const nextStatus = req.body.status;
+
+    if (rawIds.length === 0) {
+      return res.status(400).json({ error: 'Select at least one order first.' });
+    }
+    if (
+      ![
+        'Pending',
+        'Packed/Dispatched',
+        'Delivered',
+        'RTO (Courier Return)',
+        'Customer Return',
+        'Cancelled',
+      ].includes(nextStatus)
+    ) {
+      return res.status(400).json({ error: 'Invalid target order status.' });
+    }
+
+    const validIds = rawIds.filter(mongoose.isValidObjectId);
+    const orders = await Order.find({ _id: { $in: validIds }, user: req.user._id });
+    const orderMap = new Map(orders.map((o) => [String(o._id), o]));
+
+    let updatedCount = 0;
+    const failed = [];
+
+    for (const id of validIds) {
+      const ord = orderMap.get(String(id));
+      if (!ord) continue;
+      try {
+        await applyOrderStatusTransition(req.user._id, ord, nextStatus, req.body);
+        updatedCount += 1;
+      } catch (err) {
+        failed.push({
+          id: String(ord._id),
+          orderNumber: ord.orderNumber,
+          error: err.message || 'Failed to update status',
+        });
+      }
+    }
+
+    return res.json({ updatedCount, failed });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.patch('/:id/status', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -1117,206 +1592,7 @@ router.patch('/:id/status', async (req, res, next) => {
       return res.status(404).json({ error: 'Order not found.' });
     }
 
-    const nextStatus = req.body.status;
-    if (
-      ![
-        'Pending',
-        'Packed/Dispatched',
-        'Delivered',
-        'RTO (Courier Return)',
-        'Customer Return',
-        'Cancelled',
-      ].includes(nextStatus)
-    ) {
-      return res.status(400).json({ error: 'Invalid order status.' });
-    }
-
-    if (
-      order.entryMode === 'daily-return' &&
-      !['RTO (Courier Return)', 'Customer Return'].includes(nextStatus)
-    ) {
-      return res.status(400).json({
-        error:
-          'Daily Return entries cannot be dispatched or cancelled; resolve items in Return QC or delete the return entry.',
-      });
-    }
-
-    const fin = order.financials;
-    const restockGarment = req.body.restockGarment !== false;
-    const returnPenaltyFee = Math.max(0, Number(req.body.returnPenaltyFee) || 0);
-
-    if (req.body.notes !== undefined) {
-      order.notes = String(req.body.notes || '').trim();
-    }
-
-    if (
-      (nextStatus === 'Packed/Dispatched' || nextStatus === 'Delivered') &&
-      !order.stockDeducted
-    ) {
-      await verifyAndDeductStock(req.user._id, order);
-      order.stockDeducted = true;
-      order.status = nextStatus;
-
-      if (nextStatus === 'Delivered' && req.body.actualSettlement !== undefined) {
-        fin.actualSettlement = Number(req.body.actualSettlement) || 0;
-      }
-      const payout =
-        fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
-      fin.netProfit =
-        payout > 0
-          ? round2(
-              payout -
-                (fin.gstAmount || 0) -
-                (fin.productCostTotal || 0) -
-                (fin.packagingCostTotal || 0)
-            )
-          : 0;
-    }
-    else if (nextStatus === 'Delivered') {
-      order.status = 'Delivered';
-      if (req.body.actualSettlement !== undefined && req.body.actualSettlement !== '') {
-        fin.actualSettlement = Number(req.body.actualSettlement) || 0;
-      }
-      const payout =
-        fin.actualSettlement > 0 ? fin.actualSettlement : Number(fin.expectedSettlement) || 0;
-      fin.netProfit =
-        payout > 0
-          ? round2(
-              payout -
-                (fin.gstAmount || 0) -
-                (fin.productCostTotal || 0) -
-                (fin.packagingCostTotal || 0)
-            )
-          : 0;
-    }
-    else if (nextStatus === 'RTO (Courier Return)' || nextStatus === 'Customer Return') {
-      const wasAlreadyReturned =
-        order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
-      order.status = nextStatus;
-      fin.returnPenaltyFee = returnPenaltyFee;
-      fin.gstAmount = 0;
-
-      const initialCond = ['Pending QC', 'Needs Wash', 'Damaged'].includes(
-        req.body.initialCondition
-      )
-        ? req.body.initialCondition
-        : restockGarment === false
-          ? 'Damaged'
-          : 'Pending QC';
-
-      order.returnRestocked = false;
-      const totalReturnQty = (order.items || []).reduce(
-        (s, it) => s + (Number(it.quantity) || 0),
-        0
-      );
-      order.returnBreakdown = {
-        totalReturnedQty: totalReturnQty,
-        goodQty: 0,
-        damagedQty: initialCond === 'Damaged' ? totalReturnQty : 0,
-      };
-
-      if (initialCond === 'Damaged') {
-        fin.netProfit = round2(
-          -((fin.productCostTotal || 0) + (fin.packagingCostTotal || 0) + returnPenaltyFee)
-        );
-      } else {
-        fin.netProfit = round2(-((fin.packagingCostTotal || 0) + returnPenaltyFee));
-      }
-
-      if (wasAlreadyReturned) {
-        const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
-        await ReturnHold.updateMany(
-          { order: order._id, user: req.user._id },
-          { $set: { returnType: retType } }
-        );
-      } else if (order.items?.length) {
-        const prodIds = [...new Set(order.items.map((it) => String(it.product)))];
-        const prodDocs = await Product.find({ _id: { $in: prodIds }, user: req.user._id });
-        const prodMap = new Map(prodDocs.map((p) => [String(p._id), p]));
-        const retType = nextStatus === 'RTO (Courier Return)' ? 'RTO' : 'Customer Return';
-
-        const holdsToInsert = [];
-        const qcMovs = [];
-        for (const it of order.items) {
-          const prod = prodMap.get(String(it.product));
-          const variant = prod?.variants.id(it.variantId);
-          const q = Number(it.quantity) || 0;
-          holdsToInsert.push({
-            user: req.user._id,
-            product: it.product,
-            variantId: it.variantId,
-            order: order._id,
-            orderNumber: order.orderNumber,
-            platform: order.platform,
-            returnType: retType,
-            returnDate: new Date(),
-            sku: it.sku,
-            productTitle: it.productTitle,
-            color: it.color,
-            size: it.size,
-            qty: q,
-            remainingQty: initialCond === 'Damaged' ? 0 : q,
-            unitCost: Number(it.unitCostAtSale) || 0,
-            returnPenaltyFee: 0,
-            status: initialCond,
-            resolvedAt: initialCond === 'Damaged' ? new Date() : null,
-            notes: order.notes || '',
-          });
-          qcMovs.push({
-            user: req.user._id,
-            productId: it.product,
-            activityDate: new Date(),
-            itemType: 'ProductVariant',
-            itemName: `${it.productTitle} (${it.color} / ${it.size})`,
-            skuOrCategory: it.sku,
-            color: it.color || variant?.color || '',
-            changeType: 'Return QC Hold',
-            delta: 0,
-            balanceAfter: Number(variant?.stock) || 0,
-            unitCost: Number(it.unitCostAtSale) || 0,
-            sizeBreakdown: `${it.size}: ${q} pcs`,
-            note: `${nextStatus} — Order #${order.orderNumber} (${initialCond})`,
-          });
-        }
-        await ReturnHold.insertMany(holdsToInsert);
-        await StockMovement.insertMany(qcMovs);
-      }
-    }
-    else if (nextStatus === 'Cancelled') {
-      if (order.returnRestocked) {
-        return res.status(400).json({
-          error:
-            'Return QC has already restocked items for this order. Delete the order entry if you need to void it.',
-        });
-      }
-      const wasReturnStatus =
-        order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
-      if (wasReturnStatus) {
-        await ReturnHold.deleteMany({ order: order._id, user: req.user._id });
-      }
-      if (order.stockDeducted) {
-        await restoreGarmentStock(
-          req.user._id,
-          order.items,
-          'Manual Adjustment',
-          `Cancelled Order #${order.orderNumber} (${order.platform})`
-        );
-        if (!wasReturnStatus) {
-          await restorePackagingStock(
-            req.user._id,
-            order.consumedPackaging,
-            `Cancelled Order #${order.orderNumber} (${order.platform})`
-          );
-        }
-        order.stockDeducted = false;
-      }
-      order.status = 'Cancelled';
-      fin.netProfit = 0;
-    } else {
-      order.status = nextStatus;
-    }
-
-    await order.save();
+    await applyOrderStatusTransition(req.user._id, order, req.body.status, req.body);
     return res.json({ order });
   } catch (err) {
     return next(err);

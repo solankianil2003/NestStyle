@@ -1,6 +1,7 @@
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import { ChevronDown } from 'lucide-react';
+import { useTheme } from '../../hooks/useTheme';
 
 function SelectChevron({ className = '', ...props }) {
   const svgProps = { ...props };
@@ -30,9 +31,20 @@ export default function MuiSelectField({
   sx = {},
   renderValue,
 }) {
+  const { isDark } = useTheme();
   const heightPx = compact ? 34 : 42;
   const radiusPx = compact ? 10 : 12;
-  const bg = disabled ? '#F8FAFC' : surface === 'subtle' ? '#F8FAFC' : '#FFFFFF';
+  const bg = isDark
+    ? disabled
+      ? '#0F172A'
+      : surface === 'subtle'
+        ? '#162238'
+        : '#111C2E'
+    : disabled
+      ? '#F8FAFC'
+      : surface === 'subtle'
+        ? '#F8FAFC'
+        : '#FFFFFF';
 
   return (
     <Select
@@ -56,9 +68,13 @@ export default function MuiSelectField({
             sx: {
               mt: 0.75,
               borderRadius: '14px',
-              border: '1px solid #E2E8F0',
-              boxShadow: '0 18px 40px -12px rgba(15, 23, 42, 0.18)',
-              maxHeight: 320,
+              backgroundColor: isDark ? '#111C2E' : '#FFFFFF',
+              border: isDark ? '1px solid #26354D' : '1px solid #E2E8F0',
+              boxShadow: isDark
+                ? '0 20px 45px -12px rgba(2, 6, 23, 0.7)'
+                : '0 18px 40px -12px rgba(15, 23, 42, 0.18)',
+              maxWidth: 'calc(100vw - 24px)',
+              maxHeight: 'min(320px, 55dvh)',
             },
           },
           list: {
@@ -73,7 +89,7 @@ export default function MuiSelectField({
         backgroundColor: bg,
         fontSize: compact ? '0.75rem' : '0.875rem',
         fontWeight: compact ? 600 : 500,
-        color: '#0F172A',
+        color: isDark ? '#F1F5F9' : '#0F172A',
         '& .MuiSelect-select': {
           py: compact ? '6px' : '9px',
           pl: compact ? '10px' : '14px',
@@ -93,7 +109,7 @@ export default function MuiSelectField({
         },
         '& .MuiSelect-iconOpen': {
           transform: 'rotate(180deg)',
-          color: '#059669',
+          color: '#10B981',
         },
         ...sx,
       }}

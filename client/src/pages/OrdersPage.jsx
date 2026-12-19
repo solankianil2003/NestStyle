@@ -7,10 +7,12 @@ import {
   Loader2,
   PackageCheck,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   Trash2,
   Truck,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
@@ -24,6 +26,8 @@ import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import OrderModal from '../components/orders/OrderModal';
 import ReturnStatusModal from '../components/orders/ReturnStatusModal';
+import CsvOrderImportModal from '../components/orders/CsvOrderImportModal';
+import OrderSlipPrintModal from '../components/orders/OrderSlipPrintModal';
 import MuiDatePickerField from '../components/ui/MuiDatePickerField';
 
 const PLATFORM_FILTERS = ['All', 'Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
@@ -126,6 +130,10 @@ export default function OrdersPage() {
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [modalInitialMode, setModalInitialMode] = useState('dispatch');
   const [returnContext, setReturnContext] = useState(null);
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [printingOrder, setPrintingOrder] = useState(null);
+  const [selectedOrderIds, setSelectedOrderIds] = useState([]);
+  const [bulkStatusLoading, setBulkStatusLoading] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -189,6 +197,67 @@ export default function OrdersPage() {
     if (statusFilter === 'All') return orders;
     return orders.filter((o) => o.status === statusFilter);
   }, [orders, statusFilter]);
+
+  useEffect(() => {
+    setSelectedOrderIds((prev) =>
+      prev.filter((id) => visibleOrders.some((o) => o._id === id))
+    );
+  }, [visibleOrders]);
+
+  const allVisibleSelected =
+    visibleOrders.length > 0 &&
+    visibleOrders.every((o) => selectedOrderIds.includes(o._id));
+
+  const toggleOrderSelect = (orderId) => {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedOrderIds([]);
+    } else {
+      setSelectedOrderIds(visibleOrders.map((o) => o._id));
+    }
+  };
+
+  const runBulkStatus = async (status) => {
+    if (selectedOrderIds.length === 0) return;
+    setBulkStatusLoading(true);
+    try {
+      const { data } = await api.patch('/api/orders/bulk-status', {
+        orderIds: selectedOrderIds,
+        status,
+      });
+      showSuccess(
+        t('orders.bulkStatusUpdatedToast', {
+          count: data.updatedCount ?? selectedOrderIds.length,
+          status: tEnum('orderStatus', status),
+        })
+      );
+      setSelectedOrderIds([]);
+      await Promise.all([loadOrders(), loadInventoryContext()]);
+    } catch (err) {
+      showError(extractApiError(err, t('orders.statusFailed')));
+    } finally {
+      setBulkStatusLoading(false);
+    }
+  };
+
+  const handleBulkStatusAction = (status) => {
+    if (selectedOrderIds.length === 0) return;
+    if (status === 'Cancelled') {
+      setConfirmState({
+        title: t('orders.bulkCancelBtn'),
+        message: t('orders.confirmBulkCancel', { count: selectedOrderIds.length }),
+        confirmLabel: t('orders.bulkCancelBtn'),
+        action: () => runBulkStatus('Cancelled'),
+      });
+      return;
+    }
+    runBulkStatus(status);
+  };
 
   const openDailyModal = (mode) => {
     setModalInitialMode(mode);
@@ -322,6 +391,14 @@ export default function OrdersPage() {
 
         {canEditWorkspace && (
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setCsvModalOpen(true)}
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <Upload className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              {t('orders.importCsvBtn')}
+            </button>
             <button
               type="button"
               onClick={() => openDailyModal('return')}
@@ -530,6 +607,13 @@ export default function OrdersPage() {
               </button>
               <button
                 type="button"
+                onClick={() => setCsvModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Upload className="h-4 w-4 text-emerald-600" /> {t('orders.importCsvBtn')}
+              </button>
+              <button
+                type="button"
                 onClick={() => openDailyModal('return')}
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -540,11 +624,86 @@ export default function OrdersPage() {
         </div>
       ) : (
         <>
+          {canEditWorkspace && selectedOrderIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 shadow-xs">
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-950 tabular-nums">
+                <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-lg bg-indigo-600 px-2 text-white">
+                  {selectedOrderIds.length}
+                </span>
+                <span>{t('orders.bulkSelectedCount', { count: selectedOrderIds.length })}</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => handleBulkStatusAction('Packed/Dispatched')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <Truck className="h-3.5 w-3.5" />
+                  {t('orders.bulkDispatchBtn')}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => handleBulkStatusAction('Delivered')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {t('orders.bulkDeliveredBtn')}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => handleBulkStatusAction('RTO (Courier Return)')}
+                  className="rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                >
+                  {t('orders.bulkRtoBtn')}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => handleBulkStatusAction('Customer Return')}
+                  className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                >
+                  {t('orders.bulkReturnBtn')}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => handleBulkStatusAction('Cancelled')}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {t('orders.bulkCancelBtn')}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkStatusLoading}
+                  onClick={() => setSelectedOrderIds([])}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-50"
+                >
+                  {t('orders.bulkClearBtn')}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-100 text-xs">
                 <thead className="border-b border-slate-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-sky-50/40 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   <tr>
+                    {canEditWorkspace && (
+                      <th className="w-10 pl-4 pr-2 py-3.5">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                          aria-label={t('orders.selectAllOrders')}
+                          className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                        />
+                      </th>
+                    )}
                     <th className="px-5 py-3.5">{t('orders.colDateBatch')}</th>
                     <th className="px-4 py-3.5">{t('orders.colPlatform')}</th>
                     <th className="px-4 py-3.5">{t('orders.colDesignSizes')}</th>
@@ -569,8 +728,26 @@ export default function OrdersPage() {
                     );
                     const { cls: statusCls, Icon: StatusIcon } = getStatusDisplay(order.status);
 
+                    const isSelected = selectedOrderIds.includes(order._id);
+
                     return (
-                      <tr key={order._id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr
+                        key={order._id}
+                        className={`transition-colors ${
+                          isSelected ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70'
+                        }`}
+                      >
+                        {canEditWorkspace && (
+                          <td className="pl-4 pr-2 py-4 align-top">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleOrderSelect(order._id)}
+                              aria-label={order.orderNumber}
+                              className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                            />
+                          </td>
+                        )}
                         <td className="px-5 py-4 align-top whitespace-nowrap">
                           <p className="font-bold text-slate-900">{fmtDate(order.orderDate)}</p>
                           <p className="font-mono text-[11px] text-slate-400 mt-0.5">
@@ -661,91 +838,101 @@ export default function OrdersPage() {
                         </td>
 
                         <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                          {canEditWorkspace ? (
-                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                              {order.status === 'Pending' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                  <Truck className="h-3 w-3" /> {t('orders.dispatchBtn')}
-                                </button>
-                              )}
-                              {(order.status === 'Pending' ||
-                                order.status === 'Packed/Dispatched') && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickStatus(order, 'Delivered')}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                                >
-                                  <Check className="h-3 w-3" /> {t('orders.markDelivered')}
-                                </button>
-                              )}
-                              {!isReturn && order.status !== 'Cancelled' && (
-                                <>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPrintingOrder(order)}
+                              title={t('orders.printSlipBtn')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                            >
+                              <Printer className="h-3 w-3" /> {t('orders.printSlipBtn')}
+                            </button>
+                            {canEditWorkspace ? (
+                              <>
+                                {order.status === 'Pending' && (
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setReturnContext({
-                                        order,
-                                        targetStatus: 'RTO (Courier Return)',
-                                      })
-                                    }
-                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
+                                    onClick={() => handleQuickStatus(order, 'Packed/Dispatched')}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                                   >
-                                    {t('orders.rtoBtn')}
+                                    <Truck className="h-3 w-3" /> {t('orders.dispatchBtn')}
                                   </button>
+                                )}
+                                {(order.status === 'Pending' ||
+                                  order.status === 'Packed/Dispatched') && (
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setReturnContext({
-                                        order,
-                                        targetStatus: 'Customer Return',
-                                      })
-                                    }
-                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                    onClick={() => handleQuickStatus(order, 'Delivered')}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
                                   >
-                                    {t('orders.returnBtn')}
+                                    <Check className="h-3 w-3" /> {t('orders.markDelivered')}
                                   </button>
-                                </>
-                              )}
-                              {isReturn && (
-                                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
-                                  {order.returnRestocked
+                                )}
+                                {!isReturn && order.status !== 'Cancelled' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setReturnContext({
+                                          order,
+                                          targetStatus: 'RTO (Courier Return)',
+                                        })
+                                      }
+                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700"
+                                    >
+                                      {t('orders.rtoBtn')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setReturnContext({
+                                          order,
+                                          targetStatus: 'Customer Return',
+                                        })
+                                      }
+                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                                    >
+                                      {t('orders.returnBtn')}
+                                    </button>
+                                  </>
+                                )}
+                                {isReturn && (
+                                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                    {order.returnRestocked
+                                      ? t('orders.restockedLabel')
+                                      : t('orders.inQcQueueLabel')}
+                                  </span>
+                                )}
+                                {(order.status === 'Pending' ||
+                                  order.status === 'Packed/Dispatched') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickStatus(order, 'Cancelled')}
+                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:border-slate-400 hover:text-slate-800"
+                                  >
+                                    {t('orders.cancelBtn')}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteOrder(order)}
+                                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                  title={t('common.delete')}
+                                  aria-label={t('common.delete')}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-[11px] font-medium text-slate-400">
+                                {isReturn
+                                  ? order.returnRestocked
                                     ? t('orders.restockedLabel')
-                                    : t('orders.inQcQueueLabel')}
-                                </span>
-                              )}
-                              {(order.status === 'Pending' ||
-                                order.status === 'Packed/Dispatched') && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickStatus(order, 'Cancelled')}
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 hover:border-slate-400 hover:text-slate-800"
-                                >
-                                  {t('orders.cancelBtn')}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteOrder(order)}
-                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                                title={t('common.delete')}
-                                aria-label={t('common.delete')}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] font-medium text-slate-400">
-                              {isReturn
-                                ? order.returnRestocked
-                                  ? t('orders.restockedLabel')
-                                  : t('orders.inQcQueueLabel')
-                                : t('workspace.readOnlyShort')}
-                            </span>
-                          )}
+                                    : t('orders.inQcQueueLabel')
+                                  : t('workspace.readOnlyShort')}
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -765,22 +952,39 @@ export default function OrdersPage() {
                 order.status === 'RTO (Courier Return)' || order.status === 'Customer Return';
               const { cls: statusCls, Icon: StatusIcon } = getStatusDisplay(order.status);
 
+              const isSelected = selectedOrderIds.includes(order._id);
+
               return (
                 <div
                   key={order._id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3"
+                  className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
+                    isSelected
+                      ? 'border-indigo-300 bg-indigo-50/40'
+                      : 'border-slate-200 bg-white'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900">
-                          {fmtDate(order.orderDate)}
-                        </span>
-                        <PlatformBadge platform={order.platform} />
+                    <div className="flex items-start gap-2.5">
+                      {canEditWorkspace && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleOrderSelect(order._id)}
+                          aria-label={order.orderNumber}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                        />
+                      )}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">
+                            {fmtDate(order.orderDate)}
+                          </span>
+                          <PlatformBadge platform={order.platform} />
+                        </div>
+                        <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                          #{order.orderNumber}
+                        </p>
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                        #{order.orderNumber}
-                      </p>
                     </div>
                     <span
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${statusCls}`}
@@ -832,46 +1036,55 @@ export default function OrdersPage() {
                     </span>
                   </div>
 
-                  {canEditWorkspace && (
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPrintingOrder(order)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                    >
+                      <Printer className="h-3 w-3" /> {t('orders.printSlipBtn')}
+                    </button>
+                    {canEditWorkspace && (
+                      <>
+                        {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickStatus(order, 'Delivered')}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+                          >
+                            {t('orders.markDelivered')}
+                          </button>
+                        )}
+                        {!isReturn && order.status !== 'Cancelled' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
+                            }
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
+                          >
+                            {t('orders.rtoOrReturnBtn')}
+                          </button>
+                        )}
+                        {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickStatus(order, 'Cancelled')}
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
+                          >
+                            {t('orders.cancelBtn')}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleQuickStatus(order, 'Delivered')}
-                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+                          onClick={() => handleDeleteOrder(order)}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
                         >
-                          {t('orders.markDelivered')}
+                          {t('common.delete')}
                         </button>
-                      )}
-                      {!isReturn && order.status !== 'Cancelled' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReturnContext({ order, targetStatus: 'RTO (Courier Return)' })
-                          }
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
-                        >
-                          {t('orders.rtoOrReturnBtn')}
-                        </button>
-                      )}
-                      {(order.status === 'Pending' || order.status === 'Packed/Dispatched') && (
-                        <button
-                          type="button"
-                          onClick={() => handleQuickStatus(order, 'Cancelled')}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
-                        >
-                          {t('orders.cancelBtn')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOrder(order)}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600"
-                      >
-                        {t('common.delete')}
-                      </button>
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -895,6 +1108,21 @@ export default function OrdersPage() {
         onClose={() => setReturnContext(null)}
         onConfirm={handleReturnConfirm}
       />
+
+      {csvModalOpen && (
+        <CsvOrderImportModal
+          sampleSku={products[0]?.variants?.[0]?.sku || 'LTP-BLK-L'}
+          onClose={() => setCsvModalOpen(false)}
+          onImported={() => Promise.all([loadOrders(), loadInventoryContext()])}
+        />
+      )}
+
+      {printingOrder && (
+        <OrderSlipPrintModal
+          order={printingOrder}
+          onClose={() => setPrintingOrder(null)}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(confirmState)}

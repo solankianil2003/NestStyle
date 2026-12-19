@@ -211,6 +211,150 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+router.post('/bulk-import', async (req, res, next) => {
+  try {
+    const rawRows = Array.isArray(req.body.rows) ? req.body.rows : [];
+    const defaultPlatform = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'].includes(
+      req.body.defaultPlatform
+    )
+      ? req.body.defaultPlatform
+      : 'Meesho';
+
+    if (rawRows.length === 0) {
+      return res.status(400).json({ error: 'Upload at least one CSV row to import.' });
+    }
+    if (rawRows.length > 500) {
+      return res.status(400).json({ error: 'Maximum 500 rows can be imported at once.' });
+    }
+
+    const [existingSettlements, userOrders] = await Promise.all([
+      Settlement.find({ user: req.user._id }).select('settlementRef'),
+      Order.find({ user: req.user._id, status: { $ne: 'Cancelled' } }),
+    ]);
+
+    const existingRefs = new Set(
+      existingSettlements
+        .map((s) => String(s.settlementRef || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const orderByNum = new Map(
+      userOrders.map((o) => [String(o.orderNumber || '').trim().toLowerCase(), o])
+    );
+
+    const groups = new Map();
+    const failedRows = [];
+
+    const normPlat = (val) => {
+      const s = String(val || '').trim().toLowerCase();
+      if (s.includes('meesho')) return 'Meesho';
+      if (s.includes('flipkart') || s.includes('shopsy')) return 'Flipkart';
+      if (s.includes('amazon')) return 'Amazon';
+      if (s.includes('offline') || s.includes('other')) return 'Offline/Other';
+      return defaultPlatform;
+    };
+
+    for (let i = 0; i < rawRows.length; i += 1) {
+      const r = rawRows[i] || {};
+      const amount = Number(r.totalAmount ?? r.settledAmount);
+      if (!Number.isFinite(amount)) {
+        failedRows.push({ rowNumber: i + 1, error: 'Missing valid payout amount' });
+        continue;
+      }
+
+      const platform = normPlat(r.platform);
+      const parsedDate = r.settlementDate ? new Date(r.settlementDate) : new Date();
+      const sDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+      const dateStr = sDate.toISOString().slice(0, 10);
+      const refRaw = String(r.settlementRef || '').trim();
+      const groupKey = refRaw ? `ref:${refRaw.toLowerCase()}` : `auto:${platform}:${dateStr}`;
+
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, {
+          platform,
+          settlementRef: refRaw || generatePayoutRef(platform, sDate),
+          settlementDate: sDate,
+          totalAmount: 0,
+          tdsDeducted: 0,
+          adsOrPenaltyDeduction: 0,
+          notes: String(r.notes || 'Imported via CSV').trim(),
+          orderRows: [],
+        });
+      }
+
+      const g = groups.get(groupKey);
+      g.totalAmount = round2(g.totalAmount + amount);
+      g.tdsDeducted = round2(g.tdsDeducted + Math.max(0, Number(r.tdsDeducted) || 0));
+      g.adsOrPenaltyDeduction = round2(
+        g.adsOrPenaltyDeduction + Math.max(0, Number(r.adsOrPenaltyDeduction) || 0)
+      );
+      if (r.orderNumber && String(r.orderNumber).trim()) {
+        g.orderRows.push({
+          orderNumber: String(r.orderNumber).trim(),
+          settledAmount: round2(amount),
+        });
+      }
+    }
+
+    let createdCount = 0;
+    let linkedOrdersCount = 0;
+    let skippedDuplicates = 0;
+
+    for (const g of groups.values()) {
+      const refKey = String(g.settlementRef || '').trim().toLowerCase();
+      if (refKey && existingRefs.has(refKey)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+
+      const linkedOrdersDocs = [];
+      const seenOrdIds = new Set();
+
+      for (const orow of g.orderRows) {
+        const ord = orderByNum.get(orow.orderNumber.toLowerCase());
+        if (!ord || seenOrdIds.has(String(ord._id)) || ord.settlementStatus === 'Settled') {
+          continue;
+        }
+        seenOrdIds.add(String(ord._id));
+        ord.settlementStatus = 'Settled';
+        ord.financials.actualSettlement = round2(orow.settledAmount);
+        ord.financials.netProfit = computeNetProfitForOrder(ord, orow.settledAmount, true);
+        await ord.save();
+
+        linkedOrdersDocs.push({
+          order: ord._id,
+          orderNumber: ord.orderNumber,
+          settledAmount: round2(orow.settledAmount),
+        });
+        linkedOrdersCount += 1;
+      }
+
+      await Settlement.create({
+        user: req.user._id,
+        platform: g.platform,
+        settlementRef: g.settlementRef,
+        settlementDate: g.settlementDate,
+        totalAmount: g.totalAmount,
+        tdsDeducted: g.tdsDeducted,
+        adsOrPenaltyDeduction: g.adsOrPenaltyDeduction,
+        linkedOrders: linkedOrdersDocs,
+        notes: g.notes,
+      });
+
+      if (refKey) existingRefs.add(refKey);
+      createdCount += 1;
+    }
+
+    return res.status(201).json({
+      createdCount,
+      linkedOrdersCount,
+      skippedDuplicates,
+      failedRows,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.delete('/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

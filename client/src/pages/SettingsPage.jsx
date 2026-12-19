@@ -112,6 +112,10 @@ export default function SettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
 
+  const [pinForm, setPinForm] = useState({ currentPassword: '', recoveryPin: '' });
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinError, setPinError] = useState('');
+
   const [resetForm, setResetForm] = useState({ password: '', confirmation: '' });
   const [showResetPw, setShowResetPw] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -290,6 +294,45 @@ export default function SettingsPage() {
       showError(msg);
     } finally {
       setPwSaving(false);
+    }
+  };
+
+  const handlePinSubmit = async (e) => {
+    e.preventDefault();
+    setPinError('');
+    if (!isOwnerSession) {
+      setPinError(t('workspace.partnerViewingNoticeSub'));
+      return;
+    }
+    if (authUser?.isDemo) {
+      setPinError(t('settings.errDemoPw'));
+      return;
+    }
+    if (!pinForm.currentPassword) {
+      setPinError(t('settings.errCurPwReq'));
+      return;
+    }
+    const cleanPin = pinForm.recoveryPin.trim();
+    if (cleanPin.length < 4 || cleanPin.length > 8) {
+      setPinError(t('auth.errPinRange'));
+      return;
+    }
+
+    setPinSaving(true);
+    try {
+      await api.put('/api/auth/recovery-pin', {
+        currentPassword: pinForm.currentPassword,
+        recoveryPin: cleanPin,
+      });
+      setPinForm({ currentPassword: '', recoveryPin: '' });
+      await refreshAuth();
+      showSuccess(t('settings.toastPinUpdated'));
+    } catch (err) {
+      const msg = extractApiError(err, t('common.genericError'));
+      setPinError(msg);
+      showError(msg);
+    } finally {
+      setPinSaving(false);
     }
   };
 
@@ -1555,6 +1598,97 @@ export default function SettingsPage() {
                   <KeyRound className="h-4 w-4" />
                 )}
                 {pwSaving ? t('settings.updating') : t('settings.updatePasswordBtn')}
+              </button>
+            </div>
+          </form>
+
+          <form
+            onSubmit={handlePinSubmit}
+            className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {t('settings.recoveryPinTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {t('settings.recoveryPinSub')}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  ownAccount?.hasRecoveryPin
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-700'
+                }`}
+              >
+                {ownAccount?.hasRecoveryPin
+                  ? t('settings.pinConfiguredBadge')
+                  : t('settings.pinNotSetBadge')}
+              </span>
+            </div>
+
+            {pinError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+                {pinError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="pin-current-pw" className="block text-xs font-semibold text-slate-700">
+                  {t('settings.currentPassword')}
+                </label>
+                <input
+                  id="pin-current-pw"
+                  type="password"
+                  disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                  value={pinForm.currentPassword}
+                  onChange={(e) =>
+                    setPinForm((prev) => ({ ...prev, currentPassword: e.target.value }))
+                  }
+                  placeholder={t('settings.currentPwPlaceholder')}
+                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="pin-value" className="block text-xs font-semibold text-slate-700">
+                  {t('settings.recoveryPinLabel')}
+                </label>
+                <input
+                  id="pin-value"
+                  type="text"
+                  maxLength={8}
+                  disabled={Boolean(authUser?.isDemo) || !isOwnerSession}
+                  value={pinForm.recoveryPin}
+                  onChange={(e) =>
+                    setPinForm((prev) => ({ ...prev, recoveryPin: e.target.value }))
+                  }
+                  placeholder={t('auth.recoveryPinPlaceholder')}
+                  className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-4">
+              <span className="text-xs text-slate-500">{t('settings.recoveryPinHelper')}</span>
+              <button
+                type="submit"
+                disabled={pinSaving || Boolean(authUser?.isDemo) || !isOwnerSession}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 transition-colors"
+              >
+                {pinSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldCheck className="h-4 w-4" />
+                )}
+                {pinSaving ? t('common.saving') : t('settings.savePinBtn')}
               </button>
             </div>
           </form>

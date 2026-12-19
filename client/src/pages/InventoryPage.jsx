@@ -14,6 +14,7 @@ import {
   Package,
   PackagePlus,
   Plus,
+  Printer,
   Search,
   Shirt,
   Trash2,
@@ -32,6 +33,7 @@ import AddLotModal from '../components/inventory/AddLotModal';
 import PackagingModal from '../components/inventory/PackagingModal';
 import StockAdjustModal from '../components/inventory/StockAdjustModal';
 import RecipeModal from '../components/inventory/RecipeModal';
+import SkuPrintModal from '../components/inventory/SkuPrintModal';
 import MuiSelectField, { MuiMenuItem } from '../components/ui/MuiSelectField';
 
 const TABS = [
@@ -255,6 +257,7 @@ export default function InventoryPage() {
   const [editingRecipe, setEditingRecipe] = useState(null);
   const [selectedColorsByProduct, setSelectedColorsByProduct] = useState({});
   const [expandedLedgers, setExpandedLedgers] = useState({});
+  const [printingProduct, setPrintingProduct] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -1076,39 +1079,49 @@ export default function InventoryPage() {
                       </div>
                     </div>
 
-                    {canEditWorkspace && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLotInitialProductId(product._id);
-                            setAddLotModalOpen(true);
-                          }}
-                          className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
-                        >
-                          <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProduct(product);
-                            setProductModalOpen(true);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
-                        >
-                          <Edit3 className="h-3.5 w-3.5 text-sky-600" /> {t('common.edit')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(product)}
-                          title={t('common.delete')}
-                          aria-label={t('common.delete')}
-                          className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPrintingProduct(product)}
+                        className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/75 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 transition-colors"
+                      >
+                        <Printer className="h-3.5 w-3.5 text-indigo-600" /> {t('inventory.printSkuLabelsBtn')}
+                      </button>
+
+                      {canEditWorkspace && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLotInitialProductId(product._id);
+                              setAddLotModalOpen(true);
+                            }}
+                            className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                          >
+                            <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingProduct(product);
+                              setProductModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
+                          >
+                            <Edit3 className="h-3.5 w-3.5 text-sky-600" /> {t('common.edit')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(product)}
+                            title={t('common.delete')}
+                            aria-label={t('common.delete')}
+                            className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 space-y-2.5 tabular-nums">
@@ -2212,6 +2225,13 @@ export default function InventoryPage() {
         onClose={() => setRecipeModalOpen(false)}
         onSave={handleSaveRecipe}
       />
+
+      {printingProduct && (
+        <SkuPrintModal
+          product={printingProduct}
+          onClose={() => setPrintingProduct(null)}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(confirmState)}

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
+import { useTheme } from '../hooks/useTheme';
 import { extractApiError } from '../lib/api';
 import brand from '../config/brand';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
@@ -12,6 +13,7 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -21,6 +23,7 @@ export default function RegisterPage() {
     businessName: brand.defaultBusinessName,
     brandName: brand.defaultBrandName,
     gstNumber: '',
+    recoveryPin: '',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -46,6 +49,9 @@ export default function RegisterPage() {
     }
     if (!form.businessName.trim()) next.businessName = t('auth.errBusinessReq');
     if (!form.brandName.trim()) next.brandName = t('auth.errBrandReq');
+    if (form.recoveryPin.trim() && (form.recoveryPin.trim().length < 4 || form.recoveryPin.trim().length > 8)) {
+      next.recoveryPin = t('auth.errPinRange');
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -63,6 +69,7 @@ export default function RegisterPage() {
         businessName: form.businessName.trim(),
         brandName: form.brandName.trim(),
         gstNumber: form.gstNumber.trim().toUpperCase(),
+        recoveryPin: form.recoveryPin.trim(),
       });
       showSuccess(
         t('auth.workspaceReadyToast', { business: user.businessName, brand: user.brandName })
@@ -118,18 +125,18 @@ export default function RegisterPage() {
             {t('auth.heroRegSub')}
           </p>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm grid grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5 backdrop-blur-sm grid grid-cols-1 min-[380px]:grid-cols-3 gap-3 sm:gap-4">
             <div>
               <p className="text-[11px] font-medium text-slate-400">{t('auth.starterPackKit')}</p>
-              <p className="mt-1 text-lg font-bold text-emerald-400">{t('auth.oneClickSetup')}</p>
+              <p className="mt-1 text-base sm:text-lg font-bold text-emerald-400">{t('auth.oneClickSetup')}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-400">{t('auth.dailyOrderEntry')}</p>
-              <p className="mt-1 text-lg font-bold text-white">{t('auth.under30Sec')}</p>
+              <p className="mt-1 text-base sm:text-lg font-bold text-white">{t('auth.under30Sec')}</p>
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-400">{t('auth.tinyKharcha')}</p>
-              <p className="mt-1 text-lg font-bold text-amber-400">{t('auth.fullyTracked')}</p>
+              <p className="mt-1 text-base sm:text-lg font-bold text-amber-400">{t('auth.fullyTracked')}</p>
             </div>
           </div>
         </div>
@@ -139,8 +146,16 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      <div className="relative flex flex-1 items-center justify-center bg-white px-6 py-14 sm:px-12 lg:w-1/2">
-        <div className="absolute top-4 right-4 z-30 sm:top-6 sm:right-6">
+      <div className="relative flex flex-1 items-center justify-center bg-white px-5 pt-16 pb-12 sm:px-12 sm:py-14 lg:w-1/2">
+        <div className="absolute top-4 right-4 z-30 flex items-center gap-2 sm:top-6 sm:right-6">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')}
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors"
+          >
+            {isDark ? <Sun className="h-4 w-4 text-amber-500" /> : <Moon className="h-4 w-4" />}
+          </button>
           <LanguageSwitcher variant="auth" align="right" />
         </div>
 
@@ -261,19 +276,38 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <div>
-              <label htmlFor="reg-gst" className="block text-xs font-semibold text-slate-700">
-                {t('auth.gstinOptional')}
-              </label>
-              <input
-                id="reg-gst"
-                type="text"
-                maxLength={15}
-                value={form.gstNumber}
-                onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
-                placeholder={brand.sampleGstin}
-                className={`${fieldCls(errors.gstNumber)} uppercase font-mono`}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="reg-gst" className="block text-xs font-semibold text-slate-700">
+                  {t('auth.gstinOptional')}
+                </label>
+                <input
+                  id="reg-gst"
+                  type="text"
+                  maxLength={15}
+                  value={form.gstNumber}
+                  onChange={(e) => handleChange('gstNumber', e.target.value.toUpperCase())}
+                  placeholder={brand.sampleGstin}
+                  className={`${fieldCls(errors.gstNumber)} uppercase font-mono`}
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-pin" className="block text-xs font-semibold text-slate-700">
+                  {t('auth.recoveryPinOptional')}
+                </label>
+                <input
+                  id="reg-pin"
+                  type="text"
+                  maxLength={8}
+                  value={form.recoveryPin}
+                  onChange={(e) => handleChange('recoveryPin', e.target.value)}
+                  placeholder={t('auth.recoveryPinPlaceholder')}
+                  className={`${fieldCls(errors.recoveryPin)} font-mono`}
+                />
+                {errors.recoveryPin && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.recoveryPin}</p>
+                )}
+              </div>
             </div>
 
             <button

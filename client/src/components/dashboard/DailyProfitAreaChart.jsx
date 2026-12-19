@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useLanguage } from '../../hooks/useLanguage';
+import { useTheme } from '../../hooks/useTheme';
 
 function fmtShortDate(iso) {
   if (!iso) return '';
@@ -23,6 +24,7 @@ export default function DailyProfitAreaChart({
   totalBankReceived = 0,
 }) {
   const { t } = useLanguage();
+  const { isDark } = useTheme();
   const gradId = useId();
 
   const hasRealData = trendSeries.length > 0;
@@ -169,7 +171,7 @@ export default function DailyProfitAreaChart({
                     cx={pt.x}
                     cy={pt.y}
                     r="3.75"
-                    fill="#FFFFFF"
+                    fill={isDark ? '#111C2E' : '#FFFFFF'}
                     stroke="#0EA5E9"
                     strokeWidth="2.25"
                     className="transition-transform duration-150 hover:scale-125"

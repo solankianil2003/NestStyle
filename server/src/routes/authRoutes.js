@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const brand = require('../config/brand');
 const { seedDemoWorkspace } = require('../utils/seedDemoData');
@@ -24,6 +25,7 @@ router.post('/register', async (req, res, next) => {
     const businessName = String(req.body.businessName || '').trim() || brand.defaultBusinessName;
     const brandName = String(req.body.brandName || '').trim() || brand.defaultBrandName;
     const gstNumber = String(req.body.gstNumber || '').trim().toUpperCase();
+    const recoveryPin = String(req.body.recoveryPin || '').trim();
 
     if (!name) {
       return res.status(400).json({ error: 'Owner name is required.' });
@@ -37,11 +39,16 @@ router.post('/register', async (req, res, next) => {
     if (gstNumber && !GSTIN_REGEX.test(gstNumber)) {
       return res.status(400).json({ error: 'GSTIN format looks invalid (expected 15-character GSTIN).' });
     }
+    if (recoveryPin && (recoveryPin.length < 4 || recoveryPin.length > 8)) {
+      return res.status(400).json({ error: 'Recovery PIN must be 4 to 8 characters.' });
+    }
 
     const existing = await User.findOne({ email });
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
+
+    const recoveryPinHash = recoveryPin ? await bcrypt.hash(recoveryPin, 10) : '';
 
     const user = await User.create({
       name,
@@ -50,6 +57,7 @@ router.post('/register', async (req, res, next) => {
       businessName,
       brandName,
       gstNumber,
+      recoveryPinHash,
     });
 
     await linkPendingPartnerInvites(user);
@@ -212,6 +220,76 @@ router.put('/change-password', protect, requireWorkspaceOwner, async (req, res, 
     userDoc.password = newPassword;
     await userDoc.save();
     return res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/recovery-pin', protect, requireWorkspaceOwner, async (req, res, next) => {
+  try {
+    if (req.user.isDemo) {
+      return res.status(403).json({ error: DEMO_RESTRICTED_MSG });
+    }
+
+    const currentPassword = String(req.body.currentPassword || '');
+    const recoveryPin = String(req.body.recoveryPin || '').trim();
+
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'Account password is required to update recovery PIN.' });
+    }
+    if (recoveryPin.length < 4 || recoveryPin.length > 8) {
+      return res.status(400).json({ error: 'Recovery PIN must be 4 to 8 characters.' });
+    }
+
+    const userDoc = await User.findById(req.user._id);
+    if (!userDoc) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const isMatch = await userDoc.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    userDoc.recoveryPinHash = await bcrypt.hash(recoveryPin, 10);
+    await userDoc.save();
+    return res.json({ user: userDoc.toSafeJSON(), message: 'Recovery PIN saved.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/forgot-password/reset', async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const recoveryPin = String(req.body.recoveryPin || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid account email.' });
+    }
+    if (!recoveryPin || recoveryPin.length < 4) {
+      return res.status(400).json({ error: 'Please enter your 4–8 character Recovery PIN.' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    }
+
+    const userDoc = await User.findOne({ email });
+    if (!userDoc || userDoc.isDemo || !userDoc.recoveryPinHash) {
+      return res.status(400).json({
+        error: 'Unable to reset password. Verify your email and that a Recovery PIN is configured.',
+      });
+    }
+
+    const pinMatched = await bcrypt.compare(recoveryPin, userDoc.recoveryPinHash);
+    if (!pinMatched) {
+      return res.status(401).json({ error: 'Incorrect Recovery PIN.' });
+    }
+
+    userDoc.password = newPassword;
+    await userDoc.save();
+    return res.json({ ok: true, message: 'Password reset successfully. You can sign in now.' });
   } catch (err) {
     return next(err);
   }

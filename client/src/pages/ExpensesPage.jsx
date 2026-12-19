@@ -6,14 +6,20 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Download,
   Edit3,
+  FileSpreadsheet,
   Landmark,
   Loader2,
   Percent,
   Plus,
+  Printer,
   Receipt,
   Search,
   Trash2,
+  Upload,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
@@ -25,11 +31,16 @@ import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExpenseModal from '../components/finance/ExpenseModal';
 import SettlementModal from '../components/finance/SettlementModal';
+import CsvSettlementImportModal from '../components/finance/CsvSettlementImportModal';
+import SupplierTransactionModal from '../components/finance/SupplierTransactionModal';
+import GstPrintModal from '../components/finance/GstPrintModal';
 import MuiSelectField, { MuiMenuItem } from '../components/ui/MuiSelectField';
 
 const TABS = [
   { id: 'expenses', labelKey: 'expenses.tabExpenses' },
   { id: 'settlements', labelKey: 'expenses.tabSettlements' },
+  { id: 'khata', labelKey: 'expenses.tabKhata' },
+  { id: 'gst', labelKey: 'expenses.tabGst' },
 ];
 
 const EXPENSE_CATEGORIES = [
@@ -95,13 +106,23 @@ function fmtDate(iso) {
   });
 }
 
+function fmtMonthLabel(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', {
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export default function ExpensesPage() {
   const { canEditWorkspace } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, tEnum } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab = searchParams.get('tab') === 'settlements' ? 'settlements' : 'expenses';
+  const rawTab = searchParams.get('tab');
+  const initialTab = TABS.some((x) => x.id === rawTab) ? rawTab : 'expenses';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
 
@@ -125,6 +146,24 @@ export default function ExpensesPage() {
   const [unsettledOrders, setUnsettledOrders] = useState([]);
   const [quickSelectedIds, setQuickSelectedIds] = useState({});
 
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierSummary, setSupplierSummary] = useState({
+    totalSuppliers: 0,
+    totalPurchases: 0,
+    totalPaid: 0,
+    totalDue: 0,
+    suppliersWithDue: 0,
+  });
+  const [expandedSuppliers, setExpandedSuppliers] = useState({});
+  const [khataModalOpen, setKhataModalOpen] = useState(false);
+  const [khataPreselect, setKhataPreselect] = useState({ supplier: '', type: 'payment' });
+
+  const [gstMonth, setGstMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [gstReport, setGstReport] = useState(null);
+  const [gstLoading, setGstLoading] = useState(false);
+  const [gstPrintOpen, setGstPrintOpen] = useState(false);
+  const [gstDownloadingCsv, setGstDownloadingCsv] = useState(false);
+
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [platformFilter, setPlatformFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,13 +174,14 @@ export default function ExpensesPage() {
 
   const [settlementModalOpen, setSettlementModalOpen] = useState(false);
   const [settlementPreselect, setSettlementPreselect] = useState(null);
+  const [csvSettlementOpen, setCsvSettlementOpen] = useState(false);
   const [showOrderMatchPanel, setShowOrderMatchPanel] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
   useEffect(() => {
     const qTab = searchParams.get('tab');
-    if (qTab === 'settlements' || qTab === 'expenses') {
+    if (TABS.some((x) => x.id === qTab)) {
       setActiveTab(qTab);
     }
   }, [searchParams]);
@@ -172,19 +212,50 @@ export default function ExpensesPage() {
     setUnsettledOrders(unsetRes.data.orders || []);
   }, []);
 
+  const loadSuppliers = useCallback(async () => {
+    const { data } = await api.get('/api/suppliers');
+    setSuppliers(data.suppliers || []);
+    if (data.summary) setSupplierSummary(data.summary);
+  }, []);
+
+  const loadGstReport = useCallback(
+    async (monthVal = gstMonth) => {
+      setGstLoading(true);
+      try {
+        const params = monthVal ? `?month=${encodeURIComponent(monthVal)}` : '';
+        const { data } = await api.get(`/api/dashboard/gst-summary${params}`);
+        setGstReport(data);
+        if (data?.month && data.month !== gstMonth) {
+          setGstMonth(data.month);
+        }
+      } catch (err) {
+        showError(extractApiError(err, t('expenses.loadFailed')));
+      } finally {
+        setGstLoading(false);
+      }
+    },
+    [gstMonth, showError, t]
+  );
+
   const loadAll = useCallback(async () => {
     try {
-      await Promise.all([loadExpenses(), loadSettlements()]);
+      await Promise.all([loadExpenses(), loadSettlements(), loadSuppliers()]);
     } catch (err) {
       showError(extractApiError(err, t('expenses.loadFailed')));
     } finally {
       setLoading(false);
     }
-  }, [loadExpenses, loadSettlements, showError, t]);
+  }, [loadExpenses, loadSettlements, loadSuppliers, showError, t]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (activeTab === 'gst') {
+      loadGstReport(gstMonth);
+    }
+  }, [activeTab, gstMonth, loadGstReport]);
 
   const filteredSettlements = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -199,6 +270,25 @@ export default function ExpensesPage() {
       return Boolean(inRef || inNotes || inOrders);
     });
   }, [settlements, platformFilter, searchQuery]);
+
+  const filteredSuppliers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return suppliers;
+    return suppliers.filter(
+      (s) =>
+        s.supplierName?.toLowerCase().includes(q) ||
+        (s.ledger || []).some(
+          (entry) =>
+            entry.title?.toLowerCase().includes(q) ||
+            entry.reference?.toLowerCase().includes(q)
+        )
+    );
+  }, [suppliers, searchQuery]);
+
+  const supplierNames = useMemo(
+    () => suppliers.map((s) => s.supplierName).filter(Boolean),
+    [suppliers]
+  );
 
   const deliveredUnsettledOrders = useMemo(
     () =>
@@ -252,7 +342,7 @@ export default function ExpensesPage() {
       await api.post('/api/expenses', payload);
       showSuccess(t('expenses.toastExpAdded'));
     }
-    await loadExpenses();
+    await Promise.all([loadExpenses(), loadSuppliers()]);
   };
 
   const handleDeleteExpense = (exp) => {
@@ -264,7 +354,7 @@ export default function ExpensesPage() {
         try {
           await api.delete(`/api/expenses/${exp._id}`);
           showSuccess(t('expenses.toastExpDeleted'));
-          await loadExpenses();
+          await Promise.all([loadExpenses(), loadSuppliers()]);
         } catch (err) {
           showError(extractApiError(err, t('expenses.deleteExpFailed')));
         }
@@ -274,7 +364,8 @@ export default function ExpensesPage() {
 
   const handleCreateSettlement = async (payload) => {
     const { data } = await api.post('/api/settlements', payload);
-    const savedRef = data?.settlement?.settlementRef || payload.settlementRef || tEnum('platform', payload.platform);
+    const savedRef =
+      data?.settlement?.settlementRef || payload.settlementRef || tEnum('platform', payload.platform);
     showSuccess(
       t('expenses.toastPayoutRecorded', {
         ref: savedRef,
@@ -300,6 +391,56 @@ export default function ExpensesPage() {
         }
       },
     });
+  };
+
+  const handleSaveKhataEntry = async (payload) => {
+    await api.post('/api/suppliers/transactions', payload);
+    showSuccess(t('expenses.toastKhataSaved', { supplier: payload.supplierName }));
+    await loadSuppliers();
+  };
+
+  const handleDeleteKhataEntry = (entry, supplierName) => {
+    setConfirmState({
+      title: t('common.delete'),
+      message: t('expenses.confirmDeleteKhata', {
+        supplier: supplierName,
+        amount: fmtINR(entry.amount),
+      }),
+      confirmLabel: t('common.delete'),
+      action: async () => {
+        try {
+          await api.delete(`/api/suppliers/transactions/${entry.rawId}`);
+          showSuccess(t('expenses.toastKhataDeleted'));
+          await loadSuppliers();
+        } catch (err) {
+          showError(extractApiError(err, t('common.genericError')));
+        }
+      },
+    });
+  };
+
+  const handleDownloadGstCsv = async () => {
+    setGstDownloadingCsv(true);
+    try {
+      const targetMonth = gstReport?.month || gstMonth;
+      const response = await api.get(
+        `/api/dashboard/gst-summary?month=${encodeURIComponent(targetMonth)}&format=csv`,
+        { responseType: 'blob' }
+      );
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gst-ca-summary-${targetMonth}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      showSuccess(t('expenses.gstCsvDownloaded', { month: targetMonth }));
+    } catch (err) {
+      showError(extractApiError(err, t('common.genericError')));
+    } finally {
+      setGstDownloadingCsv(false);
+    }
   };
 
   const handleConfirmAction = async () => {
@@ -328,6 +469,10 @@ export default function ExpensesPage() {
     (Number(expenseSummary.packagingSpend) || 0) + (Number(expenseSummary.adsAndOpsSpend) || 0);
   const taxTrackedTotal =
     (Number(expenseSummary.totalGstItc) || 0) + (Number(settlementSummary.totalTdsDeducted) || 0);
+  const gstSummary = gstReport?.summary || {};
+  const availableMonths = gstReport?.availableMonths?.length
+    ? gstReport.availableMonths
+    : [gstMonth];
 
   return (
     <div className="space-y-5">
@@ -336,17 +481,66 @@ export default function ExpensesPage() {
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
             {activeTab === 'settlements'
               ? t('expenses.titleSettlements')
-              : t('expenses.titleExpenses')}
+              : activeTab === 'khata'
+                ? t('expenses.titleKhata')
+                : activeTab === 'gst'
+                  ? t('expenses.titleGst')
+                  : t('expenses.titleExpenses')}
           </h2>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
             {activeTab === 'settlements'
               ? t('expenses.subSettlements')
-              : t('expenses.subExpenses')}
+              : activeTab === 'khata'
+                ? t('expenses.subKhata')
+                : activeTab === 'gst'
+                  ? t('expenses.subGst')
+                  : t('expenses.subExpenses')}
           </p>
         </div>
 
-        {canEditWorkspace && (
-          activeTab === 'expenses' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTab === 'gst' && (
+            <>
+              <div className="w-36">
+                <MuiSelectField
+                  compact
+                  value={gstMonth}
+                  onChange={(e) => setGstMonth(e.target.value)}
+                  ariaLabel={t('expenses.gstMonthLabel')}
+                >
+                  {availableMonths.map((m) => (
+                    <MuiMenuItem key={m} value={m}>
+                      {fmtMonthLabel(m)}
+                    </MuiMenuItem>
+                  ))}
+                </MuiSelectField>
+              </div>
+              <button
+                type="button"
+                disabled={gstDownloadingCsv || gstLoading}
+                onClick={handleDownloadGstCsv}
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {gstDownloadingCsv ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                )}
+                {t('expenses.gstDownloadCsvBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={!gstReport || gstLoading}
+                onClick={() => setGstPrintOpen(true)}
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:brightness-105 disabled:opacity-60"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {t('expenses.gstPrintCaBtn')}
+              </button>
+            </>
+          )}
+
+          {canEditWorkspace && activeTab === 'expenses' && (
             <button
               type="button"
               onClick={() => {
@@ -359,23 +553,49 @@ export default function ExpensesPage() {
               <Plus className="h-4 w-4" />
               {t('expenses.addExpenseBtn')}
             </button>
-          ) : (
+          )}
+
+          {canEditWorkspace && activeTab === 'settlements' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setCsvSettlementOpen(true)}
+                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-sky-800 hover:bg-sky-100/80 transition-colors"
+              >
+                <Upload className="h-3.5 w-3.5 text-sky-600" />
+                {t('expenses.importPayoutCsvBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettlementPreselect(null);
+                  setSettlementModalOpen(true);
+                }}
+                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 transition-all"
+              >
+                <Plus className="h-4 w-4" />
+                {t('expenses.recordPayoutBtn')}
+              </button>
+            </>
+          )}
+
+          {canEditWorkspace && activeTab === 'khata' && (
             <button
               type="button"
               onClick={() => {
-                setSettlementPreselect(null);
-                setSettlementModalOpen(true);
+                setKhataPreselect({ supplier: '', type: 'payment' });
+                setKhataModalOpen(true);
               }}
-              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 transition-all"
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-amber-600/20 hover:brightness-105 transition-all"
             >
               <Plus className="h-4 w-4" />
-              {t('expenses.recordPayoutBtn')}
+              {t('expenses.khataAddEntryBtn')}
             </button>
-          )
-        )}
+          )}
+        </div>
       </section>
 
-      {activeTab === 'settlements' ? (
+      {activeTab === 'settlements' && (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
             <div className="flex items-start justify-between">
@@ -466,7 +686,9 @@ export default function ExpensesPage() {
             <p className="mt-1 text-xs text-slate-500">{t('expenses.adjustedInPayouts')}</p>
           </div>
         </section>
-      ) : (
+      )}
+
+      {activeTab === 'expenses' && (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/65 via-white to-white p-5">
             <div className="flex items-start justify-between">
@@ -536,7 +758,10 @@ export default function ExpensesPage() {
             ) : (
               <>
                 <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-                  {fmtINR((Number(expenseSummary.garmentSpend) || 0) + (Number(expenseSummary.packagingSpend) || 0))}
+                  {fmtINR(
+                    (Number(expenseSummary.garmentSpend) || 0) +
+                      (Number(expenseSummary.packagingSpend) || 0)
+                  )}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{t('expenses.stockPurchasesSub')}</p>
               </>
@@ -566,6 +791,157 @@ export default function ExpensesPage() {
         </section>
       )}
 
+      {activeTab === 'khata' && (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.khataTotalSuppliers')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+                <Users className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+              {supplierSummary.totalSuppliers}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {t('expenses.khataSuppliersWithDue', { count: supplierSummary.suppliersWithDue })}
+            </p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.khataTotalPurchases')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+                <Receipt className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+              {fmtINR(supplierSummary.totalPurchases)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('expenses.khataTotalPurchasesSub')}</p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.khataTotalPaid')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+                <Wallet className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+              {fmtINR(supplierSummary.totalPaid)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('expenses.khataTotalPaidSub')}</p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.khataTotalDue')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+                <Clock className="h-4 w-4" />
+              </div>
+            </div>
+            <p
+              className={`mt-2 text-2xl font-bold tabular-nums ${
+                (supplierSummary.totalDue || 0) > 0 ? 'text-amber-600' : 'text-emerald-600'
+              }`}
+            >
+              {fmtINR(supplierSummary.totalDue)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('expenses.khataTotalDueSub')}</p>
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'gst' && (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/90 bg-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.gstTaxableSales')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700">
+                <FileSpreadsheet className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+              {fmtINR(gstSummary.taxableSales)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">
+              {t('expenses.gstOrdersFooter', {
+                active: gstSummary.activeOrdersCount || 0,
+                ret: gstSummary.returnedOrdersCount || 0,
+              })}
+            </p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.gstOutputTax')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+                <Percent className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+              {fmtINR(gstSummary.outputGst)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">
+              {t('expenses.gstGrossSales')}: {fmtINR(gstSummary.grossSales)}
+            </p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.gstInputItc')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+                <Receipt className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+              {fmtINR(gstSummary.inputGstItc)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">
+              TDS: {fmtINR(gstSummary.tdsCredit)}
+            </p>
+          </div>
+
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/70 via-white to-white p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {t('expenses.gstNetPayable')}
+              </p>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+                <Landmark className="h-4 w-4" />
+              </div>
+            </div>
+            <p
+              className={`mt-2 text-2xl font-bold tabular-nums ${
+                (gstSummary.netGstPayable || 0) > 0 ? 'text-amber-600' : 'text-emerald-600'
+              }`}
+            >
+              {fmtINR(gstSummary.netGstPayable)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {gstReport?.gstNumber
+                ? `GSTIN: ${gstReport.gstNumber}`
+                : t('expenses.gstNotSet')}
+            </p>
+          </div>
+        </section>
+      )}
+
       <section className="rounded-2xl border border-slate-200/90 bg-white p-3 space-y-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
@@ -588,87 +964,93 @@ export default function ExpensesPage() {
             })}
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  activeTab === 'expenses'
-                    ? t('expenses.searchExpensePlaceholder')
-                    : t('expenses.searchUtrPlaceholder')
-                }
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {activeTab === 'expenses' && (
-              <div className="w-full sm:w-48">
-                <MuiSelectField
-                  compact
-                  surface="subtle"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  ariaLabel={t('expenses.categoryAll')}
-                >
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <MuiMenuItem key={c} value={c}>
-                      {c === 'All' ? t('expenses.categoryAll') : tEnum('expenseCategory', c)}
-                    </MuiMenuItem>
-                  ))}
-                </MuiSelectField>
+          {activeTab !== 'gst' && (
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    activeTab === 'expenses'
+                      ? t('expenses.searchExpensePlaceholder')
+                      : activeTab === 'khata'
+                        ? t('expenses.khataSearchPlaceholder')
+                        : t('expenses.searchUtrPlaceholder')
+                  }
+                  className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                />
               </div>
-            )}
-          </div>
-        </div>
 
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between border-t border-slate-100 pt-2.5">
-          <div className="flex flex-wrap gap-1.5">
-            {PLATFORM_PILLS.map((plat) => {
-              const active = platformFilter === plat;
-              return (
-                <button
-                  key={plat}
-                  type="button"
-                  onClick={() => setPlatformFilter(plat)}
-                  className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(plat, active)}`}
-                >
-                  <MarketplaceLogo platform={plat} size="xs" />
-                  <span>{tEnum('platform', plat)}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {canEditWorkspace && activeTab === 'expenses' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 mr-1">
-                {t('expenses.quickSpendLabel')}
-              </span>
-              {QUICK_KHARCHA_CHIPS.map((chip) => (
-                <button
-                  key={chip.labelKey}
-                  type="button"
-                  onClick={() => {
-                    setEditingExpense(null);
-                    setExpensePreset({
-                      title: t(chip.titleKey),
-                      category: chip.category,
-                      platform: chip.platform,
-                      paymentMode: chip.paymentMode,
-                    });
-                    setExpenseModalOpen(true);
-                  }}
-                  className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-white hover:text-emerald-700 transition-colors"
-                >
-                  + {t(chip.labelKey)}
-                </button>
-              ))}
+              {activeTab === 'expenses' && (
+                <div className="w-full sm:w-48">
+                  <MuiSelectField
+                    compact
+                    surface="subtle"
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    ariaLabel={t('expenses.categoryAll')}
+                  >
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <MuiMenuItem key={c} value={c}>
+                        {c === 'All' ? t('expenses.categoryAll') : tEnum('expenseCategory', c)}
+                      </MuiMenuItem>
+                    ))}
+                  </MuiSelectField>
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {(activeTab === 'expenses' || activeTab === 'settlements') && (
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between border-t border-slate-100 pt-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {PLATFORM_PILLS.map((plat) => {
+                const active = platformFilter === plat;
+                return (
+                  <button
+                    key={plat}
+                    type="button"
+                    onClick={() => setPlatformFilter(plat)}
+                    className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(plat, active)}`}
+                  >
+                    <MarketplaceLogo platform={plat} size="xs" />
+                    <span>{tEnum('platform', plat)}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {canEditWorkspace && activeTab === 'expenses' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-400 mr-1">
+                  {t('expenses.quickSpendLabel')}
+                </span>
+                {QUICK_KHARCHA_CHIPS.map((chip) => (
+                  <button
+                    key={chip.labelKey}
+                    type="button"
+                    onClick={() => {
+                      setEditingExpense(null);
+                      setExpensePreset({
+                        title: t(chip.titleKey),
+                        category: chip.category,
+                        platform: chip.platform,
+                        paymentMode: chip.paymentMode,
+                      });
+                      setExpenseModalOpen(true);
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-white hover:text-emerald-700 transition-colors"
+                  >
+                    + {t(chip.labelKey)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {activeTab === 'expenses' && (
@@ -1043,94 +1425,413 @@ export default function ExpensesPage() {
 
           {canEditWorkspace && (
             <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <button
-              type="button"
-              onClick={() => setShowOrderMatchPanel((prev) => !prev)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50/70 transition-colors"
-            >
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  {t('expenses.optionalOrderLinkTitle')}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {t('expenses.optionalOrderLinkSub', { count: deliveredUnsettledOrders.length })}
-                </p>
-              </div>
-              {showOrderMatchPanel ? (
-                <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" />
-              )}
-            </button>
-
-            {showOrderMatchPanel && (
-              <div className="border-t border-slate-100 p-5 space-y-4">
-                {deliveredUnsettledOrders.length === 0 ? (
-                  <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 text-center">
-                    {t('expenses.allMatched')}
+              <button
+                type="button"
+                onClick={() => setShowOrderMatchPanel((prev) => !prev)}
+                className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50/70 transition-colors"
+              >
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {t('expenses.optionalOrderLinkTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {t('expenses.optionalOrderLinkSub', { count: deliveredUnsettledOrders.length })}
                   </p>
+                </div>
+                {showOrderMatchPanel ? (
+                  <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" />
                 ) : (
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/40">
-                    {deliveredUnsettledOrders.map((ord) => {
-                      const checked = Boolean(quickSelectedIds[ord._id]);
-                      return (
-                        <label
-                          key={ord._id}
-                          className={`flex items-center justify-between gap-2 px-3 py-2.5 text-xs cursor-pointer transition-colors ${
-                            checked ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                setQuickSelectedIds((prev) => ({
-                                  ...prev,
-                                  [ord._id]: !prev[ord._id],
-                                }))
-                              }
-                              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                            />
-                            <span className="font-mono font-semibold text-slate-800 truncate">
-                              {ord.orderNumber}
-                            </span>
-                            <PlatformBadge platform={ord.platform} />
-                          </span>
-                          <span className="font-bold text-slate-900 tabular-nums shrink-0">
-                            {fmtINR(ord.financials?.expectedSettlement || 0)}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" />
                 )}
+              </button>
 
-                {selectedQuickStats.count > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 tabular-nums">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        {t('expenses.selectedSum', { amount: fmtINR(selectedQuickStats.sum) })}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {selectedQuickStats.count === 1
-                          ? t('expenses.orderSelected', { count: selectedQuickStats.count })
-                          : t('expenses.ordersSelected', { count: selectedQuickStats.count })}
-                      </p>
+              {showOrderMatchPanel && (
+                <div className="border-t border-slate-100 p-5 space-y-4">
+                  {deliveredUnsettledOrders.length === 0 ? (
+                    <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 text-center">
+                      {t('expenses.allMatched')}
+                    </p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/40">
+                      {deliveredUnsettledOrders.map((ord) => {
+                        const checked = Boolean(quickSelectedIds[ord._id]);
+                        return (
+                          <label
+                            key={ord._id}
+                            className={`flex items-center justify-between gap-2 px-3 py-2.5 text-xs cursor-pointer transition-colors ${
+                              checked ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setQuickSelectedIds((prev) => ({
+                                    ...prev,
+                                    [ord._id]: !prev[ord._id],
+                                  }))
+                                }
+                                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                              />
+                              <span className="font-mono font-semibold text-slate-800 truncate">
+                                {ord.orderNumber}
+                              </span>
+                              <PlatformBadge platform={ord.platform} />
+                            </span>
+                            <span className="font-bold text-slate-900 tabular-nums shrink-0">
+                              {fmtINR(ord.financials?.expectedSettlement || 0)}
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleOpenQuickReconcile}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
-                    >
-                      {t('expenses.matchSelectedBtn')}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+
+                  {selectedQuickStats.count > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 tabular-nums">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          {t('expenses.selectedSum', { amount: fmtINR(selectedQuickStats.sum) })}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {selectedQuickStats.count === 1
+                            ? t('expenses.orderSelected', { count: selectedQuickStats.count })
+                            : t('expenses.ordersSelected', { count: selectedQuickStats.count })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenQuickReconcile}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+                      >
+                        {t('expenses.matchSelectedBtn')}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'khata' && (
+        <section className="space-y-4">
+          {filteredSuppliers.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-600">
+                <Wallet className="h-6 w-6" />
+              </div>
+              <h3 className="mt-4 text-base font-bold text-slate-900">
+                {t('expenses.khataEmptyTitle')}
+              </h3>
+              <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+                {t('expenses.khataEmptySub')}
+              </p>
+              {canEditWorkspace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKhataPreselect({ supplier: '', type: 'opening_due' });
+                    setKhataModalOpen(true);
+                  }}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+                >
+                  <Plus className="h-4 w-4" /> {t('expenses.khataAddFirstBtn')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredSuppliers.map((sup) => {
+                const isOpen = Boolean(expandedSuppliers[sup.supplierKey]);
+                const hasDue = sup.balanceDue > 0.01;
+                const isAdvance = sup.balanceDue < -0.01;
+
+                return (
+                  <div
+                    key={sup.supplierKey}
+                    className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
+                  >
+                    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedSuppliers((prev) => ({
+                            ...prev,
+                            [sup.supplierKey]: !prev[sup.supplierKey],
+                          }))
+                        }
+                        className="flex flex-1 items-center gap-3 text-left min-w-0"
+                      >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-sm font-extrabold text-amber-700">
+                          {sup.supplierName.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-sm font-bold text-slate-900 truncate">
+                              {sup.supplierName}
+                            </p>
+                            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                              {sup.billCount} {t('expenses.khataBillsShort')} · {sup.paymentCount}{' '}
+                              {t('expenses.khataPaymentsShort')}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                            {t('expenses.khataPurchasedLabel')}: {fmtINR(sup.totalPurchases)} •{' '}
+                            {t('expenses.khataPaidLabel')}: {fmtINR(sup.totalPaid)}
+                            {sup.lastActivityDate
+                              ? ` • ${fmtDate(sup.lastActivityDate)}`
+                              : ''}
+                          </p>
+                        </div>
+                        {isOpen ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400 shrink-0" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                        )}
+                      </button>
+
+                      <div className="flex items-center justify-between gap-3 sm:justify-end border-t border-slate-100 pt-2.5 sm:border-t-0 sm:pt-0">
+                        <div className="text-left sm:text-right tabular-nums">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            {isAdvance
+                              ? t('expenses.khataAdvanceBadge')
+                              : hasDue
+                                ? t('expenses.khataDueBadge')
+                                : t('expenses.khataSettledBadge')}
+                          </p>
+                          <p
+                            className={`text-base font-extrabold ${
+                              hasDue
+                                ? 'text-amber-600'
+                                : isAdvance
+                                  ? 'text-sky-600'
+                                  : 'text-emerald-600'
+                            }`}
+                          >
+                            {fmtINR(Math.abs(sup.balanceDue))}
+                          </p>
+                        </div>
+
+                        {canEditWorkspace && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setKhataPreselect({ supplier: sup.supplierName, type: 'payment' });
+                              setKhataModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            {t('expenses.khataRecordPayBtn')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3">
+                        {(sup.ledger || []).length === 0 ? (
+                          <p className="text-xs text-slate-500 py-2">
+                            {t('expenses.khataNoEntriesYet')}
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-slate-200/70 text-xs tabular-nums">
+                            {sup.ledger.map((entry) => {
+                              const isPayment = entry.entryType === 'payment';
+                              return (
+                                <div
+                                  key={entry.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span
+                                        className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
+                                          isPayment
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                            : 'border-rose-200 bg-rose-50 text-rose-700'
+                                        }`}
+                                      >
+                                        {isPayment
+                                          ? t('expenses.khataTypePayment')
+                                          : entry.entryType === 'opening_due'
+                                            ? t('expenses.khataTypeOpeningDue')
+                                            : t('expenses.khataTypeBill')}
+                                      </span>
+                                      <span className="font-semibold text-slate-800">
+                                        {entry.title}
+                                      </span>
+                                      {entry.reference && (
+                                        <span className="font-mono text-[11px] text-slate-500">
+                                          #{entry.reference}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="mt-0.5 text-[11px] text-slate-500">
+                                      {fmtDate(entry.date)} · {tEnum('paymentMode', entry.paymentMode)}
+                                      {entry.notes ? ` · ${entry.notes}` : ''}
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center gap-2.5 shrink-0">
+                                    <span
+                                      className={`text-sm font-bold ${
+                                        isPayment ? 'text-emerald-600' : 'text-rose-600'
+                                      }`}
+                                    >
+                                      {isPayment ? `−${fmtINR(entry.amount)}` : `+${fmtINR(entry.amount)}`}
+                                    </span>
+                                    {canEditWorkspace && entry.deletable && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteKhataEntry(entry, sup.supplierName)}
+                                        title={t('common.delete')}
+                                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'gst' && (
+        <section className="space-y-4">
+          {gstLoading ? (
+            <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+              <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+            </div>
+          ) : (
+            <>
+              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+                  <div>
+                    <h3 className="text-[15px] font-bold text-slate-900">
+                      {t('expenses.gstHsnTableTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {t('expenses.gstHsnTableSub', { month: fmtMonthLabel(gstReport?.month || gstMonth) })}
+                    </p>
+                  </div>
+                  <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+                    {t('expenses.gstCaBadge')}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3">HSN</th>
+                        <th className="px-4 py-3 text-right">GST %</th>
+                        <th className="px-4 py-3 text-right">Units</th>
+                        <th className="px-4 py-3 text-right">{t('expenses.gstGrossSales')}</th>
+                        <th className="px-4 py-3 text-right">{t('expenses.gstTaxableSales')}</th>
+                        <th className="px-4 py-3 text-right">CGST</th>
+                        <th className="px-4 py-3 text-right">SGST</th>
+                        <th className="px-5 py-3 text-right">{t('expenses.gstOutputTax')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(gstReport?.hsnBreakdown || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="px-5 py-8 text-center text-slate-500">
+                            {t('expenses.gstNoHsnRows')}
+                          </td>
+                        </tr>
+                      ) : (
+                        (gstReport?.hsnBreakdown || []).map((row) => (
+                          <tr key={`${row.hsnCode}-${row.gstPct}`} className="hover:bg-slate-50/70">
+                            <td className="px-5 py-3 font-mono font-bold text-slate-900">
+                              {row.hsnCode}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-600">{row.gstPct}%</td>
+                            <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                              {row.units}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-700">
+                              {fmtINR(row.grossValue)}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-700">
+                              {fmtINR(row.taxableValue)}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-600">
+                              {fmtINR(row.cgst)}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-600">
+                              {fmtINR(row.sgst)}
+                            </td>
+                            <td className="px-5 py-3 text-right font-bold text-indigo-600">
+                              {fmtINR(row.outputGst)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {(gstReport?.platformSummary || []).length > 0 && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+                  <div className="border-b border-slate-100 px-5 py-4">
+                    <h3 className="text-[15px] font-bold text-slate-900">
+                      {t('expenses.gstPlatformTableTitle')}
+                    </h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
+                      <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-5 py-3">{t('expenses.colPlatform')}</th>
+                          <th className="px-4 py-3 text-right">{t('common.orders')}</th>
+                          <th className="px-4 py-3 text-right">{t('expenses.gstGrossSales')}</th>
+                          <th className="px-4 py-3 text-right">{t('expenses.gstBankSettled')}</th>
+                          <th className="px-5 py-3 text-right">TDS</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {gstReport.platformSummary.map((row) => (
+                          <tr key={row.platform} className="hover:bg-slate-50/70">
+                            <td className="px-5 py-3">
+                              <PlatformBadge platform={row.platform} />
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                              {row.ordersCount}
+                            </td>
+                            <td className="px-4 py-3 text-right text-slate-700">
+                              {fmtINR(row.grossSales)}
+                            </td>
+                            <td className="px-4 py-3 text-right font-bold text-emerald-600">
+                              {fmtINR(row.bankSettled)}
+                            </td>
+                            <td className="px-5 py-3 text-right text-slate-600">
+                              {fmtINR(row.tdsDeducted)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
@@ -1149,6 +1850,26 @@ export default function ExpensesPage() {
         onClose={() => setSettlementModalOpen(false)}
         onSave={handleCreateSettlement}
       />
+
+      {csvSettlementOpen && (
+        <CsvSettlementImportModal
+          onClose={() => setCsvSettlementOpen(false)}
+          onImported={() => loadSettlements()}
+        />
+      )}
+
+      <SupplierTransactionModal
+        isOpen={khataModalOpen}
+        initialSupplier={khataPreselect.supplier}
+        initialType={khataPreselect.type}
+        existingSuppliers={supplierNames}
+        onClose={() => setKhataModalOpen(false)}
+        onSave={handleSaveKhataEntry}
+      />
+
+      {gstPrintOpen && gstReport && (
+        <GstPrintModal report={gstReport} onClose={() => setGstPrintOpen(false)} />
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(confirmState)}

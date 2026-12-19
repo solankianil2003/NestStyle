@@ -9,6 +9,7 @@ const Order = require('../models/Order');
 const ReturnHold = require('../models/ReturnHold');
 const Expense = require('../models/Expense');
 const Settlement = require('../models/Settlement');
+const SupplierPayment = require('../models/SupplierPayment');
 const WorkspacePartner = require('../models/WorkspacePartner');
 const brand = require('../config/brand');
 const { clearUserWorkspaceData } = require('../utils/clearUserWorkspaceData');
@@ -117,6 +118,7 @@ router.get('/summary', async (req, res, next) => {
       returnHolds,
       expenses,
       settlements,
+      supplierPayments,
     ] = await Promise.all([
       getSharedWorkspacesForUser(req.authUser),
       Product.countDocuments({ user: req.user._id }),
@@ -127,6 +129,7 @@ router.get('/summary', async (req, res, next) => {
       ReturnHold.countDocuments({ user: req.user._id }),
       Expense.countDocuments({ user: req.user._id }),
       Settlement.countDocuments({ user: req.user._id }),
+      SupplierPayment.countDocuments({ user: req.user._id }),
     ]);
 
     return res.json({
@@ -143,6 +146,7 @@ router.get('/summary', async (req, res, next) => {
         returnHolds,
         expenses,
         settlements,
+        supplierPayments,
         totalRecords:
           products +
           packagingItems +
@@ -151,7 +155,8 @@ router.get('/summary', async (req, res, next) => {
           orders +
           returnHolds +
           expenses +
-          settlements,
+          settlements +
+          supplierPayments,
       },
     });
   } catch (err) {
@@ -307,6 +312,7 @@ router.get('/backup', async (req, res, next) => {
       returnHolds,
       expenses,
       settlements,
+      supplierPayments,
     ] = await Promise.all([
       Product.find({ user: targetUserId }).sort({ createdAt: 1 }),
       PackagingItem.find({ user: targetUserId }).sort({ createdAt: 1 }),
@@ -316,6 +322,7 @@ router.get('/backup', async (req, res, next) => {
       ReturnHold.find({ user: targetUserId }).sort({ returnDate: 1, createdAt: 1 }),
       Expense.find({ user: targetUserId }).sort({ expenseDate: 1, createdAt: 1 }),
       Settlement.find({ user: targetUserId }).sort({ settlementDate: 1, createdAt: 1 }),
+      SupplierPayment.find({ user: targetUserId }).sort({ paymentDate: 1, createdAt: 1 }),
     ]);
 
     const payload = {
@@ -341,6 +348,7 @@ router.get('/backup', async (req, res, next) => {
         returnHolds: toPlainDocs(returnHolds),
         expenses: toPlainDocs(expenses),
         settlements: toPlainDocs(settlements),
+        supplierPayments: toPlainDocs(supplierPayments),
       },
     };
 
@@ -388,6 +396,7 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
     const srcHolds = ensureArray(data.returnHolds);
     const srcExpenses = ensureArray(data.expenses);
     const srcSettlements = ensureArray(data.settlements);
+    const srcSupplierPayments = ensureArray(data.supplierPayments);
 
     const totalIncoming =
       srcProducts.length +
@@ -397,7 +406,8 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
       srcOrders.length +
       srcHolds.length +
       srcExpenses.length +
-      srcSettlements.length;
+      srcSettlements.length +
+      srcSupplierPayments.length;
 
     if (totalIncoming === 0 && !applyProfileSettings) {
       return res.status(400).json({ error: 'The selected backup file contains no records to import.' });
@@ -680,6 +690,26 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
       });
     }
 
+    const preparedSupplierPayments = [];
+    for (const sp of srcSupplierPayments) {
+      if (!sp || !sp.supplierName) continue;
+      preparedSupplierPayments.push({
+        _id: new mongoose.Types.ObjectId(),
+        user: targetUserId,
+        supplierName: String(sp.supplierName).trim(),
+        entryType: ['payment', 'bill', 'opening_due'].includes(sp.entryType)
+          ? sp.entryType
+          : 'payment',
+        amount: Math.max(0, Number(sp.amount) || 0),
+        paymentDate: sp.paymentDate ? new Date(sp.paymentDate) : new Date(),
+        paymentMode: sp.paymentMode || 'UPI',
+        reference: String(sp.reference || '').trim(),
+        notes: String(sp.notes || '').trim(),
+        createdAt: sp.createdAt ? new Date(sp.createdAt) : new Date(),
+        updatedAt: sp.updatedAt ? new Date(sp.updatedAt) : new Date(),
+      });
+    }
+
     if (preparedProducts.length > 0) await Product.insertMany(preparedProducts);
     if (preparedPackaging.length > 0) await PackagingItem.insertMany(preparedPackaging);
     if (preparedRecipes.length > 0) await PackingRecipe.insertMany(preparedRecipes);
@@ -688,6 +718,9 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
     if (preparedHolds.length > 0) await ReturnHold.insertMany(preparedHolds);
     if (preparedExpenses.length > 0) await Expense.insertMany(preparedExpenses);
     if (preparedSettlements.length > 0) await Settlement.insertMany(preparedSettlements);
+    if (preparedSupplierPayments.length > 0) {
+      await SupplierPayment.insertMany(preparedSupplierPayments);
+    }
 
     let updatedUser = req.authUser;
     if (applyProfileSettings && rawBackup.sourceAccount && typeof rawBackup.sourceAccount === 'object') {
@@ -734,6 +767,7 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
       returnHolds: preparedHolds.length,
       expenses: preparedExpenses.length,
       settlements: preparedSettlements.length,
+      supplierPayments: preparedSupplierPayments.length,
     };
     importedCounts.totalImported = Object.values(importedCounts).reduce((s, n) => s + n, 0);
 

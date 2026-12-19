@@ -430,50 +430,59 @@ export default function AddLotModal({
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
                 {t('modals.addLot.sizesHeading')}
               </h4>
-              <div className="flex items-center gap-2 relative">
+              <button
+                type="button"
+                onClick={() => setShowPresetPicker((prev) => !prev)}
+                aria-expanded={showPresetPicker}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('modals.addLot.addColorBtn')}
+              </button>
+            </div>
+
+            {showPresetPicker && (
+              <div className="sd-dropdown-enter rounded-xl border border-emerald-200/80 bg-white p-3 shadow-md space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+                    {t('modals.product.quickPresets')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowPresetPicker(false)}
+                    aria-label={t('common.close')}
+                    className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESET_COLORS.map((preset) => {
+                    const dot = getDotStyle(preset);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => handleAddColor(preset)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-400"
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full border ${dot.border}`}
+                          style={{ backgroundColor: dot.hex }}
+                        />
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowPresetPicker((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  onClick={() => handleAddColor('')}
+                  className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                 >
-                  <Plus className="h-3.5 w-3.5" /> {t('modals.addLot.addColorBtn')}
+                  {t('modals.product.customColorRow')}
                 </button>
-
-                {showPresetPicker && (
-                  <div className="absolute right-0 top-9 z-20 w-56 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl space-y-2">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                      {t('modals.product.quickPresets')}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {PRESET_COLORS.map((preset) => {
-                        const dot = getDotStyle(preset);
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => handleAddColor(preset)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:border-emerald-400"
-                          >
-                            <span
-                              className={`h-2 w-2 rounded-full border ${dot.border}`}
-                              style={{ backgroundColor: dot.hex }}
-                            />
-                            {preset}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAddColor('')}
-                      className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                    >
-                      {t('modals.product.customColorRow')}
-                    </button>
-                  </div>
-                )}
               </div>
-            </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
               <span className="text-[11px] font-semibold text-slate-500 mr-1">

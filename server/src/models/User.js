@@ -51,6 +51,10 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  recoveryPinHash: {
+    type: String,
+    default: '',
+  },
   createdAt: {
     type: Date,
     default: Date.now,
@@ -81,6 +85,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
       targetMarginPct: this.defaultBufferSettings?.targetMarginPct ?? 20,
     },
     isDemo: Boolean(this.isDemo),
+    hasRecoveryPin: Boolean(this.recoveryPinHash),
     createdAt: this.createdAt,
   };
 };

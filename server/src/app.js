@@ -18,6 +18,7 @@ const expenseRoutes = require('./routes/expenseRoutes');
 const settlementRoutes = require('./routes/settlementRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const workspaceRoutes = require('./routes/workspaceRoutes');
+const supplierRoutes = require('./routes/supplierRoutes');
 
 const app = express();
 const isTestEnv = process.env.NODE_ENV === 'test';
@@ -112,6 +113,7 @@ const demoLimiter = isTestEnv
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authStrictLimiter);
 app.use('/api/auth/register', authStrictLimiter);
+app.use('/api/auth/forgot-password/reset', authStrictLimiter);
 app.use('/api/auth/demo', demoLimiter);
 
 app.use(async (req, res, next) => {
@@ -145,6 +147,7 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/settlements', settlementRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/workspace', workspaceRoutes);
+app.use('/api/suppliers', supplierRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API route not found' });

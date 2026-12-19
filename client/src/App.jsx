@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './i18n/LanguageContext';
 import AppMuiProvider from './components/ui/AppMuiProvider';
 import AppShell from './components/AppShell';
@@ -28,36 +29,38 @@ function PageLoader() {
 export default function App() {
   return (
     <BrowserRouter>
-      <LanguageProvider>
-        <AppMuiProvider>
-          <ToastProvider>
-            <AuthProvider>
-              <Suspense fallback={<PageLoader />}>
-              <Routes>
-                <Route element={<PublicOnlyRoute />}>
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
-                </Route>
+      <ThemeProvider>
+        <LanguageProvider>
+          <AppMuiProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route element={<PublicOnlyRoute />}>
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/register" element={<RegisterPage />} />
+                    </Route>
 
-                <Route element={<ProtectedRoute />}>
-                  <Route element={<AppShell />}>
-                    <Route path="/dashboard" element={<DashboardPage />} />
-                    <Route path="/inventory" element={<InventoryPage />} />
-                    <Route path="/return-qc" element={<ReturnQCPage />} />
-                    <Route path="/orders" element={<OrdersPage />} />
-                    <Route path="/expenses" element={<ExpensesPage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                    <Route path="/guide" element={<GuidePage />} />
-                  </Route>
-                </Route>
+                    <Route element={<ProtectedRoute />}>
+                      <Route element={<AppShell />}>
+                        <Route path="/dashboard" element={<DashboardPage />} />
+                        <Route path="/inventory" element={<InventoryPage />} />
+                        <Route path="/return-qc" element={<ReturnQCPage />} />
+                        <Route path="/orders" element={<OrdersPage />} />
+                        <Route path="/expenses" element={<ExpensesPage />} />
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="/guide" element={<GuidePage />} />
+                      </Route>
+                    </Route>
 
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
-              </Suspense>
-            </AuthProvider>
-          </ToastProvider>
-        </AppMuiProvider>
-      </LanguageProvider>
+                    <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                  </Routes>
+                </Suspense>
+              </AuthProvider>
+            </ToastProvider>
+          </AppMuiProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

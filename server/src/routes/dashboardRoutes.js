@@ -85,7 +85,7 @@ router.get('/overview', async (req, res, next) => {
       }).select('financials.expectedSettlement'),
       Expense.find({ user: req.user._id, ...expenseDateFilter }),
       Settlement.find({ user: req.user._id, ...settlementDateFilter }),
-      ReturnHold.find(restockedHoldFilter).select('platform qty unitCost resolvedAt returnDate'),
+      ReturnHold.find(restockedHoldFilter).select('platform product qty unitCost resolvedAt returnDate'),
       Product.find({ user: req.user._id, isActive: { $ne: false } }).sort({ title: 1 }),
       PackagingItem.find({ user: req.user._id }).sort({ name: 1 }),
       PackingRecipe.find({ user: req.user._id }).populate('items.packagingItem'),
@@ -151,6 +151,27 @@ router.get('/overview', async (req, res, next) => {
     let totalRevenue = 0;
     let totalGstCollected = 0;
 
+    const productPerfMap = new Map(
+      products.map((prod) => [
+        String(prod._id),
+        {
+          productId: String(prod._id),
+          title: prod.title,
+          imageUrl: prod.imageUrl || '',
+          category: prod.category || '',
+          hsnCode: prod.hsnCode || '6103',
+          gstPct: Number(prod.gstPct ?? 5),
+          dispatchedUnits: 0,
+          deliveredUnits: 0,
+          returnUnits: 0,
+          dispatchedCost: 0,
+          restockedCost: 0,
+          packagingAllocated: 0,
+          totalRevenue: 0,
+        },
+      ])
+    );
+
     for (const o of orders) {
       if (o.status === 'Cancelled') continue;
 
@@ -210,6 +231,49 @@ router.get('/overview', async (req, res, next) => {
       if (countsAsActiveSale) {
         dayEntry.revenue = round2(dayEntry.revenue + sellingPrice);
       }
+
+      const items = Array.isArray(o.items) ? o.items : [];
+      const orderQtySum = items.reduce((s, it) => s + Math.max(0, Number(it.quantity) || 0), 0);
+      for (const it of items) {
+        const pid = String(it.product || '');
+        if (!pid) continue;
+        if (!productPerfMap.has(pid)) {
+          productPerfMap.set(pid, {
+            productId: pid,
+            title: it.productTitle || 'Garment Design',
+            imageUrl: '',
+            category: '',
+            hsnCode: '6103',
+            gstPct: 5,
+            dispatchedUnits: 0,
+            deliveredUnits: 0,
+            returnUnits: 0,
+            dispatchedCost: 0,
+            restockedCost: 0,
+            packagingAllocated: 0,
+            totalRevenue: 0,
+          });
+        }
+        const pb = productPerfMap.get(pid);
+        const qty = Math.max(0, Number(it.quantity) || 0);
+        const share = orderQtySum > 0 ? qty / orderQtySum : 0;
+        const itemCost = round2(qty * (Number(it.unitCostAtSale) || 0));
+
+        if (isDispatchOutflow) {
+          pb.dispatchedUnits += qty;
+          pb.dispatchedCost = round2(pb.dispatchedCost + itemCost);
+          pb.packagingAllocated = round2(pb.packagingAllocated + packCost * share);
+        }
+        if (o.status === 'Delivered') {
+          pb.deliveredUnits += qty;
+        }
+        if (isReturn) {
+          pb.returnUnits += qty;
+        }
+        if (countsAsActiveSale) {
+          pb.totalRevenue = round2(pb.totalRevenue + sellingPrice * share);
+        }
+      }
     }
 
     let restockedReturnCost = 0;
@@ -219,6 +283,11 @@ router.get('/overview', async (req, res, next) => {
       const pBucket = platformMap.get(h.platform);
       if (pBucket) {
         pBucket.restockedReturnCost = round2(pBucket.restockedReturnCost + val);
+      }
+      const pid = h.product ? String(h.product) : '';
+      if (pid && productPerfMap.has(pid)) {
+        const pb = productPerfMap.get(pid);
+        pb.restockedCost = round2(pb.restockedCost + val);
       }
     }
     const netGarmentCostUsed = Math.max(0, round2(dispatchedGarmentCost - restockedReturnCost));
@@ -452,6 +521,34 @@ router.get('/overview', async (req, res, next) => {
         inTransitCount: Number(inTransitCount) || 0,
       },
       platformPerformance,
+      productPerformance: Array.from(productPerfMap.values())
+        .map((row) => {
+          const garmentCostUsed = Math.max(0, round2(row.dispatchedCost - row.restockedCost));
+          const returnRatePct =
+            row.dispatchedUnits > 0
+              ? round2((row.returnUnits / row.dispatchedUnits) * 100)
+              : row.returnUnits > 0
+                ? 100
+                : 0;
+          const estimatedProfit = round2(
+            row.totalRevenue - garmentCostUsed - row.packagingAllocated
+          );
+          return {
+            productId: row.productId,
+            title: row.title,
+            imageUrl: row.imageUrl,
+            category: row.category,
+            dispatchedUnits: row.dispatchedUnits,
+            deliveredUnits: row.deliveredUnits,
+            returnUnits: row.returnUnits,
+            returnRatePct,
+            totalRevenue: row.totalRevenue,
+            garmentCostUsed,
+            estimatedProfit,
+          };
+        })
+        .filter((r) => r.dispatchedUnits > 0 || r.returnUnits > 0 || r.totalRevenue > 0)
+        .sort((a, b) => b.dispatchedUnits - a.dispatchedUnits || b.estimatedProfit - a.estimatedProfit),
       trendSeries,
       alerts: {
         lowStockProducts,
@@ -672,6 +769,243 @@ router.get('/export/:type', async (req, res, next) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${brand.csvPrefix}-${type}.csv"`);
     return res.send(csv);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/gst-summary', async (req, res, next) => {
+  try {
+    const requestedMonth = String(req.query.month || '').trim();
+    const format = String(req.query.format || 'json').toLowerCase();
+
+    const [orders, expenses, settlements, products] = await Promise.all([
+      Order.find({ user: req.user._id }).sort({ orderDate: -1 }),
+      Expense.find({ user: req.user._id }).sort({ expenseDate: -1 }),
+      Settlement.find({ user: req.user._id }).sort({ settlementDate: -1 }),
+      Product.find({ user: req.user._id }).select('hsnCode gstPct title'),
+    ]);
+
+    const monthSet = new Set();
+    const getMonthKey = (d) => {
+      if (!d) return '';
+      const dt = new Date(d);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toISOString().slice(0, 7);
+    };
+
+    for (const o of orders) {
+      const m = getMonthKey(o.orderDate || o.createdAt);
+      if (m) monthSet.add(m);
+    }
+    for (const e of expenses) {
+      const m = getMonthKey(e.expenseDate || e.createdAt);
+      if (m) monthSet.add(m);
+    }
+    for (const s of settlements) {
+      const m = getMonthKey(s.settlementDate || s.createdAt);
+      if (m) monthSet.add(m);
+    }
+
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    monthSet.add(currentMonth);
+
+    const availableMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+    const selectedMonth =
+      requestedMonth && /^\d{4}-\d{2}$/.test(requestedMonth)
+        ? requestedMonth
+        : availableMonths[0] || currentMonth;
+
+    const productMetaMap = new Map(
+      products.map((p) => [
+        String(p._id),
+        {
+          hsnCode: String(p.hsnCode || '6103').trim() || '6103',
+          gstPct: Math.min(28, Math.max(0, Number(p.gstPct ?? 5))),
+        },
+      ])
+    );
+
+    const hsnMap = new Map();
+    const platformSalesMap = new Map();
+    let grossSales = 0;
+    let taxableSales = 0;
+    let outputGst = 0;
+    let activeOrdersCount = 0;
+    let returnedOrdersCount = 0;
+
+    for (const o of orders) {
+      if (o.status === 'Cancelled') continue;
+      const m = getMonthKey(o.orderDate || o.createdAt);
+      if (m !== selectedMonth) continue;
+
+      const isReturn =
+        o.status === 'RTO (Courier Return)' || o.status === 'Customer Return';
+      if (isReturn || o.entryMode === 'daily-return') {
+        returnedOrdersCount += 1;
+        continue;
+      }
+
+      activeOrdersCount += 1;
+      const orderGross = Math.max(0, Number(o.financials?.sellingPrice) || 0);
+      const items = Array.isArray(o.items) ? o.items : [];
+      const totalQty = items.reduce((s, it) => s + Math.max(0, Number(it.quantity) || 0), 0);
+
+      for (const it of items) {
+        const qty = Math.max(0, Number(it.quantity) || 0);
+        const share = totalQty > 0 ? qty / totalQty : 1 / Math.max(1, items.length);
+        const itemGross = round2(orderGross * share);
+        const meta = productMetaMap.get(String(it.product || '')) || {
+          hsnCode: '6103',
+          gstPct: 5,
+        };
+        const gstRate = meta.gstPct;
+        const itemTaxable = round2(itemGross / (1 + gstRate / 100));
+        const itemGst = round2(itemGross - itemTaxable);
+
+        grossSales = round2(grossSales + itemGross);
+        taxableSales = round2(taxableSales + itemTaxable);
+        outputGst = round2(outputGst + itemGst);
+
+        const hsnKey = `${meta.hsnCode}::${gstRate}`;
+        if (!hsnMap.has(hsnKey)) {
+          hsnMap.set(hsnKey, {
+            hsnCode: meta.hsnCode,
+            gstPct: gstRate,
+            units: 0,
+            grossValue: 0,
+            taxableValue: 0,
+            outputGst: 0,
+            cgst: 0,
+            sgst: 0,
+          });
+        }
+        const hsnRow = hsnMap.get(hsnKey);
+        hsnRow.units += qty;
+        hsnRow.grossValue = round2(hsnRow.grossValue + itemGross);
+        hsnRow.taxableValue = round2(hsnRow.taxableValue + itemTaxable);
+        hsnRow.outputGst = round2(hsnRow.outputGst + itemGst);
+        hsnRow.cgst = round2(hsnRow.outputGst / 2);
+        hsnRow.sgst = round2(hsnRow.outputGst - hsnRow.cgst);
+      }
+
+      const platKey = o.platform || 'Offline/Other';
+      if (!platformSalesMap.has(platKey)) {
+        platformSalesMap.set(platKey, {
+          platform: platKey,
+          ordersCount: 0,
+          grossSales: 0,
+          bankSettled: 0,
+          tdsDeducted: 0,
+        });
+      }
+      const platRow = platformSalesMap.get(platKey);
+      platRow.ordersCount += 1;
+      platRow.grossSales = round2(platRow.grossSales + orderGross);
+    }
+
+    let inputGstItc = 0;
+    let totalExpenses = 0;
+    let purchaseBillsTotal = 0;
+
+    for (const exp of expenses) {
+      if (getMonthKey(exp.expenseDate || exp.createdAt) !== selectedMonth) continue;
+      const amt = Math.max(0, Number(exp.amount) || 0);
+      totalExpenses = round2(totalExpenses + amt);
+      inputGstItc = round2(inputGstItc + Math.max(0, Number(exp.gstInputCredit) || 0));
+      if (exp.category === 'Garment Purchase' || exp.category === 'Packaging Purchase') {
+        purchaseBillsTotal = round2(purchaseBillsTotal + amt);
+      }
+    }
+
+    let bankReceived = 0;
+    let tdsCredit = 0;
+    for (const s of settlements) {
+      if (getMonthKey(s.settlementDate || s.createdAt) !== selectedMonth) continue;
+      const bankAmt = Number(s.totalAmount) || 0;
+      const tds = Math.max(0, Number(s.tdsDeducted) || 0);
+      bankReceived = round2(bankReceived + bankAmt);
+      tdsCredit = round2(tdsCredit + tds);
+
+      const platKey = s.platform || 'Offline/Other';
+      if (!platformSalesMap.has(platKey)) {
+        platformSalesMap.set(platKey, {
+          platform: platKey,
+          ordersCount: 0,
+          grossSales: 0,
+          bankSettled: 0,
+          tdsDeducted: 0,
+        });
+      }
+      const platRow = platformSalesMap.get(platKey);
+      platRow.bankSettled = round2(platRow.bankSettled + bankAmt);
+      platRow.tdsDeducted = round2(platRow.tdsDeducted + tds);
+    }
+
+    const netGstPayable = round2(outputGst - inputGstItc);
+    const hsnBreakdown = Array.from(hsnMap.values()).sort((a, b) =>
+      a.hsnCode.localeCompare(b.hsnCode)
+    );
+    const platformSummary = Array.from(platformSalesMap.values());
+
+    if (format === 'csv') {
+      const lines = [
+        ['Month', selectedMonth, 'GSTIN', req.user.gstNumber || 'Not Set', 'Business', req.user.businessName || brand.defaultBusinessName]
+          .map(escapeCsv)
+          .join(','),
+        '',
+        ['Metric', 'Amount (INR)'].map(escapeCsv).join(','),
+        ['Active Sales Orders', activeOrdersCount].map(escapeCsv).join(','),
+        ['Returned Orders (RTO/DTO)', returnedOrdersCount].map(escapeCsv).join(','),
+        ['Gross Sales Value', grossSales].map(escapeCsv).join(','),
+        ['Taxable Sales Value', taxableSales].map(escapeCsv).join(','),
+        ['Output GST Liability', outputGst].map(escapeCsv).join(','),
+        ['Input GST ITC (Purchases & Bills)', inputGstItc].map(escapeCsv).join(','),
+        ['Net GST Payable / (Credit)', netGstPayable].map(escapeCsv).join(','),
+        ['Bank Payouts Received', bankReceived].map(escapeCsv).join(','),
+        ['TDS / TCS Credit Deducted', tdsCredit].map(escapeCsv).join(','),
+        ['Total Purchase Bills', purchaseBillsTotal].map(escapeCsv).join(','),
+        ['Total Recorded Expenses', totalExpenses].map(escapeCsv).join(','),
+        '',
+        ['HSN Code', 'GST Rate %', 'Units Sold', 'Gross Sales', 'Taxable Value', 'CGST', 'SGST', 'Total GST']
+          .map(escapeCsv)
+          .join(','),
+        ...hsnBreakdown.map((h) =>
+          [h.hsnCode, h.gstPct, h.units, h.grossValue, h.taxableValue, h.cgst, h.sgst, h.outputGst]
+            .map(escapeCsv)
+            .join(',')
+        ),
+      ];
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${brand.csvPrefix}-gst-ca-summary-${selectedMonth}.csv"`
+      );
+      return res.send(lines.join('\r\n'));
+    }
+
+    return res.json({
+      month: selectedMonth,
+      availableMonths,
+      gstNumber: req.user.gstNumber || '',
+      businessName: req.user.businessName || brand.defaultBusinessName,
+      brandName: req.user.brandName || brand.defaultBrandName,
+      summary: {
+        activeOrdersCount,
+        returnedOrdersCount,
+        grossSales,
+        taxableSales,
+        outputGst,
+        inputGstItc,
+        netGstPayable,
+        bankReceived,
+        tdsCredit,
+        purchaseBillsTotal,
+        totalExpenses,
+      },
+      hsnBreakdown,
+      platformSummary,
+    });
   } catch (err) {
     return next(err);
   }

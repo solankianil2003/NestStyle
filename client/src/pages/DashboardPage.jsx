@@ -77,6 +77,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [exportingType, setExportingType] = useState('');
+  const [designRankTab, setDesignRankTab] = useState('winners');
 
   const handleModeChange = (nextMode) => {
     setUiMode(nextMode);
@@ -197,8 +198,22 @@ export default function DashboardPage() {
     returnQcHoldQty: 0,
   };
   const platformPerformance = data?.platformPerformance || [];
+  const productPerformance = data?.productPerformance || [];
   const trendSeries = data?.trendSeries || [];
   const calcDefaults = data?.calculatorDefaults || {};
+
+  const topWinningDesigns = [...productPerformance].sort(
+    (a, b) =>
+      b.estimatedProfit - a.estimatedProfit || b.dispatchedUnits - a.dispatchedUnits
+  );
+  const highRtoDesigns = productPerformance
+    .filter((r) => r.returnUnits > 0 || r.returnRatePct > 0)
+    .sort((a, b) => b.returnRatePct - a.returnRatePct || b.returnUnits - a.returnUnits);
+  const highRtoCount = highRtoDesigns.filter(
+    (r) => r.returnRatePct >= 20 && r.dispatchedUnits + r.returnUnits >= 2
+  ).length;
+  const displayedDesigns =
+    designRankTab === 'rtoAlert' ? highRtoDesigns : topWinningDesigns;
 
   const trueProfit = Number(metrics.trueNetProfit) || 0;
   const hasBankPayouts = Boolean(metrics.hasBankPayouts);
@@ -1137,6 +1152,185 @@ export default function DashboardPage() {
             </div>
           </section>
         </>
+      )}
+
+      {productPerformance.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+          <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500" />
+          <div className="p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-[15px] font-bold text-slate-900">
+                  {t('dashboard.designRankTitle')}
+                </h3>
+                <p className="text-xs text-slate-500">{t('dashboard.designRankSub')}</p>
+              </div>
+
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 self-start">
+                <button
+                  type="button"
+                  onClick={() => setDesignRankTab('winners')}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
+                    designRankTab === 'winners'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {t('dashboard.designWinnersTab')} ({topWinningDesigns.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDesignRankTab('rtoAlert')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
+                    designRankTab === 'rtoAlert'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{t('dashboard.designRtoAlertTab')}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      designRankTab === 'rtoAlert'
+                        ? 'bg-white/20 text-white'
+                        : highRtoCount > 0
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {highRtoCount > 0 ? highRtoCount : highRtoDesigns.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {displayedDesigns.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
+                {t('dashboard.designRankEmptyRto')}
+              </div>
+            ) : (
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="py-2.5 pr-3">{t('dashboard.colDesign')}</th>
+                        <th className="px-3 py-2.5 text-right">{t('dashboard.colDispatchedPcs')}</th>
+                        <th className="px-3 py-2.5 text-right">{t('dashboard.colDelivered')}</th>
+                        <th className="px-3 py-2.5 text-right">{t('dashboard.colRtoPct')}</th>
+                        <th className="px-3 py-2.5 text-right">{t('dashboard.colRevenue')}</th>
+                        <th className="px-3 py-2.5 text-right">{t('dashboard.colCostUsed')}</th>
+                        <th className="pl-3 py-2.5 text-right">{t('dashboard.colEstProfit')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {displayedDesigns.slice(0, 10).map((row) => {
+                        const isHighRto =
+                          row.returnRatePct >= 20 && row.dispatchedUnits + row.returnUnits >= 2;
+                        const profit = Number(row.estimatedProfit) || 0;
+                        return (
+                          <tr key={row.productId} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3 pr-3">
+                              <div className="flex items-center gap-2.5">
+                                <ProductThumb
+                                  imageUrl={row.imageUrl}
+                                  title={row.title}
+                                  subtitle={row.category}
+                                  size="xs"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-slate-900 truncate max-w-[220px]">
+                                    {row.title}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">{row.category}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-right font-semibold text-slate-800">
+                              {row.dispatchedUnits}
+                            </td>
+                            <td className="px-3 py-3 text-right text-slate-600">
+                              {row.deliveredUnits}
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                                  isHighRto
+                                    ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                                }`}
+                              >
+                                {row.returnUnits} ({row.returnRatePct}%)
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-right text-slate-700">
+                              {fmtINR(row.totalRevenue)}
+                            </td>
+                            <td className="px-3 py-3 text-right text-slate-600">
+                              {fmtINR(row.garmentCostUsed)}
+                            </td>
+                            <td
+                              className={`pl-3 py-3 text-right font-bold ${
+                                profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                              }`}
+                            >
+                              {profit >= 0 ? `+${fmtINR(profit)}` : fmtINR(profit)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 md:hidden tabular-nums">
+                  {displayedDesigns.slice(0, 8).map((row) => {
+                    const isHighRto =
+                      row.returnRatePct >= 20 && row.dispatchedUnits + row.returnUnits >= 2;
+                    const profit = Number(row.estimatedProfit) || 0;
+                    return (
+                      <div
+                        key={row.productId}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <ProductThumb
+                              imageUrl={row.imageUrl}
+                              title={row.title}
+                              subtitle={row.category}
+                              size="xs"
+                              zoomable={false}
+                            />
+                            <p className="text-xs font-bold text-slate-900 truncate">{row.title}</p>
+                          </div>
+                          <span
+                            className={`text-xs font-bold shrink-0 ${
+                              profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                            }`}
+                          >
+                            {profit >= 0 ? `+${fmtINR(profit)}` : fmtINR(profit)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>
+                            {row.dispatchedUnits} {t('common.pcs')} · Del {row.deliveredUnits}
+                          </span>
+                          <span
+                            className={
+                              isHighRto ? 'font-semibold text-rose-600' : 'text-slate-600'
+                            }
+                          >
+                            RTO: {row.returnUnits} ({row.returnRatePct}%)
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

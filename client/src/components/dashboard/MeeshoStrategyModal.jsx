@@ -383,8 +383,8 @@ export default function MeeshoStrategyModal({
           </button>
         </div>
 
-        <div className="shrink-0 border-b border-slate-100 px-5 sm:px-6 py-2.5 bg-slate-50/70">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 gap-1">
+        <div className="shrink-0 border-b border-slate-100 px-4 sm:px-6 py-2.5 bg-slate-50/70">
+          <div className="inline-flex flex-wrap w-full sm:w-auto rounded-xl border border-slate-200 bg-white p-1 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('ladder')}

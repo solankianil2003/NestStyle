@@ -1,6 +1,7 @@
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs from 'dayjs';
 import { Calendar } from 'lucide-react';
+import { useTheme } from '../../hooks/useTheme';
 
 function PickerCalendarIcon({ className = '', ...props }) {
   const svgProps = { ...props };
@@ -30,9 +31,20 @@ export default function MuiDatePickerField({
   className = '',
   sx = {},
 }) {
+  const { isDark } = useTheme();
   const heightPx = compact ? 34 : 42;
   const radiusPx = compact ? 10 : 12;
-  const bg = disabled ? '#F8FAFC' : surface === 'subtle' ? '#F8FAFC' : '#FFFFFF';
+  const bg = isDark
+    ? disabled
+      ? '#0F172A'
+      : surface === 'subtle'
+        ? '#162238'
+        : '#111C2E'
+    : disabled
+      ? '#F8FAFC'
+      : surface === 'subtle'
+        ? '#F8FAFC'
+        : '#FFFFFF';
 
   const handleChange = (nextVal) => {
     if (!onChange) return;
@@ -75,9 +87,10 @@ export default function MuiDatePickerField({
           sx: {
             p: '4px',
             borderRadius: '8px',
+            color: isDark ? '#94A3B8' : '#64748B',
             '&:hover': {
-              backgroundColor: '#ECFDF5',
-              color: '#059669',
+              backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+              color: isDark ? '#34D399' : '#059669',
             },
           },
         },
@@ -94,12 +107,13 @@ export default function MuiDatePickerField({
               backgroundColor: bg,
               fontSize: compact ? '0.75rem' : '0.875rem',
               fontWeight: 600,
-              color: '#0F172A',
+              color: isDark ? '#F1F5F9' : '#0F172A',
               fontVariantNumeric: 'tabular-nums',
             },
             '& .MuiPickersSectionList-root': {
               py: compact ? '6px' : '9px',
               fontSize: compact ? '0.75rem' : '0.875rem',
+              color: isDark ? '#F1F5F9' : '#0F172A',
             },
             ...sx,
           },

@@ -17,6 +17,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Receipt,
@@ -25,6 +26,7 @@ import {
   Settings,
   ShoppingCart,
   Store,
+  Sun,
   Users,
   Wallet,
   X,
@@ -34,6 +36,7 @@ import brand from '../config/brand';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
+import { useTheme } from '../hooks/useTheme';
 import LanguageSwitcher from './ui/LanguageSwitcher';
 import { MarketplaceLogo } from './ui/PlatformBadge';
 import ModalPortal from './ui/ModalPortal';
@@ -149,6 +152,7 @@ export default function AppShell() {
   } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t, tEnum } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -217,6 +221,11 @@ export default function AppShell() {
     : location.pathname.startsWith('/guide')
       ? t('nav.guide')
       : t('nav.dashboard');
+  const mobilePageTitle = currentNav
+    ? currentNav.shortLabel
+    : location.pathname.startsWith('/guide')
+      ? t('nav.guide')
+      : t('nav.shortDashboard');
 
   const loadShellSummary = useCallback(async () => {
     if (!user) return;
@@ -300,7 +309,11 @@ export default function AppShell() {
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
   }, []);
 
   useEffect(() => {
@@ -769,7 +782,15 @@ export default function AppShell() {
               </div>
             </nav>
 
-            <div className="border-t border-white/[0.07] p-4 space-y-3">
+            <div className="border-t border-white/[0.07] p-4 space-y-2.5">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.1]"
+              >
+                {isDark ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-sky-300" />}
+                {isDark ? t('nav.lightMode') : t('nav.darkMode')}
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -789,19 +810,20 @@ export default function AppShell() {
           sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 backdrop-blur-md px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+        <header className="sticky top-0 z-40 flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200/90 bg-white/95 backdrop-blur-md px-2.5 sm:px-6 lg:px-8">
+          <div className="flex flex-1 items-center gap-2 sm:gap-4 min-w-0">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="sd-btn-press inline-flex lg:hidden items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 shrink-0"
+              className="sd-btn-press inline-flex lg:hidden h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 shrink-0"
               aria-label={t('nav.openMenu')}
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
 
-            <h1 className="lg:hidden truncate text-base font-bold text-slate-900 tracking-tight">
-              {pageTitle}
+            <h1 className="lg:hidden min-w-0 truncate text-[15px] sm:text-base font-bold text-slate-900 tracking-tight">
+              <span className="sm:hidden">{mobilePageTitle}</span>
+              <span className="hidden sm:inline">{pageTitle}</span>
             </h1>
 
             <nav aria-label="Header Navigation" className="hidden lg:flex items-center gap-1">
@@ -835,7 +857,7 @@ export default function AppShell() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -844,9 +866,9 @@ export default function AppShell() {
                 setCommandOpen(true);
               }}
               aria-label={t('nav.quickSearch')}
-              className="sd-btn-press inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 sm:px-3 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-white transition-colors shrink-0"
+              className="sd-btn-press inline-flex h-8 w-8 sm:h-9 sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 sm:px-3 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-white transition-colors shrink-0"
             >
-              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <Search className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-slate-400 shrink-0" />
               <span className="hidden xl:inline whitespace-nowrap">{t('common.search')}</span>
               <kbd className="hidden sm:inline-flex items-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
                 ⌘K
@@ -854,6 +876,16 @@ export default function AppShell() {
             </button>
 
             <LanguageSwitcher variant="header" align="right" />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? t('nav.lightMode') : t('nav.darkMode')}
+              aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')}
+              className="sd-btn-press flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 transition-colors shrink-0"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-500" /> : <Moon className="h-4 w-4" />}
+            </button>
 
             <div className="relative" ref={alertsRef}>
               <button
@@ -864,7 +896,7 @@ export default function AppShell() {
                 }}
                 aria-label={t('nav.notificationsLabel')}
                 aria-expanded={alertsOpen}
-                className={`sd-btn-press relative flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+                className={`sd-btn-press relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border transition-colors ${
                   alertsOpen
                     ? 'border-amber-300 bg-amber-50 text-amber-800'
                     : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'
@@ -872,12 +904,18 @@ export default function AppShell() {
               >
                 <Bell className="h-4 w-4" />
                 {totalAlertBadges > 0 && (
-                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                  <span className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
                 )}
               </button>
 
               {alertsOpen && (
-                <div className="sd-dropdown-enter absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl z-40 space-y-3">
+                <>
+                  <div
+                    className="fixed inset-0 top-14 z-30 bg-slate-900/15 backdrop-blur-[1px] sm:hidden"
+                    onClick={() => setAlertsOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="sd-dropdown-enter fixed inset-x-3 top-[4rem] w-auto max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl z-50 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
                       {t('nav.sellerAlerts')}
@@ -968,6 +1006,7 @@ export default function AppShell() {
                     </div>
                   )}
                 </div>
+                </>
               )}
             </div>
 
@@ -978,7 +1017,7 @@ export default function AppShell() {
                   setAlertsOpen(false);
                   setProfileMenuOpen((prev) => !prev);
                 }}
-                className={`sd-btn-press flex h-9 items-center gap-2 rounded-xl border px-2 sm:px-2.5 text-left transition-colors ${
+                className={`sd-btn-press flex h-8 w-8 sm:w-auto sm:h-9 items-center justify-center sm:gap-2 rounded-xl border sm:px-2.5 text-left transition-colors ${
                   profileMenuOpen
                     ? 'border-emerald-300 bg-emerald-50/60'
                     : 'border-slate-200/90 bg-white hover:bg-slate-50'
@@ -1008,17 +1047,23 @@ export default function AppShell() {
                   </p>
                 </div>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${
+                  className={`hidden sm:block h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${
                     profileMenuOpen ? 'rotate-180 text-emerald-600' : ''
                   }`}
                 />
               </button>
 
               {profileMenuOpen && (
-                <div
-                  role="menu"
-                  className="sd-dropdown-enter absolute right-0 mt-2 w-80 max-w-[92vw] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl z-40"
-                >
+                <>
+                  <div
+                    className="fixed inset-0 top-14 z-30 bg-slate-900/15 backdrop-blur-[1px] sm:hidden"
+                    onClick={() => setProfileMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div
+                    role="menu"
+                    className="sd-dropdown-enter fixed inset-x-3 top-[4rem] w-auto max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50"
+                  >
                   <div className="border-b border-slate-100 bg-gradient-to-br from-emerald-50/75 via-teal-50/30 to-white px-4 py-3.5">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-sm font-extrabold text-white shadow-sm">
@@ -1213,12 +1258,13 @@ export default function AppShell() {
                     </button>
                   </div>
                 </div>
+                </>
               )}
             </div>
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+        <main className="flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
           {isPartnerWorkspace && (
             <div
               className={`mx-auto mb-5 max-w-[1380px] flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${

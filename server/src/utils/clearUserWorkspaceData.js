@@ -7,6 +7,7 @@ const Order = require('../models/Order');
 const ReturnHold = require('../models/ReturnHold');
 const Expense = require('../models/Expense');
 const Settlement = require('../models/Settlement');
+const SupplierPayment = require('../models/SupplierPayment');
 
 async function clearUserWorkspaceData(userId) {
   if (!mongoose.isValidObjectId(userId)) {
@@ -25,6 +26,7 @@ async function clearUserWorkspaceData(userId) {
     returnHoldsRes,
     expensesRes,
     settlementsRes,
+    supplierPaymentsRes,
   ] = await Promise.all([
     Product.deleteMany(filter),
     PackagingItem.deleteMany(filter),
@@ -34,6 +36,7 @@ async function clearUserWorkspaceData(userId) {
     ReturnHold.deleteMany(filter),
     Expense.deleteMany(filter),
     Settlement.deleteMany(filter),
+    SupplierPayment.deleteMany(filter),
   ]);
 
   const deleted = {
@@ -45,6 +48,7 @@ async function clearUserWorkspaceData(userId) {
     returnHolds: returnHoldsRes?.deletedCount || 0,
     expenses: expensesRes?.deletedCount || 0,
     settlements: settlementsRes?.deletedCount || 0,
+    supplierPayments: supplierPaymentsRes?.deletedCount || 0,
   };
 
   const totalDeleted = Object.values(deleted).reduce((sum, n) => sum + n, 0);
