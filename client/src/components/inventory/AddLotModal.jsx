@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, PackagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import ProductThumb from '../ui/ProductThumb';
 import MuiDatePickerField from '../ui/MuiDatePickerField';
 import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 import ModalPortal from '../ui/ModalPortal';
@@ -287,16 +288,25 @@ export default function AddLotModal({
   return (
     <ModalPortal>
       <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 sm:px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-              <PackagePlus className="h-5 w-5" />
-            </div>
-            <div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-sky-100 bg-gradient-to-r from-sky-50/80 via-white to-emerald-50/60 px-5 sm:px-6 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            {selectedProduct ? (
+              <ProductThumb
+                imageUrl={selectedProduct.imageUrl}
+                title={selectedProduct.title}
+                subtitle={selectedProduct.supplierName || t('inventory.directLot')}
+                size="md"
+              />
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+                <PackagePlus className="h-5 w-5" />
+              </div>
+            )}
+            <div className="min-w-0">
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 {t('modals.addLot.title')}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 truncate">
                 {t('modals.addLot.subtitle')}
               </p>
             </div>
@@ -305,7 +315,7 @@ export default function AddLotModal({
             type="button"
             onClick={onClose}
             aria-label={t('common.closeModal')}
-            className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -350,7 +360,12 @@ export default function AddLotModal({
                 )}
                 {products.map((p) => (
                   <MuiMenuItem key={p._id} value={p._id}>
-                    {p.title} ({t('modals.addLot.inStockSuffix', { count: p.totalStock })})
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ProductThumb imageUrl={p.imageUrl} title={p.title} size="xs" zoomable={false} />
+                      <span className="truncate">
+                        {p.title} ({t('modals.addLot.inStockSuffix', { count: p.totalStock })})
+                      </span>
+                    </span>
                   </MuiMenuItem>
                 ))}
               </MuiSelectField>

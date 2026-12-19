@@ -3,6 +3,7 @@ import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 import ModalPortal from '../ui/ModalPortal';
+import { MarketplaceLogo } from '../ui/PlatformBadge';
 
 const CATEGORIES = [
   'Platform Polybag',
@@ -144,7 +145,7 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
   return (
     <ModalPortal>
       <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-r from-sky-50/70 via-white to-emerald-50/70 px-5 sm:px-6 py-4">
           <h3 className="text-lg font-bold text-slate-900">
             {isEditing ? t('modals.packaging.editTitle') : t('modals.packaging.addTitle')}
           </h3>
@@ -210,7 +211,10 @@ export default function PackagingModal({ isOpen, initialItem, onClose, onSave })
                 >
                   {PLATFORMS.map((p) => (
                     <MuiMenuItem key={p} value={p}>
-                      {tEnum('platform', p)}
+                      <span className="inline-flex items-center gap-2">
+                        <MarketplaceLogo platform={p} size="xs" />
+                        <span>{tEnum('platform', p)}</span>
+                      </span>
                     </MuiMenuItem>
                   ))}
                 </MuiSelectField>

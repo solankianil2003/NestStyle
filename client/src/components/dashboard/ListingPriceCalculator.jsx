@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp, Image as ImageIcon, Layers } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import InfoTooltip from '../ui/InfoTooltip';
+import { MarketplaceLogo } from '../ui/PlatformBadge';
+import { getPlatformButtonTone } from '../../lib/platformStyles';
+import ProductThumb from '../ui/ProductThumb';
 import {
   evaluateListingEconomics,
   fmtINR,
@@ -95,6 +98,8 @@ export default function ListingPriceCalculator({
       for (const v of p.variants || []) {
         list.push({
           key: `${p._id}:${v._id}`,
+          title: p.title,
+          imageUrl: p.imageUrl || '',
           label: `${p.title} (${v.color} • ${v.size})`,
           costPrice: Number(v.costPrice) || 0,
           extraTagPackingCost: Number(p.extraTagPackingCost) || 0,
@@ -225,21 +230,21 @@ export default function ListingPriceCalculator({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1">
-            {PLATFORMS.map((plat) => (
-              <button
-                key={plat.id}
-                type="button"
-                onClick={() => handlePlatformChange(plat)}
-                className={`sd-btn-press rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
-                  platform === plat.id
-                    ? plat.activeCls
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {tEnum('platform', plat.id)}
-              </button>
-            ))}
+          <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50/90 p-1">
+            {PLATFORMS.map((plat) => {
+              const isSelected = platform === plat.id;
+              return (
+                <button
+                  key={plat.id}
+                  type="button"
+                  onClick={() => handlePlatformChange(plat)}
+                  className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all ${getPlatformButtonTone(plat.id, isSelected)}`}
+                >
+                  <MarketplaceLogo platform={plat.id} size="xs" />
+                  <span>{tEnum('platform', plat.id)}</span>
+                </button>
+              );
+            })}
           </div>
           {showAdvanced && (
             <span className="text-[11px] font-medium text-slate-500">
@@ -260,8 +265,13 @@ export default function ListingPriceCalculator({
               <MuiMenuItem value="custom">{t('dashboard.customCostEntry')}</MuiMenuItem>
               {variantOptions.map((opt) => (
                 <MuiMenuItem key={opt.key} value={opt.key}>
-                  {opt.label} (₹{opt.costPrice}
-                  {opt.extraTagPackingCost > 0 ? `+₹${opt.extraTagPackingCost}` : ''})
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <ProductThumb imageUrl={opt.imageUrl} title={opt.title} size="xs" zoomable={false} />
+                    <span className="truncate">
+                      {opt.label} (₹{opt.costPrice}
+                      {opt.extraTagPackingCost > 0 ? `+₹${opt.extraTagPackingCost}` : ''})
+                    </span>
+                  </span>
                 </MuiMenuItem>
               ))}
             </MuiSelectField>

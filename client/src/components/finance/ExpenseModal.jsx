@@ -5,6 +5,7 @@ import InfoTooltip from '../ui/InfoTooltip';
 import MuiDatePickerField from '../ui/MuiDatePickerField';
 import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 import ModalPortal from '../ui/ModalPortal';
+import { MarketplaceLogo } from '../ui/PlatformBadge';
 
 const CATEGORIES = [
   'Garment Purchase',
@@ -280,7 +281,10 @@ export default function ExpenseModal({ isOpen, initialExpense, initialPreset, on
               >
                 {PLATFORMS.map((p) => (
                   <MuiMenuItem key={p} value={p}>
-                    {tEnum('platform', p)}
+                    <span className="inline-flex items-center gap-2">
+                      <MarketplaceLogo platform={p} size="xs" />
+                      <span>{tEnum('platform', p)}</span>
+                    </span>
                   </MuiMenuItem>
                 ))}
               </MuiSelectField>

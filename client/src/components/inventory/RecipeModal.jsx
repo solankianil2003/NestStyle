@@ -3,6 +3,7 @@ import { Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 import ModalPortal from '../ui/ModalPortal';
+import { MarketplaceLogo } from '../ui/PlatformBadge';
 
 const RECIPE_PLATFORMS = ['Meesho', 'Flipkart', 'Amazon', 'Offline/Other'];
 
@@ -105,7 +106,7 @@ export default function RecipeModal({
   return (
     <ModalPortal>
       <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 via-white to-sky-50/70 px-5 sm:px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">
               {isEditing ? t('modals.recipe.editTitle') : t('modals.recipe.addTitle')}
@@ -160,7 +161,10 @@ export default function RecipeModal({
                     >
                       {RECIPE_PLATFORMS.map((p) => (
                         <MuiMenuItem key={p} value={p}>
-                          {tEnum('platform', p)}
+                          <span className="inline-flex items-center gap-2">
+                            <MarketplaceLogo platform={p} size="xs" />
+                            <span>{tEnum('platform', p)}</span>
+                          </span>
                         </MuiMenuItem>
                       ))}
                     </MuiSelectField>

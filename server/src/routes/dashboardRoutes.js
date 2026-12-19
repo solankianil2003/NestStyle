@@ -324,6 +324,7 @@ router.get('/overview', async (req, res, next) => {
           lowStockProducts.push({
             productId: prod._id,
             productTitle: prod.title,
+            imageUrl: prod.imageUrl || '',
             variantId: v._id,
             sku: v.sku,
             color: v.color,
@@ -472,6 +473,7 @@ router.get('/overview', async (req, res, next) => {
         products: products.map((p) => ({
           _id: p._id,
           title: p.title,
+          imageUrl: p.imageUrl || '',
           gstPct: p.gstPct,
           extraTagPackingCost: Number(p.extraTagPackingCost) || 0,
           variants: (p.variants || []).map((v) => ({

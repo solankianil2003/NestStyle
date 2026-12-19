@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
+import { MarketplaceLogo } from '../ui/PlatformBadge';
+import ProductThumb from '../ui/ProductThumb';
 import MuiDatePickerField from '../ui/MuiDatePickerField';
 import MuiSelectField, { MuiMenuItem } from '../ui/MuiSelectField';
 import ModalPortal from '../ui/ModalPortal';
@@ -646,7 +648,10 @@ export default function OrderModal({
                     >
                       {PLATFORMS.map((p) => (
                         <MuiMenuItem key={p} value={p}>
-                          {tEnum('platform', p)}
+                          <span className="inline-flex items-center gap-2">
+                            <MarketplaceLogo platform={p} size="xs" />
+                            <span>{tEnum('platform', p)}</span>
+                          </span>
                         </MuiMenuItem>
                       ))}
                     </MuiSelectField>
@@ -749,26 +754,39 @@ export default function OrderModal({
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.designProductLabel')}
                             </label>
-                            <div className="mt-1">
-                              <MuiSelectField
-                                compact
-                                value={block.productId}
-                                onChange={(e) =>
-                                  updateDispatchBlock(idx, { productId: e.target.value })
-                                }
-                                ariaLabel={t('modals.order.designProductLabel')}
-                              >
-                                {products.length === 0 && (
-                                  <MuiMenuItem value="" disabled>
-                                    —
-                                  </MuiMenuItem>
-                                )}
-                                {products.map((p) => (
-                                  <MuiMenuItem key={p._id} value={p._id}>
-                                    {p.title} ({p.totalStock} {t('common.pcs')})
-                                  </MuiMenuItem>
-                                ))}
-                              </MuiSelectField>
+                            <div className="mt-1 flex items-center gap-2">
+                              <ProductThumb
+                                imageUrl={prod?.imageUrl}
+                                title={prod?.title}
+                                subtitle={activeColor}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <MuiSelectField
+                                  compact
+                                  value={block.productId}
+                                  onChange={(e) =>
+                                    updateDispatchBlock(idx, { productId: e.target.value })
+                                  }
+                                  ariaLabel={t('modals.order.designProductLabel')}
+                                >
+                                  {products.length === 0 && (
+                                    <MuiMenuItem value="" disabled>
+                                      —
+                                    </MuiMenuItem>
+                                  )}
+                                  {products.map((p) => (
+                                    <MuiMenuItem key={p._id} value={p._id}>
+                                      <span className="inline-flex items-center gap-2 min-w-0">
+                                        <ProductThumb imageUrl={p.imageUrl} title={p.title} size="xs" zoomable={false} />
+                                        <span className="truncate">
+                                          {p.title} ({p.totalStock} {t('common.pcs')})
+                                        </span>
+                                      </span>
+                                    </MuiMenuItem>
+                                  ))}
+                                </MuiSelectField>
+                              </div>
                             </div>
                           </div>
 
@@ -968,7 +986,10 @@ export default function OrderModal({
                     >
                       {PLATFORMS.map((p) => (
                         <MuiMenuItem key={p} value={p}>
-                          {tEnum('platform', p)}
+                          <span className="inline-flex items-center gap-2">
+                            <MarketplaceLogo platform={p} size="xs" />
+                            <span>{tEnum('platform', p)}</span>
+                          </span>
                         </MuiMenuItem>
                       ))}
                     </MuiSelectField>
@@ -1068,26 +1089,37 @@ export default function OrderModal({
                             <label className="block text-[11px] font-medium text-slate-500">
                               {t('modals.order.designProductLabel')}
                             </label>
-                            <div className="mt-1">
-                              <MuiSelectField
-                                compact
-                                value={row.productId}
-                                onChange={(e) =>
-                                  updateReturnRow(idx, { productId: e.target.value })
-                                }
-                                ariaLabel={t('modals.order.designProductLabel')}
-                              >
-                                {products.length === 0 && (
-                                  <MuiMenuItem value="" disabled>
-                                    —
-                                  </MuiMenuItem>
-                                )}
-                                {products.map((p) => (
-                                  <MuiMenuItem key={p._id} value={p._id}>
-                                    {p.title}
-                                  </MuiMenuItem>
-                                ))}
-                              </MuiSelectField>
+                            <div className="mt-1 flex items-center gap-2">
+                              <ProductThumb
+                                imageUrl={prod?.imageUrl}
+                                title={prod?.title}
+                                subtitle={activeColor}
+                                size="xs"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <MuiSelectField
+                                  compact
+                                  value={row.productId}
+                                  onChange={(e) =>
+                                    updateReturnRow(idx, { productId: e.target.value })
+                                  }
+                                  ariaLabel={t('modals.order.designProductLabel')}
+                                >
+                                  {products.length === 0 && (
+                                    <MuiMenuItem value="" disabled>
+                                      —
+                                    </MuiMenuItem>
+                                  )}
+                                  {products.map((p) => (
+                                    <MuiMenuItem key={p._id} value={p._id}>
+                                      <span className="inline-flex items-center gap-2 min-w-0">
+                                        <ProductThumb imageUrl={p.imageUrl} title={p.title} size="xs" zoomable={false} />
+                                        <span className="truncate">{p.title}</span>
+                                      </span>
+                                    </MuiMenuItem>
+                                  ))}
+                                </MuiSelectField>
+                              </div>
                             </div>
                           </div>
 

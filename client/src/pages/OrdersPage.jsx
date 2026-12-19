@@ -17,7 +17,9 @@ import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
-import PlatformBadge from '../components/ui/PlatformBadge';
+import PlatformBadge, { MarketplaceLogo } from '../components/ui/PlatformBadge';
+import { getPlatformButtonTone } from '../lib/platformStyles';
+import ProductThumb from '../components/ui/ProductThumb';
 import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import OrderModal from '../components/orders/OrderModal';
@@ -426,19 +428,16 @@ export default function OrdersPage() {
 
       <section className="rounded-2xl border border-slate-200/90 bg-white p-3 space-y-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1">
+          <div className="inline-flex flex-wrap gap-1.5 self-start rounded-xl border border-slate-200/80 bg-slate-50 p-1">
             {PLATFORM_FILTERS.map((plat) => (
               <button
                 key={plat}
                 type="button"
                 onClick={() => setPlatformFilter(plat)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  platformFilter === plat
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(plat, platformFilter === plat)}`}
               >
-                {tEnum('platform', plat)}
+                <MarketplaceLogo platform={plat} size="xs" />
+                <span>{tEnum('platform', plat)}</span>
               </button>
             ))}
           </div>
@@ -544,7 +543,7 @@ export default function OrdersPage() {
           <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-100 text-xs">
-                <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <thead className="border-b border-slate-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-sky-50/40 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   <tr>
                     <th className="px-5 py-3.5">{t('orders.colDateBatch')}</th>
                     <th className="px-4 py-3.5">{t('orders.colPlatform')}</th>
@@ -584,17 +583,31 @@ export default function OrdersPage() {
                         </td>
 
                         <td className="px-4 py-4 align-top">
-                          <div className="space-y-1">
-                            {(order.items || []).map((it, i) => (
-                              <div key={i} className="text-xs">
-                                <span className="font-semibold text-slate-900">
-                                  {it.productTitle}
-                                </span>
-                                <span className="block text-[11px] text-slate-500">
-                                  {it.color} · {it.size}: × {it.quantity}
-                                </span>
-                              </div>
-                            ))}
+                          <div className="space-y-1.5">
+                            {(order.items || []).map((it, i) => {
+                              const itemThumb =
+                                it.productImageUrl ||
+                                products.find((p) => String(p._id) === String(it.product))?.imageUrl ||
+                                '';
+                              return (
+                                <div key={i} className="flex items-center gap-2.5 text-xs">
+                                  <ProductThumb
+                                    imageUrl={itemThumb}
+                                    title={it.productTitle}
+                                    subtitle={`${it.color} · ${it.size}`}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-slate-900 block truncate">
+                                      {it.productTitle}
+                                    </span>
+                                    <span className="block text-[11px] text-slate-500">
+                                      {it.color} · {it.size}: × {it.quantity}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
                             {order.notes && (
                               <p className="text-[11px] text-slate-400 italic truncate max-w-xs">
                                 {order.notes}
@@ -777,12 +790,26 @@ export default function OrdersPage() {
                     </span>
                   </div>
 
-                  <div className="space-y-1 text-xs">
-                    {(order.items || []).map((it, idx) => (
-                      <p key={idx} className="font-semibold text-slate-800">
-                        {it.productTitle} ({it.color} • {it.size}) × {it.quantity}
-                      </p>
-                    ))}
+                  <div className="space-y-1.5 text-xs">
+                    {(order.items || []).map((it, idx) => {
+                      const itemThumb =
+                        it.productImageUrl ||
+                        products.find((p) => String(p._id) === String(it.product))?.imageUrl ||
+                        '';
+                      return (
+                        <div key={idx} className="flex items-center gap-2">
+                          <ProductThumb
+                            imageUrl={itemThumb}
+                            title={it.productTitle}
+                            subtitle={`${it.color} · ${it.size}`}
+                            size="xs"
+                          />
+                          <p className="font-semibold text-slate-800 min-w-0 truncate">
+                            {it.productTitle} ({it.color} • {it.size}) × {it.quantity}
+                          </p>
+                        </div>
+                      );
+                    })}
                     {order.notes && (
                       <p className="text-[11px] text-slate-400 italic">{order.notes}</p>
                     )}

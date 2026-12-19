@@ -51,17 +51,19 @@ export default function MuiSelectField({
       MenuProps={{
         disableScrollLock: true,
         sx: { zIndex: 1500 },
-        PaperProps: {
-          sx: {
-            mt: 0.75,
-            borderRadius: '14px',
-            border: '1px solid #E2E8F0',
-            boxShadow: '0 18px 40px -12px rgba(15, 23, 42, 0.18)',
-            maxHeight: 320,
+        slotProps: {
+          paper: {
+            sx: {
+              mt: 0.75,
+              borderRadius: '14px',
+              border: '1px solid #E2E8F0',
+              boxShadow: '0 18px 40px -12px rgba(15, 23, 42, 0.18)',
+              maxHeight: 320,
+            },
           },
-        },
-        MenuListProps: {
-          sx: { py: 0.75 },
+          list: {
+            sx: { py: 0.75 },
+          },
         },
       }}
       sx={{

@@ -23,10 +23,23 @@ router.get('/', async (req, res, next) => {
       query.status = statusParam;
     }
 
-    const [items, allUserHolds] = await Promise.all([
+    const [itemsRaw, allUserHolds, userProducts] = await Promise.all([
       ReturnHold.find(query).sort({ returnDate: -1, createdAt: -1 }),
       ReturnHold.find({ user: req.user._id }).select('status qty remainingQty'),
+      Product.find({ user: req.user._id }).select('_id imageUrl'),
     ]);
+
+    const productImageMap = new Map(
+      userProducts.map((p) => [String(p._id), p.imageUrl || ''])
+    );
+
+    const items = itemsRaw.map((doc) => {
+      const obj = doc.toObject ? doc.toObject() : { ...doc };
+      return {
+        ...obj,
+        productImageUrl: productImageMap.get(String(obj.product)) || '',
+      };
+    });
 
     const summary = allUserHolds.reduce(
       (acc, h) => {

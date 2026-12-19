@@ -15,7 +15,9 @@ import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
-import PlatformBadge from '../components/ui/PlatformBadge';
+import PlatformBadge, { MarketplaceLogo } from '../components/ui/PlatformBadge';
+import { getPlatformButtonTone } from '../lib/platformStyles';
+import ProductThumb from '../components/ui/ProductThumb';
 import InfoTooltip from '../components/ui/InfoTooltip';
 import OrderModal from '../components/orders/OrderModal';
 
@@ -328,19 +330,16 @@ export default function ReturnQCPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+          <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
             {PLATFORMS.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => setPlatformFilter(p)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  platformFilter === p
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(p, platformFilter === p)}`}
               >
-                {tEnum('platform', p)}
+                <MarketplaceLogo platform={p} size="xs" />
+                <span>{tEnum('platform', p)}</span>
               </button>
             ))}
           </div>
@@ -412,17 +411,31 @@ export default function ReturnQCPage() {
                         </td>
 
                         <td className="px-4 py-3.5">
-                          <p className="font-semibold text-slate-900">
-                            {h.designTitle || h.productTitle}
-                          </p>
-                          <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-                            <span
-                              className={`h-2 w-2 rounded-full border ${dot.border}`}
-                              style={{ backgroundColor: dot.hex }}
+                          <div className="flex items-center gap-2.5">
+                            <ProductThumb
+                              imageUrl={
+                                h.productImageUrl ||
+                                products.find((p) => String(p._id) === String(h.product))?.imageUrl ||
+                                ''
+                              }
+                              title={h.designTitle || h.productTitle}
+                              subtitle={`${h.color} · ${h.size}`}
+                              size="sm"
                             />
-                            <span>
-                              {h.color} · {h.size}
-                            </span>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900 truncate">
+                                {h.designTitle || h.productTitle}
+                              </p>
+                              <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                                <span
+                                  className={`h-2 w-2 rounded-full border ${dot.border}`}
+                                  style={{ backgroundColor: dot.hex }}
+                                />
+                                <span>
+                                  {h.color} · {h.size}
+                                </span>
+                              </div>
+                            </div>
                           </div>
                         </td>
 
@@ -567,25 +580,37 @@ export default function ReturnQCPage() {
                 return (
                   <div key={h._id} className="p-4 space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <PlatformBadge platform={h.platform} />
-                          <span
-                            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${
-                              h.returnType === 'RTO'
-                                ? 'border-slate-200 bg-slate-50 text-slate-700'
-                                : 'border-amber-200/80 bg-amber-50/70 text-amber-800'
-                            }`}
-                          >
-                            {tEnum('returnType', h.returnType)}
-                          </span>
-                          <span className="text-[11px] font-medium text-slate-500">
-                            {fmtDate(h.returnDate)}
-                          </span>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <ProductThumb
+                          imageUrl={
+                            h.productImageUrl ||
+                            products.find((p) => String(p._id) === String(h.product))?.imageUrl ||
+                            ''
+                          }
+                          title={h.designTitle || h.productTitle}
+                          subtitle={`${h.color} · ${h.size}`}
+                          size="sm"
+                        />
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <PlatformBadge platform={h.platform} />
+                            <span
+                              className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${
+                                h.returnType === 'RTO'
+                                  ? 'border-slate-200 bg-slate-50 text-slate-700'
+                                  : 'border-amber-200/80 bg-amber-50/70 text-amber-800'
+                              }`}
+                            >
+                              {tEnum('returnType', h.returnType)}
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-500">
+                              {fmtDate(h.returnDate)}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 truncate">
+                            {h.designTitle || h.productTitle}
+                          </p>
                         </div>
-                        <p className="text-sm font-bold text-slate-900">
-                          {h.designTitle || h.productTitle}
-                        </p>
                       </div>
                       <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900">
                         {qtyShown} {qtyShown === 1 ? t('common.pc') : t('common.pcs')}
@@ -720,6 +745,16 @@ export default function ReturnQCPage() {
                   className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-5 py-3 text-xs tabular-nums"
                 >
                   <div className="flex flex-wrap items-center gap-3">
+                    <ProductThumb
+                      imageUrl={
+                        w.productImageUrl ||
+                        products.find((p) => String(p._id) === String(w.product))?.imageUrl ||
+                        ''
+                      }
+                      title={w.designTitle || w.productTitle}
+                      subtitle={`${w.color} · ${w.size}`}
+                      size="xs"
+                    />
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-semibold text-slate-800">
                       <span
                         className={`h-2 w-2 rounded-full border ${dot.border}`}

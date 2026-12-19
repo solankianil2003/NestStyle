@@ -438,6 +438,13 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
         });
 
       if (variants.length === 0) continue;
+      const rawImg = String(p.imageUrl || '').trim();
+      const safeImageUrl =
+        rawImg.length <= 350000 &&
+        (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(rawImg) ||
+          (/^https?:\/\/\S+$/i.test(rawImg) && rawImg.length <= 2048))
+          ? rawImg
+          : '';
       preparedProducts.push({
         _id: newProdId,
         user: targetUserId,
@@ -449,6 +456,7 @@ router.post('/restore', requireWorkspaceOwner, async (req, res, next) => {
         supplierName: String(p.supplierName || '').trim(),
         extraTagPackingCost: Math.max(0, Number(p.extraTagPackingCost) || 0),
         purchaseDate: p.purchaseDate ? new Date(p.purchaseDate) : new Date(),
+        imageUrl: safeImageUrl,
         variants,
         isActive: p.isActive !== undefined ? Boolean(p.isActive) : true,
         createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),

@@ -19,7 +19,8 @@ import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
-import PlatformBadge from '../components/ui/PlatformBadge';
+import PlatformBadge, { MarketplaceLogo } from '../components/ui/PlatformBadge';
+import { getPlatformButtonTone } from '../lib/platformStyles';
 import InfoTooltip from '../components/ui/InfoTooltip';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExpenseModal from '../components/finance/ExpenseModal';
@@ -632,13 +633,10 @@ export default function ExpensesPage() {
                   key={plat}
                   type="button"
                   onClick={() => setPlatformFilter(plat)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
-                    active
-                      ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
+                  className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(plat, active)}`}
                 >
-                  {tEnum('platform', plat)}
+                  <MarketplaceLogo platform={plat} size="xs" />
+                  <span>{tEnum('platform', plat)}</span>
                 </button>
               );
             })}

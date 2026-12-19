@@ -21,6 +21,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
+import ProductThumb from '../components/ui/ProductThumb';
 import InfoTooltip from '../components/ui/InfoTooltip';
 import MiniSparkline from '../components/dashboard/MiniSparkline';
 import DailyProfitAreaChart from '../components/dashboard/DailyProfitAreaChart';
@@ -278,13 +279,13 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
             <button
               type="button"
               onClick={() => handleModeChange('simple')}
-              className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                 uiMode === 'simple'
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs shadow-emerald-600/20'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -293,9 +294,9 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => handleModeChange('full')}
-              className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                 uiMode === 'full'
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-gradient-to-r from-indigo-600 to-sky-600 text-white shadow-xs shadow-indigo-600/20'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -303,15 +304,15 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
             {PERIODS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                   period === p.id
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-gradient-to-r from-slate-800 to-indigo-900 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -637,76 +638,85 @@ export default function DashboardPage() {
           </div>
 
           <div className="lg:col-span-6 flex flex-col gap-4">
-            <div className="sd-card-hover rounded-2xl border border-slate-200/90 bg-white p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[15px] font-bold text-slate-900">
-                    {t('dashboard.lowStockAlertsTitle')}
-                  </h3>
-                  <p className="text-xs text-slate-500">{t('dashboard.lowStockAlertsSub')}</p>
-                </div>
-              </div>
-
-              {!hasAnyAlerts ? (
-                <div className="mt-4 flex items-center gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/55 p-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
-                  </div>
+            <div className="sd-card-hover overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+              <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-500" />
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">
-                      {t('dashboard.allHealthyTitle')}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {t('dashboard.allHealthySub')}
-                    </p>
+                    <h3 className="text-[15px] font-bold text-slate-900">
+                      {t('dashboard.lowStockAlertsTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-500">{t('dashboard.lowStockAlertsSub')}</p>
                   </div>
                 </div>
-              ) : (
-                <div className="mt-3 divide-y divide-slate-100">
-                  {alerts.lowStockPackaging.slice(0, 2).map((pk) => (
-                    <Link
-                      key={pk.id}
-                      to="/inventory?tab=packaging"
-                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-amber-50/70 hover:text-amber-900 transition-colors"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span className="truncate">
-                          {t('dashboard.packLeft', {
-                            name: pk.name,
-                            qty: pk.currentStock,
-                            unit: pk.unit,
-                          })}
-                        </span>
-                      </span>
-                      <span className="text-[11px] text-amber-700 shrink-0 whitespace-nowrap">
-                        {t('dashboard.restockArrow')}
-                      </span>
-                    </Link>
-                  ))}
 
-                  {alerts.lowStockProducts.slice(0, 2).map((p) => (
-                    <Link
-                      key={p.variantId}
-                      to="/inventory"
-                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-rose-50/70 hover:text-rose-900 transition-colors"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
-                        <span className="truncate">
-                          {t('dashboard.productLeft', {
-                            title: p.productTitle,
-                            color: p.color,
-                            size: p.size,
-                            qty: p.stock,
-                          })}
+                {!hasAnyAlerts ? (
+                  <div className="mt-4 flex items-center gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/55 p-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                      <CheckCircle2 className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        {t('dashboard.allHealthyTitle')}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {t('dashboard.allHealthySub')}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 divide-y divide-slate-100">
+                    {alerts.lowStockPackaging.slice(0, 2).map((pk) => (
+                      <Link
+                        key={pk.id}
+                        to="/inventory?tab=packaging"
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-amber-50/70 hover:text-amber-900 transition-colors"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                          <span className="truncate">
+                            {t('dashboard.packLeft', {
+                              name: pk.name,
+                              qty: pk.currentStock,
+                              unit: pk.unit,
+                            })}
+                          </span>
                         </span>
-                      </span>
-                      <span className="text-[11px] text-rose-700 shrink-0 whitespace-nowrap">
-                        {t('dashboard.addLotArrow')}
-                      </span>
-                    </Link>
-                  ))}
+                        <span className="text-[11px] text-amber-700 shrink-0 whitespace-nowrap">
+                          {t('dashboard.restockArrow')}
+                        </span>
+                      </Link>
+                    ))}
+
+                    {alerts.lowStockProducts.slice(0, 2).map((p) => (
+                      <Link
+                        key={p.variantId}
+                        to="/inventory"
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-rose-50/70 hover:text-rose-900 transition-colors"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <ProductThumb
+                            imageUrl={p.imageUrl}
+                            title={p.productTitle}
+                            subtitle={`${p.color} · ${p.size}`}
+                            size="xs"
+                            zoomable={false}
+                          />
+                          <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                          <span className="truncate">
+                            {t('dashboard.productLeft', {
+                              title: p.productTitle,
+                              color: p.color,
+                              size: p.size,
+                              qty: p.stock,
+                            })}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-rose-700 shrink-0 whitespace-nowrap">
+                          {t('dashboard.addLotArrow')}
+                        </span>
+                      </Link>
+                    ))}
 
                   {(alerts.returnQcHoldQty || 0) > 0 && (
                     <Link
@@ -746,9 +756,12 @@ export default function DashboardPage() {
                   )}
                 </div>
               )}
+              </div>
             </div>
 
-            <div className="sd-card-hover flex-1 rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between">
+            <div className="sd-card-hover flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between">
+              <div className="h-1 w-full bg-gradient-to-r from-fuchsia-500 via-sky-500 to-amber-500" />
+              <div className="flex flex-1 flex-col justify-between p-5">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">
                   {t('dashboard.appQuickTitle')}
@@ -797,13 +810,16 @@ export default function DashboardPage() {
                 {t('dashboard.showFullReportBtn')}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
+              </div>
             </div>
           </div>
         </section>
       ) : (
         <>
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white p-5">
+            <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+              <div className="h-1 w-full bg-gradient-to-r from-fuchsia-500 via-sky-500 to-amber-500" />
+              <div className="p-5">
               <div className="mb-4">
                 <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
                   {t('dashboard.platformComparison')}
@@ -918,6 +934,7 @@ export default function DashboardPage() {
                   );
                 })}
               </div>
+              </div>
             </div>
 
             <div className="lg:col-span-5">
@@ -937,8 +954,10 @@ export default function DashboardPage() {
               />
             </div>
 
-            <div className="lg:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between">
+            <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between">
               <div>
+                <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-500" />
+                <div className="p-5">
                 <h3 className="text-[15px] font-bold text-slate-900">
                   {t('dashboard.lowStockAlertsTitle')}
                 </h3>
@@ -989,7 +1008,14 @@ export default function DashboardPage() {
                         to="/inventory"
                         className="flex items-center justify-between gap-2 py-2.5 text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors"
                       >
-                        <span className="flex items-center gap-2 min-w-0">
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <ProductThumb
+                            imageUrl={p.imageUrl}
+                            title={p.productTitle}
+                            subtitle={`${p.color} · ${p.size}`}
+                            size="xs"
+                            zoomable={false}
+                          />
                           <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                           <span className="truncate">
                             {t('dashboard.productLeft', {
@@ -1044,13 +1070,16 @@ export default function DashboardPage() {
                     )}
                   </div>
                 )}
+                </div>
               </div>
             </div>
 
             <div
               id="exports"
-              className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between"
+              className="lg:col-span-4 scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between"
             >
+              <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+              <div className="flex flex-1 flex-col justify-between p-5">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">{t('dashboard.csvTitle')}</h3>
                 <p className="text-xs text-slate-500">
@@ -1104,6 +1133,7 @@ export default function DashboardPage() {
                 )}
                 {t('dashboard.csvAllZip') || 'Download All Sheets (.zip)'}
               </button>
+              </div>
             </div>
           </section>
         </>

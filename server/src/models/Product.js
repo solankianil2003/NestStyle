@@ -92,6 +92,11 @@ const productSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    imageUrl: {
+      type: String,
+      default: '',
+      maxlength: 350000,
+    },
     variants: {
       type: [variantSchema],
       validate: {

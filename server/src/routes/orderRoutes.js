@@ -446,7 +446,13 @@ router.get('/', async (req, res, next) => {
       ];
     }
 
-    const orders = await Order.find(query).sort({ orderDate: -1, createdAt: -1 });
+    const [orders, userProducts] = await Promise.all([
+      Order.find(query).sort({ orderDate: -1, createdAt: -1 }),
+      Product.find({ user: req.user._id }).select('_id imageUrl'),
+    ]);
+    const productImageMap = new Map(
+      userProducts.map((p) => [String(p._id), p.imageUrl || ''])
+    );
 
     const summary = orders.reduce(
       (acc, o) => {
@@ -525,7 +531,18 @@ router.get('/', async (req, res, next) => {
       summary.returnRatePcsPct = 100;
     }
 
-    return res.json({ orders, summary });
+    const enrichedOrders = orders.map((doc) => {
+      const obj = doc.toObject ? doc.toObject() : { ...doc };
+      return {
+        ...obj,
+        items: (obj.items || []).map((it) => ({
+          ...it,
+          productImageUrl: productImageMap.get(String(it.product)) || '',
+        })),
+      };
+    });
+
+    return res.json({ orders: enrichedOrders, summary });
   } catch (err) {
     return next(err);
   }

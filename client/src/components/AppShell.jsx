@@ -35,6 +35,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
 import LanguageSwitcher from './ui/LanguageSwitcher';
+import { MarketplaceLogo } from './ui/PlatformBadge';
 import ModalPortal from './ui/ModalPortal';
 
 const NAV_ITEM_DEFS = [
@@ -646,9 +647,20 @@ export default function AppShell() {
                   {t('nav.addGstinInSettings')} →
                 </Link>
               )}
-              <p className="text-[10.5px] font-medium tracking-wide text-slate-400">
-                Meesho · Flipkart · Amazon
-              </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5 text-[10.5px] font-medium text-slate-300">
+                <span className="inline-flex items-center gap-1">
+                  <MarketplaceLogo platform="Meesho" size="xs" />
+                  Meesho
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MarketplaceLogo platform="Flipkart" size="xs" />
+                  Flipkart
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MarketplaceLogo platform="Amazon" size="xs" />
+                  Amazon
+                </span>
+              </div>
             </div>
           ) : (
             <Link

@@ -12,6 +12,22 @@ router.use(protect);
 
 const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 
+function sanitizeProductImageUrl(raw) {
+  if (raw === undefined) return { value: undefined };
+  const str = String(raw || '').trim();
+  if (!str) return { value: '' };
+  if (str.length > 350000) {
+    return { error: 'Product photo is too large. Please upload a smaller photo.' };
+  }
+  if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+    return { value: str };
+  }
+  if (/^https?:\/\/\S+$/i.test(str) && str.length <= 2048) {
+    return { value: str };
+  }
+  return { value: '' };
+}
+
 function formatProductWithStats(doc) {
   const obj = doc.toObject ? doc.toObject() : doc;
   const variants = Array.isArray(obj.variants) ? obj.variants : [];
@@ -61,6 +77,7 @@ function formatProductWithStats(doc) {
 
   return {
     ...obj,
+    imageUrl: obj.imageUrl || '',
     extraTagPackingCost: tagCost,
     readyCostPerUnit: round2(firstCost + tagCost),
     totalStock,
@@ -682,6 +699,10 @@ router.post('/', async (req, res, next) => {
       String(req.user?.brandName || brand.defaultBrandName).trim() || brand.defaultBrandName;
     const purchaseDate = req.body.purchaseDate ? new Date(req.body.purchaseDate) : new Date();
     const supplierName = String(req.body.supplierName || '').trim();
+    const imgCheck = sanitizeProductImageUrl(req.body.imageUrl);
+    if (imgCheck.error) {
+      return res.status(400).json({ error: imgCheck.error });
+    }
 
     const product = await Product.create({
       user: req.user._id,
@@ -693,6 +714,7 @@ router.post('/', async (req, res, next) => {
       supplierName,
       extraTagPackingCost: Math.max(0, Number(req.body.extraTagPackingCost) || 0),
       purchaseDate,
+      imageUrl: imgCheck.value || '',
       variants,
       isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
     });
@@ -890,6 +912,13 @@ router.put('/:id', async (req, res, next) => {
     }
     if (req.body.purchaseDate !== undefined) {
       product.purchaseDate = new Date(req.body.purchaseDate);
+    }
+    if (req.body.imageUrl !== undefined) {
+      const imgCheck = sanitizeProductImageUrl(req.body.imageUrl);
+      if (imgCheck.error) {
+        return res.status(400).json({ error: imgCheck.error });
+      }
+      product.imageUrl = imgCheck.value || '';
     }
     if (req.body.isActive !== undefined) {
       product.isActive = Boolean(req.body.isActive);

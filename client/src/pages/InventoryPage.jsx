@@ -23,7 +23,9 @@ import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
-import PlatformBadge from '../components/ui/PlatformBadge';
+import PlatformBadge, { MarketplaceLogo } from '../components/ui/PlatformBadge';
+import { getPlatformButtonTone } from '../lib/platformStyles';
+import ProductThumb from '../components/ui/ProductThumb';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ProductModal from '../components/inventory/ProductModal';
 import AddLotModal from '../components/inventory/AddLotModal';
@@ -931,19 +933,16 @@ export default function InventoryPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'packaging' && (
-            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+            <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
               {PACKAGING_PLATFORMS.map((plat) => (
                 <button
                   key={plat}
                   type="button"
                   onClick={() => setPkgPlatformFilter(plat)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    pkgPlatformFilter === plat
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`sd-btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${getPlatformButtonTone(plat, pkgPlatformFilter === plat)}`}
                 >
-                  {tEnum('platform', plat)}
+                  <MarketplaceLogo platform={plat} size="xs" />
+                  <span>{tEnum('platform', plat)}</span>
                 </button>
               ))}
             </div>
@@ -1025,19 +1024,23 @@ export default function InventoryPage() {
               return (
                 <div
                   key={product._id}
-                  className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
+                  className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
                 >
-                  <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-500" />
+                  <div className="flex flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/70 via-white to-sky-50/35 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-600">
-                        <Shirt className="h-5 w-5" />
-                      </div>
+                      <ProductThumb
+                        imageUrl={product.imageUrl}
+                        title={product.title}
+                        subtitle={`${product.brand || ''}${product.category ? ` · ${product.category}` : ''}`}
+                        size="lg"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-base font-bold text-slate-900 truncate tracking-tight">
                             {product.title}
                           </h3>
-                          <span className="text-xs font-semibold text-slate-500">
+                          <span className="rounded-md border border-indigo-100 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
                             {product.brand}
                             {product.category ? ` · ${product.category}` : ''}
                             {` · ${Number(product.gstPct ?? 5)}% GST`}
@@ -1051,7 +1054,7 @@ export default function InventoryPage() {
                             </Link>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                        <p className="mt-1 text-xs text-slate-500 tabular-nums">
                           {product.supplierName || t('inventory.directLot')} ·{' '}
                           {t('inventory.wholesaleCostLabel')}{' '}
                           <strong className="text-slate-800">
@@ -1081,7 +1084,7 @@ export default function InventoryPage() {
                             setLotInitialProductId(product._id);
                             setAddLotModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
                         >
                           <Plus className="h-3.5 w-3.5 text-emerald-600" /> {t('inventory.addLotBtn')}
                         </button>
@@ -1091,9 +1094,9 @@ export default function InventoryPage() {
                             setEditingProduct(product);
                             setProductModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
                         >
-                          <Edit3 className="h-3.5 w-3.5 text-slate-500" /> {t('common.edit')}
+                          <Edit3 className="h-3.5 w-3.5 text-sky-600" /> {t('common.edit')}
                         </button>
                         <button
                           type="button"
