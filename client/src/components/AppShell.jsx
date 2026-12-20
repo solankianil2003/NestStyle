@@ -25,6 +25,7 @@ import {
   Search,
   Settings,
   ShoppingCart,
+  Smartphone,
   Store,
   Sun,
   Users,
@@ -126,6 +127,13 @@ const QUICK_TOOL_DEFS = [
     icon: BookOpen,
     iconTint: 'text-amber-400',
   },
+  {
+    id: 'downloadApp',
+    labelKey: 'nav.downloadApp',
+    to: '/download-app',
+    icon: Smartphone,
+    iconTint: 'text-cyan-400',
+  },
 ];
 
 function getInitials(name = 'S') {
@@ -218,14 +226,18 @@ export default function AppShell() {
   const currentNav = navItems.find((item) => location.pathname.startsWith(item.to));
   const pageTitle = currentNav
     ? currentNav.label
-    : location.pathname.startsWith('/guide')
-      ? t('nav.guide')
-      : t('nav.dashboard');
+    : location.pathname.startsWith('/download-app')
+      ? t('nav.downloadApp')
+      : location.pathname.startsWith('/guide')
+        ? t('nav.guide')
+        : t('nav.dashboard');
   const mobilePageTitle = currentNav
     ? currentNav.shortLabel
-    : location.pathname.startsWith('/guide')
-      ? t('nav.guide')
-      : t('nav.shortDashboard');
+    : location.pathname.startsWith('/download-app')
+      ? t('nav.shortDownloadApp')
+      : location.pathname.startsWith('/guide')
+        ? t('nav.guide')
+        : t('nav.shortDashboard');
 
   const loadShellSummary = useCallback(async () => {
     if (!user) return;
@@ -402,7 +414,11 @@ export default function AppShell() {
     }
 
     for (const tool of quickTools) {
-      if (!q || tool.label.toLowerCase().includes(q) || 'guide help calculator csv excel'.includes(q)) {
+      if (
+        !q ||
+        tool.label.toLowerCase().includes(q) ||
+        'guide help calculator csv excel app apk android iphone mobile download'.includes(q)
+      ) {
         list.push({
           id: `tool-${tool.id}`,
           group: t('nav.groupTools'),
@@ -1240,6 +1256,16 @@ export default function AppShell() {
                     >
                       <BookOpen className="h-4 w-4 text-amber-600 shrink-0" />
                       <span className="truncate">{t('nav.guide')}</span>
+                    </Link>
+
+                    <Link
+                      to="/download-app"
+                      role="menuitem"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    >
+                      <Smartphone className="h-4 w-4 text-cyan-600 shrink-0" />
+                      <span className="truncate">{t('nav.downloadApp')}</span>
                     </Link>
                   </div>
 

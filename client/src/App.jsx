@@ -6,7 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './i18n/LanguageContext';
 import AppMuiProvider from './components/ui/AppMuiProvider';
 import AppShell from './components/AppShell';
-import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
+import { OptionalShellRoute, ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 
@@ -17,6 +17,7 @@ const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
+const DownloadAppPage = lazy(() => import('./pages/DownloadAppPage'));
 
 function PageLoader() {
   return (
@@ -51,6 +52,18 @@ export default function App() {
                         <Route path="/settings" element={<SettingsPage />} />
                         <Route path="/guide" element={<GuidePage />} />
                       </Route>
+                    </Route>
+
+                    <Route
+                      path="/download-app"
+                      element={
+                        <OptionalShellRoute
+                          shell={AppShell}
+                          guestFallback={<DownloadAppPage standalone />}
+                        />
+                      }
+                    >
+                      <Route index element={<DownloadAppPage />} />
                     </Route>
 
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />

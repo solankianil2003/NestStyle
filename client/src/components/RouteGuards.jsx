@@ -31,3 +31,10 @@ export function PublicOnlyRoute() {
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }
+
+export function OptionalShellRoute({ shell: Shell, guestFallback }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <FullScreenSpinner />;
+  if (isAuthenticated) return <Shell />;
+  return guestFallback;
+}
