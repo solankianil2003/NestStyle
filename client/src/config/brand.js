@@ -20,7 +20,7 @@ const brand = {
   sampleGstin: '24ABCDE1234F1Z5',
   androidAppUrl:
     env.VITE_ANDROID_APP_URL ||
-    'https://github.com/solankianil2003/NestStyle-IN-APP/releases/download/v1.0.0/NestStyle.apk',
+    'https://github.com/solankianil2003/NestStyle-IN-APP/releases/download/v1.0.1/NestStyle.apk',
   iosAppUrl: env.VITE_IOS_APP_URL || '',
   appPackageId: env.VITE_APP_PACKAGE_ID || 'com.neststyle.seller',
   appVersion: env.VITE_APP_VERSION || '1.0.0',
