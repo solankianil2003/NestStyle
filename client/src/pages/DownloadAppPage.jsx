@@ -43,9 +43,10 @@ function readStoredLinks() {
     if (!raw) return { androidUrl: '', iosUrl: '' };
     const parsed = JSON.parse(raw);
     const savedAndroid = normalizeSafeUrl(parsed?.androidUrl);
-    const isLegacyExpoPage = savedAndroid.includes(
-      'expo.dev/accounts/solankianil2003/projects/neststyle/builds/'
-    );
+    const isLegacyExpoPage =
+      savedAndroid.includes('expo.dev/accounts/solankianil2003/projects/neststyle/builds/') ||
+      savedAndroid.includes('solankianil2003/NestStyle-IN-APP/releases/download/v1.0.0/') ||
+      savedAndroid.includes('solankianil2003/NestStyle-IN-APP/releases/download/v1.0.1/');
     return {
       androidUrl: isLegacyExpoPage ? '' : savedAndroid,
       iosUrl: normalizeSafeUrl(parsed?.iosUrl),
