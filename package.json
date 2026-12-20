@@ -12,8 +12,5 @@
     "build:frontend": "npm run build --workspace=sellerdesk-client",
     "lint": "npm run lint --workspace=sellerdesk-client",
     "start": "node server/src/server.js"
-  },
-  "dependencies": {
-    "qrcode": "^1.5.4"
   }
 }
