@@ -132,3 +132,15 @@ All brand names, taglines, default business/brand placeholders, currency symbol,
 - Backend: [`server/src/config/brand.js`](server/src/config/brand.js) (or via server environment variables)
 
 API endpoints are documented in [`docs/API.md`](docs/API.md).
+
+---
+
+## License & Commercial Rights
+
+**Copyright © 2026 Anil Solanki. All Rights Reserved.**
+
+This project is distributed under a **Commercial Single-Buyer Source Code License** (see [`LICENSE`](LICENSE)).
+
+- **Allowed:** Single-business deployment, white-label brand configuration, and private customization for your own store.
+- **Strictly Prohibited:** Reselling, redistributing, uploading to public repositories, sharing on groups/channels, or deploying as a multi-client/SaaS product without written permission from **Anil Solanki**.
+

@@ -2,6 +2,8 @@
   "name": "sellerdesk-client",
   "private": true,
   "version": "1.0.0",
+  "author": "Anil Solanki",
+  "license": "SEE LICENSE IN ../LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite",

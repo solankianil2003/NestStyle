@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
+import PageSkeleton from '../components/ui/PageSkeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
@@ -646,14 +647,7 @@ export default function InventoryPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          {t('inventory.loading')}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="table" />;
   }
 
   return (
@@ -728,7 +722,7 @@ export default function InventoryPage() {
             <button
               type="button"
               onClick={handlePrimaryToolbarAction}
-              className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-sky-600/20 hover:brightness-105 transition-all"
+              className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
             >
               <Plus className="h-4 w-4 shrink-0" />
               {activeTab === 'products'
@@ -744,13 +738,13 @@ export default function InventoryPage() {
       </section>
 
       {activeTab === 'packaging' ? (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.totalPackItems')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Package className="h-4 w-4" />
               </div>
             </div>
@@ -762,10 +756,10 @@ export default function InventoryPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">{t('inventory.packValue')}</p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
@@ -775,12 +769,12 @@ export default function InventoryPage() {
             <p className="mt-1 text-xs text-slate-500">{t('inventory.weightedAvgCost')}</p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.avgPackCostOrder')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
             </div>
@@ -792,12 +786,12 @@ export default function InventoryPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-rose-50/55 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.lowStockAlerts')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50 text-rose-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -823,13 +817,13 @@ export default function InventoryPage() {
           </div>
         </section>
       ) : (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.sellableStock')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Shirt className="h-4 w-4" />
               </div>
             </div>
@@ -839,12 +833,12 @@ export default function InventoryPage() {
             <p className="mt-1 text-xs text-slate-500">{t('inventory.readyToShip')}</p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.purchaseStockValue')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <IndianRupee className="h-4 w-4" />
               </div>
             </div>
@@ -856,13 +850,13 @@ export default function InventoryPage() {
 
           <Link
             to="/return-qc"
-            className="sd-card-hover sd-stagger-3 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5 hover:border-amber-300 block"
+            className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5 hover:border-amber-300 block"
           >
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.returnsToCheckWash')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -888,12 +882,12 @@ export default function InventoryPage() {
             </p>
           </Link>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 {t('inventory.packingStockValue')}
               </p>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <Package className="h-4 w-4" />
               </div>
             </div>
@@ -909,7 +903,7 @@ export default function InventoryPage() {
         </section>
       )}
 
-      <p className="rounded-xl border border-sky-200/75 bg-sky-50/70 px-3.5 py-2 text-xs font-medium text-sky-900">
+      <p className="rounded-xl border border-emerald-200/70 bg-emerald-50/45 px-3.5 py-2 text-xs font-medium text-slate-700">
         {t('inventory.beginnerTipBanner')}
       </p>
 
@@ -924,7 +918,7 @@ export default function InventoryPage() {
                 onClick={() => handleTabChange(tab.id)}
                 className={`sd-btn-press rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-sky-600 text-white shadow-xs'
+                    ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -969,7 +963,7 @@ export default function InventoryPage() {
       </div>
 
       {activeTab === 'products' && (
-        <section className="space-y-5">
+        <section className="sd-tab-panel space-y-5">
           {filteredProducts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600">
@@ -1029,8 +1023,7 @@ export default function InventoryPage() {
                   key={product._id}
                   className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
                 >
-                  <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-500" />
-                  <div className="flex flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/70 via-white to-sky-50/35 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3.5 min-w-0">
                       <ProductThumb
                         imageUrl={product.imageUrl}
@@ -1043,7 +1036,7 @@ export default function InventoryPage() {
                           <h3 className="text-base font-bold text-slate-900 truncate tracking-tight">
                             {product.title}
                           </h3>
-                          <span className="rounded-md border border-indigo-100 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                          <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                             {product.brand}
                             {product.category ? ` · ${product.category}` : ''}
                             {` · ${Number(product.gstPct ?? 5)}% GST`}
@@ -1083,9 +1076,9 @@ export default function InventoryPage() {
                       <button
                         type="button"
                         onClick={() => setPrintingProduct(product)}
-                        className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/75 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 transition-colors"
+                        className="sd-btn-press inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                       >
-                        <Printer className="h-3.5 w-3.5 text-indigo-600" /> {t('inventory.printSkuLabelsBtn')}
+                        <Printer className="h-3.5 w-3.5 text-slate-500" /> {t('inventory.printSkuLabelsBtn')}
                       </button>
 
                       {canEditWorkspace && (
@@ -1106,9 +1099,9 @@ export default function InventoryPage() {
                               setEditingProduct(product);
                               setProductModalOpen(true);
                             }}
-                            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                           >
-                            <Edit3 className="h-3.5 w-3.5 text-sky-600" /> {t('common.edit')}
+                            <Edit3 className="h-3.5 w-3.5 text-slate-500" /> {t('common.edit')}
                           </button>
                           <button
                             type="button"
@@ -1643,7 +1636,7 @@ export default function InventoryPage() {
       )}
 
       {activeTab === 'packaging' && (
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="sd-tab-panel grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="lg:col-span-8 space-y-4">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -1972,7 +1965,7 @@ export default function InventoryPage() {
       )}
 
       {activeTab === 'recipes' && (
-        <section className="space-y-4">
+        <section className="sd-tab-panel space-y-4">
           {filteredRecipes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
               <Package className="mx-auto h-10 w-10 text-slate-300" />
@@ -2080,7 +2073,7 @@ export default function InventoryPage() {
       )}
 
       {activeTab === 'history' && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+        <section className="sd-tab-panel overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-emerald-600" />

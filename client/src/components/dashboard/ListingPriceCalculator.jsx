@@ -219,7 +219,7 @@ export default function ListingPriceCalculator({
       <div>
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200/80 bg-emerald-50 text-emerald-700">
               <Calculator className="h-3.5 w-3.5 shrink-0" />
             </span>
             {t('dashboard.calculatorTitle')}
@@ -542,7 +542,7 @@ export default function ListingPriceCalculator({
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/75 via-teal-50/35 to-white p-3.5 tabular-nums space-y-2">
+      <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3.5 tabular-nums space-y-2">
         <div className="flex items-baseline justify-between gap-2 flex-wrap">
           <span className="text-xs font-semibold text-slate-700">
             {t('dashboard.calcSellAt', { platform: tEnum('platform', platform) })}
@@ -563,14 +563,14 @@ export default function ListingPriceCalculator({
           {t('dashboard.calcYouKeep', { profit: fmtINR(mainEval.trueProfitPerOrder) })}
         </p>
 
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
           <div
-            className="h-full bg-indigo-500 transition-all duration-300"
+            className="h-full bg-slate-600 transition-all duration-300"
             style={{ width: `${pctCloth}%` }}
             title={`Cloth: ${fmtINR(wCost + tagCost)}`}
           />
           <div
-            className="h-full bg-sky-500 transition-all duration-300"
+            className="h-full bg-slate-400 transition-all duration-300"
             style={{ width: `${pctPack}%` }}
             title={`Packing: ${fmtINR(pCost)}`}
           />
@@ -580,7 +580,7 @@ export default function ListingPriceCalculator({
             title={`GST & Return Reserve: ${fmtINR(mainEval.gstDeduction + mainEval.avgReturnLossPerOrder)}`}
           />
           <div
-            className="h-full bg-emerald-500 transition-all duration-300"
+            className="h-full bg-emerald-600 transition-all duration-300"
             style={{ width: `${pctProfit}%` }}
             title={`Your Profit: ${fmtINR(mainEval.trueProfitPerOrder)}`}
           />
@@ -615,17 +615,17 @@ export default function ListingPriceCalculator({
           <button
             type="button"
             onClick={() => setStrategyModal({ open: true, tab: 'ladder' })}
-            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/75 px-2.5 py-2 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100/75 transition-colors"
+            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-800 transition-colors"
           >
-            <Layers className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+            <Layers className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
             <span className="truncate">{t('dashboard.calcPriceToolsBtn')}</span>
           </button>
           <button
             type="button"
             onClick={() => setStrategyModal({ open: true, tab: 'image' })}
-            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-fuchsia-200/80 bg-fuchsia-50/75 px-2.5 py-2 text-[11px] font-semibold text-fuchsia-800 hover:bg-fuchsia-100/75 transition-colors"
+            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-800 transition-colors"
           >
-            <ImageIcon className="h-3.5 w-3.5 text-fuchsia-600 shrink-0" />
+            <ImageIcon className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
             <span className="truncate">{t('dashboard.calcPhotoToolBtn')}</span>
           </button>
         </div>

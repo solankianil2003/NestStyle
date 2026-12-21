@@ -23,6 +23,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import PlatformBadge from '../components/ui/PlatformBadge';
 import ProductThumb from '../components/ui/ProductThumb';
 import InfoTooltip from '../components/ui/InfoTooltip';
+import PageSkeleton from '../components/ui/PageSkeleton';
 import MiniSparkline from '../components/dashboard/MiniSparkline';
 import DailyProfitAreaChart from '../components/dashboard/DailyProfitAreaChart';
 import ListingPriceCalculator from '../components/dashboard/ListingPriceCalculator';
@@ -179,14 +180,7 @@ export default function DashboardPage() {
   };
 
   if (loading && !data) {
-    return (
-      <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          {t('dashboard.loading')}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="dashboard" />;
   }
 
   const metrics = data?.metrics || {};
@@ -243,8 +237,6 @@ export default function DashboardPage() {
       title: t('dashboard.step1Title'),
       desc: t('dashboard.step1Desc'),
       to: '/inventory?tab=packaging',
-      idleBadge: 'bg-sky-100 text-sky-700',
-      hoverBorder: 'hover:border-sky-300',
     },
     {
       id: 'step2',
@@ -253,8 +245,6 @@ export default function DashboardPage() {
       title: t('dashboard.step2Title'),
       desc: t('dashboard.step2Desc'),
       to: '/inventory',
-      idleBadge: 'bg-violet-100 text-violet-700',
-      hoverBorder: 'hover:border-violet-300',
     },
     {
       id: 'step3',
@@ -263,8 +253,6 @@ export default function DashboardPage() {
       title: t('dashboard.step3Title'),
       desc: t('dashboard.step3Desc'),
       to: '/orders',
-      idleBadge: 'bg-amber-100 text-amber-800',
-      hoverBorder: 'hover:border-amber-300',
     },
     {
       id: 'step4',
@@ -273,13 +261,11 @@ export default function DashboardPage() {
       title: t('dashboard.step4Title'),
       desc: t('dashboard.step4Desc'),
       to: '/expenses?tab=settlements',
-      idleBadge: 'bg-emerald-100 text-emerald-700',
-      hoverBorder: 'hover:border-emerald-300',
     },
   ];
   const stepsCompleted = setupSteps.filter((s) => s.done).length;
   const setupProgressPct = Math.round((stepsCompleted / 4) * 100);
-  const showSetupGuide = !guideHidden || stepsCompleted < 4;
+  const showSetupGuide = !guideHidden;
 
   return (
     <div className="space-y-5">
@@ -300,7 +286,7 @@ export default function DashboardPage() {
               onClick={() => handleModeChange('simple')}
               className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                 uiMode === 'simple'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs shadow-emerald-600/20'
+                  ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -311,7 +297,7 @@ export default function DashboardPage() {
               onClick={() => handleModeChange('full')}
               className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                 uiMode === 'full'
-                  ? 'bg-gradient-to-r from-indigo-600 to-sky-600 text-white shadow-xs shadow-indigo-600/20'
+                  ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -327,7 +313,7 @@ export default function DashboardPage() {
                 onClick={() => setPeriod(p.id)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
                   period === p.id
-                    ? 'bg-gradient-to-r from-slate-800 to-indigo-900 text-white shadow-xs'
+                    ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -340,24 +326,24 @@ export default function DashboardPage() {
             <>
               <Link
                 to="/orders"
-                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 transition-all whitespace-nowrap shrink-0"
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="h-4 w-4 shrink-0" /> {t('dashboard.logOrders')}
               </Link>
 
               <Link
                 to="/inventory"
-                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-sky-800 hover:bg-sky-100/80 transition-colors whitespace-nowrap shrink-0"
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="h-3.5 w-3.5 text-sky-600 shrink-0" /> {t('dashboard.addLot')}
+                <Plus className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> {t('dashboard.addLot')}
               </Link>
 
               {uiMode === 'full' && (
                 <Link
                   to="/expenses?tab=settlements"
-                  className="sd-btn-press hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-indigo-800 hover:bg-indigo-100/80 transition-colors whitespace-nowrap shrink-0"
+                  className="sd-btn-press hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Landmark className="h-3.5 w-3.5 text-indigo-600 shrink-0" /> {t('dashboard.recordPayout')}
+                  <Landmark className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> {t('dashboard.recordPayout')}
                 </Link>
               )}
             </>
@@ -366,7 +352,7 @@ export default function DashboardPage() {
       </section>
 
       {showSetupGuide ? (
-        <section className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white via-white to-sky-50/40 p-4 sm:p-5 shadow-xs">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-2xs">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
@@ -377,25 +363,23 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3">
               <Link
                 to="/guide"
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline whitespace-nowrap"
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap"
               >
                 {t('nav.guide')} →
               </Link>
-              {stepsCompleted === 4 && (
-                <button
-                  type="button"
-                  onClick={() => toggleGuideVisibility(true)}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap"
-                >
-                  {t('dashboard.hideGuide')}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => toggleGuideVisibility(true)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap transition-colors"
+              >
+                {t('dashboard.hideGuide')}
+              </button>
             </div>
           </div>
 
           <div className="mb-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-500 ease-out"
+              className="h-full rounded-full bg-emerald-600 transition-all duration-500 ease-out"
               style={{ width: `${Math.max(6, setupProgressPct)}%` }}
             />
           </div>
@@ -407,8 +391,8 @@ export default function DashboardPage() {
                 to={st.to}
                 className={`sd-card-hover sd-stagger-${idx + 1} flex flex-col justify-between rounded-xl border px-3.5 py-3 ${
                   st.done
-                    ? 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/75 to-white hover:border-emerald-300'
-                    : `border-slate-200/90 bg-white ${st.hoverBorder}`
+                    ? 'border-emerald-200/80 bg-emerald-50/40 hover:border-emerald-300'
+                    : 'border-slate-200/80 bg-slate-50/40 hover:border-emerald-300 hover:bg-white'
                 }`}
               >
                 <div>
@@ -417,9 +401,7 @@ export default function DashboardPage() {
                     {st.done ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     ) : (
-                      <span
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums ${st.idleBadge}`}
-                      >
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200/80 text-[10px] font-bold text-slate-700 tabular-nums">
                         {st.num}
                       </span>
                     )}
@@ -428,7 +410,7 @@ export default function DashboardPage() {
                 </div>
                 <p
                   className={`mt-2 text-[11px] font-semibold ${
-                    st.done ? 'text-emerald-700' : 'text-indigo-700'
+                    st.done ? 'text-emerald-700' : 'text-slate-700'
                   }`}
                 >
                   {st.done ? t('dashboard.stepDone') : t('dashboard.stepNext')}
@@ -438,11 +420,22 @@ export default function DashboardPage() {
           </div>
         </section>
       ) : (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100 shrink-0">
+              <div
+                className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                style={{ width: `${Math.max(8, setupProgressPct)}%` }}
+              />
+            </div>
+            <span className="text-xs font-medium text-slate-600 truncate">
+              {t('dashboard.setupGuideTitle', { done: stepsCompleted })}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => toggleGuideVisibility(false)}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap shrink-0"
           >
             {t('dashboard.showGuide', { done: stepsCompleted })}
           </button>
@@ -451,12 +444,8 @@ export default function DashboardPage() {
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div
-          className={`sd-card-hover sd-stagger-1 rounded-2xl border p-5 ${
-            !hasBankPayouts
-              ? 'border-slate-200/90 bg-gradient-to-br from-emerald-50/45 via-white to-white'
-              : trueProfit >= 0
-                ? 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/75 via-white to-white'
-                : 'border-rose-200/80 bg-gradient-to-br from-rose-50/70 via-white to-white'
+          className={`sd-card-hover sd-stagger-1 rounded-2xl border bg-white p-5 ${
+            hasBankPayouts && trueProfit < 0 ? 'border-rose-200/80' : 'border-slate-200/80'
           }`}
         >
           <div className="flex items-start justify-between gap-2">
@@ -470,8 +459,8 @@ export default function DashboardPage() {
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                 !hasBankPayouts || trueProfit >= 0
-                  ? 'border-emerald-200/80 bg-emerald-100/80 text-emerald-700'
-                  : 'border-rose-200/80 bg-rose-100/80 text-rose-700'
+                  ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                  : 'border-rose-200/80 bg-rose-50 text-rose-700'
               }`}
             >
               <TrendingUp className="h-4 w-4" />
@@ -519,16 +508,16 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-semibold text-slate-600">{t('dashboard.bankReceived')}</p>
               <MiniSparkline
-                tone="indigo"
+                tone="emerald"
                 series={trendSeries.map((pt) => pt.bankReceived || 0)}
               />
             </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
               <Landmark className="h-4 w-4" />
             </div>
           </div>
@@ -554,7 +543,7 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-semibold text-slate-600">
@@ -562,7 +551,7 @@ export default function DashboardPage() {
               </p>
               <MiniSparkline tone="amber" />
             </div>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
               <Boxes className="h-4 w-4" />
             </div>
           </div>
@@ -581,7 +570,7 @@ export default function DashboardPage() {
         {uiMode === 'simple' ? (
           <Link
             to="/orders"
-            className="sd-card-hover sd-stagger-4 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/70 via-white to-white p-5 hover:border-sky-300 block"
+            className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5 hover:border-emerald-300 block"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1.5 min-w-0">
@@ -589,11 +578,11 @@ export default function DashboardPage() {
                   {t('dashboard.ordersAndReturns')}
                 </p>
                 <MiniSparkline
-                  tone="sky"
+                  tone="emerald"
                   series={trendSeries.map((pt) => pt.dispatchedUnits || 0)}
                 />
               </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <ShoppingCart className="h-4 w-4" />
               </div>
             </div>
@@ -613,16 +602,16 @@ export default function DashboardPage() {
             </p>
           </Link>
         ) : (
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-violet-200/75 bg-gradient-to-br from-violet-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1.5 min-w-0">
                 <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
                   <span>{t('dashboard.gstTaxSummary')}</span>
                   <InfoTooltip text={t('tooltips.gst')} />
                 </p>
-                <MiniSparkline tone="violet" />
+                <MiniSparkline tone="slate" />
               </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100/80 text-violet-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <FileSpreadsheet className="h-4 w-4" />
               </div>
             </div>
@@ -644,7 +633,7 @@ export default function DashboardPage() {
       </section>
 
       {uiMode === 'simple' ? (
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+        <section key="simple" className="sd-tab-panel grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
           <div id="calculator" className="lg:col-span-6 scroll-mt-20">
             <ListingPriceCalculator
               calculatorDefaults={data?.calculatorDefaults}
@@ -653,8 +642,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="lg:col-span-6 flex flex-col gap-4">
-            <div className="sd-card-hover overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
-              <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-500" />
+            <div className="sd-card-hover overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
               <div className="p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -685,7 +673,7 @@ export default function DashboardPage() {
                       <Link
                         key={pk.id}
                         to="/inventory?tab=packaging"
-                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-amber-50/70 hover:text-amber-900 transition-colors"
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
@@ -697,7 +685,7 @@ export default function DashboardPage() {
                             })}
                           </span>
                         </span>
-                        <span className="text-[11px] text-amber-700 shrink-0 whitespace-nowrap">
+                        <span className="text-[11px] text-emerald-700 shrink-0 whitespace-nowrap">
                           {t('dashboard.restockArrow')}
                         </span>
                       </Link>
@@ -707,7 +695,7 @@ export default function DashboardPage() {
                       <Link
                         key={p.variantId}
                         to="/inventory"
-                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-rose-50/70 hover:text-rose-900 transition-colors"
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <ProductThumb
@@ -727,7 +715,7 @@ export default function DashboardPage() {
                             })}
                           </span>
                         </span>
-                        <span className="text-[11px] text-rose-700 shrink-0 whitespace-nowrap">
+                        <span className="text-[11px] text-emerald-700 shrink-0 whitespace-nowrap">
                           {t('dashboard.addLotArrow')}
                         </span>
                       </Link>
@@ -736,7 +724,7 @@ export default function DashboardPage() {
                   {(alerts.returnQcHoldQty || 0) > 0 && (
                     <Link
                       to="/return-qc"
-                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-amber-50/70 hover:text-amber-900 transition-colors"
+                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <Clock className="h-4 w-4 text-amber-600 shrink-0" />
@@ -744,7 +732,7 @@ export default function DashboardPage() {
                           {t('dashboard.qcAwaitingMsg', { count: alerts.returnQcHoldQty })}
                         </span>
                       </span>
-                      <span className="text-[11px] text-amber-700 shrink-0 whitespace-nowrap">
+                      <span className="text-[11px] text-emerald-700 shrink-0 whitespace-nowrap">
                         {t('dashboard.inspectArrow')}
                       </span>
                     </Link>
@@ -753,10 +741,10 @@ export default function DashboardPage() {
                   {(alerts.pendingReceivable || 0) > 0 && (
                     <Link
                       to="/expenses?tab=settlements"
-                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-indigo-50/70 hover:text-indigo-900 transition-colors tabular-nums"
+                      className="flex items-center justify-between gap-2 rounded-lg px-2 -mx-2 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors tabular-nums"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <Landmark className="h-4 w-4 text-indigo-600 shrink-0" />
+                        <Landmark className="h-4 w-4 text-slate-600 shrink-0" />
                         <span className="truncate">
                           {t('dashboard.deliveredAwaitingPayout', {
                             count: alerts.unsettledDeliveredCount,
@@ -764,7 +752,7 @@ export default function DashboardPage() {
                           })}
                         </span>
                       </span>
-                      <span className="text-[11px] text-indigo-700 shrink-0 whitespace-nowrap">
+                      <span className="text-[11px] text-emerald-700 shrink-0 whitespace-nowrap">
                         {t('dashboard.matchArrow')}
                       </span>
                     </Link>
@@ -774,8 +762,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="sd-card-hover flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between">
-              <div className="h-1 w-full bg-gradient-to-r from-fuchsia-500 via-sky-500 to-amber-500" />
+            <div className="sd-card-hover flex-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white flex flex-col justify-between">
               <div className="flex flex-1 flex-col justify-between p-5">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">
@@ -820,7 +807,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => handleModeChange('full')}
-                className="sd-btn-press mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:brightness-105 transition-all"
+                className="sd-btn-press mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition-colors"
               >
                 {t('dashboard.showFullReportBtn')}
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -830,10 +817,9 @@ export default function DashboardPage() {
           </div>
         </section>
       ) : (
-        <>
+        <div key="full" className="sd-tab-panel space-y-5">
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
-              <div className="h-1 w-full bg-gradient-to-r from-fuchsia-500 via-sky-500 to-amber-500" />
+            <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
               <div className="p-5">
               <div className="mb-4">
                 <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
@@ -969,9 +955,8 @@ export default function DashboardPage() {
               />
             </div>
 
-            <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between">
+            <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white flex flex-col justify-between">
               <div>
-                <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-500" />
                 <div className="p-5">
                 <h3 className="text-[15px] font-bold text-slate-900">
                   {t('dashboard.lowStockAlertsTitle')}
@@ -1091,9 +1076,8 @@ export default function DashboardPage() {
 
             <div
               id="exports"
-              className="lg:col-span-4 scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/90 bg-white flex flex-col justify-between"
+              className="lg:col-span-4 scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white flex flex-col justify-between"
             >
-              <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
               <div className="flex flex-1 flex-col justify-between p-5">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">{t('dashboard.csvTitle')}</h3>
@@ -1139,7 +1123,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={exportingType === 'all-zip'}
                 onClick={handleExportAllZip}
-                className="sd-btn-press mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2.5 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 disabled:opacity-60 transition-all"
+                className="sd-btn-press mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors"
               >
                 {exportingType === 'all-zip' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -1151,12 +1135,11 @@ export default function DashboardPage() {
               </div>
             </div>
           </section>
-        </>
+        </div>
       )}
 
       {productPerformance.length > 0 && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
-          <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500" />
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
           <div className="p-5 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>

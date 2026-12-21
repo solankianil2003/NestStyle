@@ -499,7 +499,7 @@ export default function ProductModal({
                 type="button"
                 disabled={photoLoading}
                 onClick={() => photoInputRef.current?.click()}
-                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs shadow-sky-600/20 hover:brightness-105 disabled:opacity-60"
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors"
               >
                 {photoLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

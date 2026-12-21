@@ -2,6 +2,8 @@
   "name": "sellerdesk",
   "version": "1.0.0",
   "private": true,
+  "author": "Anil Solanki",
+  "license": "SEE LICENSE IN LICENSE",
   "workspaces": [
     "client",
     "server"

@@ -4,13 +4,13 @@ import {
   Check,
   CheckCircle2,
   Droplets,
-  Loader2,
   PackageCheck,
   RotateCcw,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
+import PageSkeleton from '../components/ui/PageSkeleton';
 import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -195,14 +195,7 @@ export default function ReturnQCPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          {t('returnQc.loading')}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="cards" />;
   }
 
   const activeTabLabel = t(QUEUE_TABS.find((tab) => tab.id === activeTab)?.labelKey || 'returnQc.tabPending');
@@ -223,7 +216,7 @@ export default function ReturnQCPage() {
           <button
             type="button"
             onClick={() => setReturnModalOpen(true)}
-            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-amber-500/20 hover:brightness-105 transition-all"
+            className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
           >
             <RotateCcw className="h-4 w-4 shrink-0" /> {t('returnQc.logDailyReturn')}
           </button>
@@ -231,12 +224,12 @@ export default function ReturnQCPage() {
       </section>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/70 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold text-slate-600">
               {t('returnQc.pendingInspection')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
               <AlertCircle className="h-4 w-4" />
             </div>
           </div>
@@ -250,27 +243,27 @@ export default function ReturnQCPage() {
           <p className="mt-1 text-xs text-slate-500">{t('returnQc.notAddedToStock')}</p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold text-slate-600">
               {t('returnQc.inWashRepack')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
               <Droplets className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-sky-700 tabular-nums">
+          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
             {summary.washHoldQty} {t('common.pcs')}
           </p>
           <p className="mt-1 text-xs text-slate-500">{t('returnQc.dustOrTrial')}</p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold text-slate-600">
               {t('returnQc.damagedDefective')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50 text-rose-700">
               <Trash2 className="h-4 w-4" />
             </div>
           </div>
@@ -286,10 +279,10 @@ export default function ReturnQCPage() {
           </p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold text-slate-600">{t('returnQc.restocked')}</p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
               <PackageCheck className="h-4 w-4" />
             </div>
           </div>
@@ -357,7 +350,7 @@ export default function ReturnQCPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
+      <div key={activeTab} className="sd-tab-panel overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
         {visibleItems.length === 0 ? (
           <div className="p-10 text-center space-y-2">
             <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />

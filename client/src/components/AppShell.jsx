@@ -48,7 +48,7 @@ const NAV_ITEM_DEFS = [
     labelKey: 'nav.dashboard',
     shortLabelKey: 'nav.shortDashboard',
     icon: LayoutDashboard,
-    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/25',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
     activeIcon: 'text-emerald-400',
     activeBar: 'bg-emerald-400',
     idleIconHover: 'group-hover:text-emerald-300',
@@ -58,50 +58,50 @@ const NAV_ITEM_DEFS = [
     labelKey: 'nav.inventory',
     shortLabelKey: 'nav.shortInventory',
     icon: Boxes,
-    activeWrap: 'bg-sky-500/15 text-white border-sky-400/25',
-    activeIcon: 'text-sky-400',
-    activeBar: 'bg-sky-400',
-    idleIconHover: 'group-hover:text-sky-300',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
+    activeIcon: 'text-emerald-400',
+    activeBar: 'bg-emerald-400',
+    idleIconHover: 'group-hover:text-emerald-300',
   },
   {
     to: '/orders',
     labelKey: 'nav.orders',
     shortLabelKey: 'nav.shortOrders',
     icon: ShoppingCart,
-    activeWrap: 'bg-violet-500/15 text-white border-violet-400/25',
-    activeIcon: 'text-violet-400',
-    activeBar: 'bg-violet-400',
-    idleIconHover: 'group-hover:text-violet-300',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
+    activeIcon: 'text-emerald-400',
+    activeBar: 'bg-emerald-400',
+    idleIconHover: 'group-hover:text-emerald-300',
   },
   {
     to: '/return-qc',
     labelKey: 'nav.returnQc',
     shortLabelKey: 'nav.shortReturnQc',
     icon: RotateCcw,
-    activeWrap: 'bg-amber-500/15 text-white border-amber-400/25',
-    activeIcon: 'text-amber-400',
-    activeBar: 'bg-amber-400',
-    idleIconHover: 'group-hover:text-amber-300',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
+    activeIcon: 'text-emerald-400',
+    activeBar: 'bg-emerald-400',
+    idleIconHover: 'group-hover:text-emerald-300',
   },
   {
     to: '/expenses',
     labelKey: 'nav.expenses',
     shortLabelKey: 'nav.shortExpenses',
     icon: Wallet,
-    activeWrap: 'bg-rose-500/15 text-white border-rose-400/25',
-    activeIcon: 'text-rose-400',
-    activeBar: 'bg-rose-400',
-    idleIconHover: 'group-hover:text-rose-300',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
+    activeIcon: 'text-emerald-400',
+    activeBar: 'bg-emerald-400',
+    idleIconHover: 'group-hover:text-emerald-300',
   },
   {
     to: '/settings',
     labelKey: 'nav.settings',
     shortLabelKey: 'nav.settings',
     icon: Settings,
-    activeWrap: 'bg-teal-500/15 text-white border-teal-400/25',
-    activeIcon: 'text-teal-400',
-    activeBar: 'bg-teal-400',
-    idleIconHover: 'group-hover:text-teal-300',
+    activeWrap: 'bg-emerald-500/15 text-white border-emerald-400/30',
+    activeIcon: 'text-emerald-400',
+    activeBar: 'bg-emerald-400',
+    idleIconHover: 'group-hover:text-emerald-300',
   },
 ];
 
@@ -111,28 +111,28 @@ const QUICK_TOOL_DEFS = [
     labelKey: 'nav.priceCalculator',
     hash: '#calculator',
     icon: Calculator,
-    iconTint: 'text-indigo-400',
+    iconTint: 'text-slate-300 group-hover:text-emerald-300',
   },
   {
     id: 'exports',
     labelKey: 'nav.csvReports',
     hash: '#exports',
     icon: FileSpreadsheet,
-    iconTint: 'text-emerald-400',
+    iconTint: 'text-slate-300 group-hover:text-emerald-300',
   },
   {
     id: 'guide',
     labelKey: 'nav.guide',
     to: '/guide',
     icon: BookOpen,
-    iconTint: 'text-amber-400',
+    iconTint: 'text-slate-300 group-hover:text-emerald-300',
   },
   {
     id: 'downloadApp',
     labelKey: 'nav.downloadApp',
     to: '/download-app',
     icon: Smartphone,
-    iconTint: 'text-cyan-400',
+    iconTint: 'text-slate-300 group-hover:text-emerald-300',
   },
 ];
 
@@ -508,14 +508,14 @@ export default function AppShell() {
     }
     if (itemTo === '/orders' && shellData.inTransitCount > 0) {
       return (
-        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-violet-500/20 border border-violet-400/30 px-1.5 text-[10.5px] font-semibold text-violet-200 tabular-nums">
+        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-white/10 border border-white/15 px-1.5 text-[10.5px] font-semibold text-slate-200 tabular-nums">
           {shellData.inTransitCount}
         </span>
       );
     }
     if (itemTo === '/inventory' && lowStockCount > 0) {
       return (
-        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-sky-500/20 border border-sky-400/30 px-1.5 text-[10.5px] font-semibold text-sky-200 tabular-nums">
+        <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-rose-500/20 border border-rose-400/30 px-1.5 text-[10.5px] font-semibold text-rose-200 tabular-nums">
           {lowStockCount}
         </span>
       );
@@ -524,9 +524,9 @@ export default function AppShell() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F4F7FB] text-slate-900">
+    <div className="flex min-h-screen bg-[#F6F8FA] text-slate-900">
       <aside
-        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 bg-gradient-to-b from-[#0A1120] via-[#0F172A] to-[#0B1222] text-slate-200 border-r border-slate-800/90 z-30 transition-all duration-200 ${
+        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 bg-[#0B1120] text-slate-200 border-r border-slate-800/90 z-30 transition-all duration-200 ${
           sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
         }`}
       >
@@ -538,7 +538,7 @@ export default function AppShell() {
           {!sidebarCollapsed ? (
             <>
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/20 ring-1 ring-white/20 font-extrabold text-sm tracking-tight">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 ring-1 ring-white/15 font-extrabold text-sm tracking-tight">
                   {brandName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
@@ -566,7 +566,7 @@ export default function AppShell() {
               onClick={() => setSidebarCollapsed(false)}
               title={t('nav.expandSidebar')}
               aria-label={t('nav.expandSidebar')}
-              className="sd-btn-press flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/20 ring-1 ring-white/20 hover:brightness-110 transition-all"
+              className="sd-btn-press flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 ring-1 ring-white/15 hover:bg-emerald-500 transition-colors"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
@@ -711,10 +711,10 @@ export default function AppShell() {
               onClick={() => setMobileDrawerOpen(false)}
               aria-hidden="true"
             />
-            <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#0F172A] text-slate-100 shadow-2xl">
+            <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#0B1120] text-slate-100 shadow-2xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.07]">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white font-extrabold shadow-md shadow-emerald-500/20">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white font-extrabold shadow-sm shadow-emerald-600/25">
                   {brandName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
@@ -1041,7 +1041,7 @@ export default function AppShell() {
                 aria-expanded={profileMenuOpen}
                 aria-haspopup="menu"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-600 text-[10.5px] font-bold text-white shadow-xs">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-[10.5px] font-bold text-white shadow-xs">
                   {ownerInitials}
                 </span>
                 <div className="hidden sm:block max-w-[136px] leading-tight">
@@ -1080,9 +1080,9 @@ export default function AppShell() {
                     role="menu"
                     className="sd-dropdown-enter fixed inset-x-3 top-[4rem] w-auto max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50"
                   >
-                  <div className="border-b border-slate-100 bg-gradient-to-br from-emerald-50/75 via-teal-50/30 to-white px-4 py-3.5">
+                  <div className="border-b border-slate-100 bg-emerald-50/50 px-4 py-3.5">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-sm font-extrabold text-white shadow-sm">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-sm font-extrabold text-white shadow-sm">
                         {ownerInitials}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -1208,7 +1208,7 @@ export default function AppShell() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <Settings className="h-4 w-4 text-teal-600 shrink-0" />
+                      <Settings className="h-4 w-4 text-slate-500 shrink-0" />
                       <span className="truncate">{t('nav.profileSettings')}</span>
                     </Link>
 
@@ -1218,7 +1218,7 @@ export default function AppShell() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <Database className="h-4 w-4 text-sky-600 shrink-0" />
+                      <Database className="h-4 w-4 text-slate-500 shrink-0" />
                       <span className="truncate">{t('workspace.menuBackupAndPartners')}</span>
                     </Link>
 
@@ -1231,7 +1231,7 @@ export default function AppShell() {
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <Calculator className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <Calculator className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span className="truncate">{t('nav.priceCalculator')}</span>
                     </button>
 
@@ -1254,7 +1254,7 @@ export default function AppShell() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <BookOpen className="h-4 w-4 text-amber-600 shrink-0" />
+                      <BookOpen className="h-4 w-4 text-slate-500 shrink-0" />
                       <span className="truncate">{t('nav.guide')}</span>
                     </Link>
 
@@ -1264,7 +1264,7 @@ export default function AppShell() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                     >
-                      <Smartphone className="h-4 w-4 text-cyan-600 shrink-0" />
+                      <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span className="truncate">{t('nav.downloadApp')}</span>
                     </Link>
                   </div>
@@ -1295,8 +1295,8 @@ export default function AppShell() {
             <div
               className={`mx-auto mb-5 max-w-[1380px] flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${
                 isReadOnly
-                  ? 'border-amber-200 bg-gradient-to-r from-amber-50 via-orange-50/70 to-white text-amber-950'
-                  : 'border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white text-emerald-950'
+                  ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+                  : 'border-emerald-200 bg-emerald-50/60 text-emerald-950'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">

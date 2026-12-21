@@ -2,6 +2,8 @@
   "name": "sellerdesk-server",
   "version": "1.0.0",
   "description": "Backend API for SellerDesk E-Commerce Seller ERP",
+  "author": "Anil Solanki",
+  "license": "SEE LICENSE IN ../LICENSE",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

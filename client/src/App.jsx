@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './i18n/LanguageContext';
 import AppMuiProvider from './components/ui/AppMuiProvider';
 import AppShell from './components/AppShell';
+import PageSkeleton from './components/ui/PageSkeleton';
 import { OptionalShellRoute, ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -21,8 +22,8 @@ const DownloadAppPage = lazy(() => import('./pages/DownloadAppPage'));
 
 function PageLoader() {
   return (
-    <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-      <div className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+    <div className="mx-auto max-w-[1380px] px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
+      <PageSkeleton variant="dashboard" />
     </div>
   );
 }

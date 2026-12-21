@@ -1,17 +1,110 @@
-Commercial Single-Site Software License
+COMMERCIAL SINGLE-BUYER SOURCE CODE LICENSE (END-USER LICENSE AGREEMENT)
 
-Copyright (c) 2026 Anil Solanki
+Software Product: SellerDesk (Full-Stack Web & Companion App Source Code)
+Copyright (c) 2026 Anil Solanki. All Rights Reserved.
+Licensor / Author: Anil Solanki (solankianil2003@gmail.com)
 
-1. Grant of License
-Subject to your compliance with the terms of this License, the Author grants you a non-exclusive, non-transferable, perpetual license to install, customize, and run this software ("SellerDesk") for your own personal or single-company commercial business operations (one production deployment / workspace).
+By purchasing, downloading, cloning, installing, or using this Software and its
+accompanying source code, documentation, or assets ("Software"), you ("Licensee"
+or "Buyer") agree to be legally bound by the terms of this License.
 
-2. Permitted Uses
-- Modify source code, styling, and white-label configuration (`client/src/config/brand.js` and `server/src/config/brand.js`) for your own brand or internal business use.
-- Host and deploy one production instance of the software for your organization's operations.
+================================================================================
+1. DEFINITIONS
+================================================================================
+- "Author" / "Licensor": Anil Solanki, the sole creator and copyright holder of
+  the Software.
+- "Licensee" / "Buyer": The individual or single legal business entity that
+  legitimately purchased one copy of the Software directly from the Author or an
+  authorized sales channel.
+- "Permitted Deployment": One (1) live production web deployment (and its
+  companion staging/testing environment and optional mobile build) operated
+  exclusively for the Licensee's own personal or single-company e-commerce
+  operations.
 
-3. Restrictions
-- You may NOT resell, redistribute, sublicense, publish, share publicly, or bundle this source code (in original or modified form) as a standalone product, starter kit, template, or competing SaaS offering without prior written permission from the Author.
-- You may NOT remove or obscure this copyright notice in source distributions.
+================================================================================
+2. GRANT OF LICENSE (SINGLE-BUYER / SINGLE-BUSINESS)
+================================================================================
+Subject to timely full payment and strict compliance with all terms herein, the
+Author grants the Licensee a non-exclusive, non-transferable, non-sublicensable,
+revocable (upon breach), perpetual right to:
+  a) Download, install, and run one (1) Permitted Deployment of the Software on
+     your own cloud hosting or private servers (e.g., Vercel, Render, VPS,
+     MongoDB Atlas) for your own single shop or single legal business entity.
+  b) Customize the styling, UI text, language files, and white-label settings
+     (`client/src/config/brand.js` and `server/src/config/brand.js`) solely
+     for your own business identity.
+  c) Maintain private offline/cloud backups of the source code for disaster
+     recovery.
+  d) Engage a private freelance developer solely to customize your own Permitted
+     Deployment, provided the developer signs/agrees to keep the source code
+     confidential and retains no copy after completion.
 
-4. Disclaimer of Warranty
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+================================================================================
+3. STRICT RESTRICTIONS (ANTI-RESALE & ANTI-PIRACY)
+================================================================================
+This Software is offered directly at an affordable end-user price strictly for
+single-buyer business use. Therefore, you MUST NOT, directly or indirectly:
+  a) NO RESELLING OR REBRANDED SALES: You may NOT resell, re-license, rent,
+     lease, auction, bundle, or distribute the Software—whether original,
+     modified, translated, or rebranded—on any marketplace, social media
+     channel, WhatsApp/Telegram group, website, or freelance platform.
+  b) NO PUBLIC SHARING OR CODE LEAKS: You may NOT upload, mirror, or share the
+     source code on public repositories (e.g., public GitHub, GitLab,
+     Bitbucket), Google Drive links, Telegram bots, or file-sharing sites. All
+     repositories containing this source code MUST remain strictly PRIVATE.
+  c) NO MULTI-CLIENT OR AGENCY REUSE: One license covers one (1) business only.
+     You may NOT use a single purchased copy to build, deploy, or sell setups
+     for multiple third-party clients or agencies without purchasing a separate
+     license per client or obtaining a written Agency License from Anil Solanki.
+  d) NO COMPETING SAAS / SUBSCRIPTION RESALE: You may NOT host this Software as
+     a paid multi-tenant SaaS product, template, starter kit, or clone script
+     offered to external paying subscribers.
+  e) NO REMOVAL OF OWNERSHIP NOTICES: While white-labeling the customer-facing
+     store/app name is permitted, you may NOT remove, alter, or falsify this
+     `LICENSE` file or the `Copyright (c) 2026 Anil Solanki` notice in the
+     source code repository.
+
+================================================================================
+4. INTELLECTUAL PROPERTY & OWNERSHIP
+================================================================================
+The Software is licensed, not sold. All right, title, copyright, and
+intellectual property in and to the Software (including source code, database
+schemas, UI architecture, workflows, and updates) remain the exclusive property
+of Anil Solanki. Any custom modifications made by the Licensee apply only to the
+Licensee's Permitted Deployment and grant no ownership over the base Software.
+
+================================================================================
+5. UPDATES, SUPPORT & TERMINATION
+================================================================================
+- Software updates and technical support (if any) are provided solely at the
+  Author's discretion according to the package purchased by the Licensee.
+- Because digital source code cannot be returned once delivered, unauthorized
+  chargebacks, piracy, sharing, or violation of Section 3 will immediately and
+  automatically terminate this License without refund. Upon termination, the
+  Licensee must stop all deployments and permanently destroy all copies of the
+  Software.
+
+================================================================================
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+================================================================================
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, TAX/GST COMPLIANCE ACCURACY, OR NON-INFRINGEMENT. THE
+LICENSEE IS SOLELY RESPONSIBLE FOR VERIFYING GST/ACCOUNTING FIGURES WITH A
+QUALIFIED CHARTERED ACCOUNTANT (CA) AND MAINTAINING DATABASE BACKUPS.
+
+IN NO EVENT SHALL ANIL SOLANKI BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL,
+OR CONSEQUENTIAL DAMAGES, LOSS OF PROFITS, OR DATA LOSS ARISING FROM THE USE OR
+INABILITY TO USE THE SOFTWARE. TOTAL AGGREGATE LIABILITY SHALL NOT EXCEED THE
+ORIGINAL LICENSE FEE ACTUALLY PAID BY THE LICENSEE FOR THIS COPY.
+
+================================================================================
+7. GOVERNING LAW & JURISDICTION
+================================================================================
+This License shall be governed by and construed in accordance with the laws of
+India, without regard to conflict-of-law principles. Any disputes arising under
+this License shall be subject to the exclusive jurisdiction of the competent
+courts in India.
+
+For multi-client, agency, or extended commercial licensing inquiries, contact:
+Anil Solanki — solankianil2003@gmail.com

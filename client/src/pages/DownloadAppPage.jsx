@@ -458,7 +458,7 @@ export default function DownloadAppPage({ standalone = false }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-slate-900">
+    <div className="min-h-screen bg-[#F6F8FA] text-slate-900">
       <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link

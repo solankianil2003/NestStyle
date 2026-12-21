@@ -22,6 +22,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
+import PageSkeleton from '../components/ui/PageSkeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { useLanguage } from '../hooks/useLanguage';
@@ -455,14 +456,7 @@ export default function ExpensesPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          {t('expenses.loading')}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="table" />;
   }
 
   const packAndOpsSpend =
@@ -532,7 +526,7 @@ export default function ExpensesPage() {
                 type="button"
                 disabled={!gstReport || gstLoading}
                 onClick={() => setGstPrintOpen(true)}
-                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:brightness-105 disabled:opacity-60"
+                className="sd-btn-press inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:opacity-60 transition-all"
               >
                 <Printer className="h-3.5 w-3.5" />
                 {t('expenses.gstPrintCaBtn')}
@@ -548,7 +542,7 @@ export default function ExpensesPage() {
                 setExpensePreset(null);
                 setExpenseModalOpen(true);
               }}
-              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-rose-600/20 hover:brightness-105 transition-all"
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
             >
               <Plus className="h-4 w-4" />
               {t('expenses.addExpenseBtn')}
@@ -560,9 +554,9 @@ export default function ExpensesPage() {
               <button
                 type="button"
                 onClick={() => setCsvSettlementOpen(true)}
-                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-sky-800 hover:bg-sky-100/80 transition-colors"
+                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
               >
-                <Upload className="h-3.5 w-3.5 text-sky-600" />
+                <Upload className="h-3.5 w-3.5 text-emerald-600" />
                 {t('expenses.importPayoutCsvBtn')}
               </button>
               <button
@@ -571,7 +565,7 @@ export default function ExpensesPage() {
                   setSettlementPreselect(null);
                   setSettlementModalOpen(true);
                 }}
-                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:brightness-105 transition-all"
+                className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
               >
                 <Plus className="h-4 w-4" />
                 {t('expenses.recordPayoutBtn')}
@@ -586,7 +580,7 @@ export default function ExpensesPage() {
                 setKhataPreselect({ supplier: '', type: 'payment' });
                 setKhataModalOpen(true);
               }}
-              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-amber-600/20 hover:brightness-105 transition-all"
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
             >
               <Plus className="h-4 w-4" />
               {t('expenses.khataAddEntryBtn')}
@@ -596,13 +590,13 @@ export default function ExpensesPage() {
       </section>
 
       {activeTab === 'settlements' && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.totalBankReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -615,14 +609,14 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.payoutEntriesCount')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -651,13 +645,13 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-violet-200/75 bg-gradient-to-br from-violet-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="flex items-center gap-1 text-xs font-semibold text-slate-600">
                 <span>{t('expenses.tdsDeducted')}</span>
                 <InfoTooltip text={t('tooltips.tds')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100/80 text-violet-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
@@ -667,12 +661,12 @@ export default function ExpensesPage() {
             <p className="mt-1 text-xs text-slate-500">{t('expenses.claimableInTax')}</p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/60 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.adsPenaltiesDeducted')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50 text-rose-700">
                 <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
@@ -689,13 +683,13 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'expenses' && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-rose-200/75 bg-gradient-to-br from-rose-50/65 via-white to-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.expensesPurchases')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50 text-rose-700">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
@@ -710,12 +704,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.bankPayoutsReceived')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -729,14 +723,14 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {(settlementSummary.pendingReceivable || 0) > 0
                   ? t('expenses.pendingFromApps')
                   : t('expenses.stockPurchasesKpi')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -768,13 +762,13 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/65 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="flex items-center gap-1 text-xs font-semibold text-slate-600">
                 <span>{t('expenses.gstItcAndTds')}</span>
                 <InfoTooltip text={t('tooltips.itc')} />
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
@@ -792,13 +786,13 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'khata' && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/70 via-white to-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.khataTotalSuppliers')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Users className="h-4 w-4" />
               </div>
             </div>
@@ -810,12 +804,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.khataTotalPurchases')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
@@ -825,12 +819,12 @@ export default function ExpensesPage() {
             <p className="mt-1 text-xs text-slate-500">{t('expenses.khataTotalPurchasesSub')}</p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.khataTotalPaid')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <Wallet className="h-4 w-4" />
               </div>
             </div>
@@ -840,12 +834,12 @@ export default function ExpensesPage() {
             <p className="mt-1 text-xs text-slate-500">{t('expenses.khataTotalPaidSub')}</p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.khataTotalDue')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -862,13 +856,13 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'gst' && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/90 bg-white p-5">
+        <section className="sd-tab-panel grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.gstTaxableSales')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <FileSpreadsheet className="h-4 w-4" />
               </div>
             </div>
@@ -883,16 +877,16 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.gstOutputTax')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-100/80 text-indigo-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
                 <Percent className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+            <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
               {fmtINR(gstSummary.outputGst)}
             </p>
             <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -900,12 +894,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.gstInputItc')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
@@ -917,12 +911,12 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-amber-200/75 bg-gradient-to-br from-amber-50/70 via-white to-white p-5">
+          <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
             <div className="flex items-start justify-between">
               <p className="text-xs font-semibold text-slate-600">
                 {t('expenses.gstNetPayable')}
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100/80 text-amber-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
@@ -1054,7 +1048,7 @@ export default function ExpensesPage() {
       </section>
 
       {activeTab === 'expenses' && (
-        <section>
+        <section className="sd-tab-panel">
           {expenses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600">
@@ -1240,7 +1234,7 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'settlements' && (
-        <section className="space-y-5">
+        <section className="sd-tab-panel space-y-5">
           <div>
             {filteredSettlements.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -1518,7 +1512,7 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'khata' && (
-        <section className="space-y-4">
+        <section className="sd-tab-panel space-y-4">
           {filteredSuppliers.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-600">
@@ -1537,7 +1531,7 @@ export default function ExpensesPage() {
                     setKhataPreselect({ supplier: '', type: 'opening_due' });
                     setKhataModalOpen(true);
                   }}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
                   <Plus className="h-4 w-4" /> {t('expenses.khataAddFirstBtn')}
                 </button>
@@ -1712,11 +1706,9 @@ export default function ExpensesPage() {
       )}
 
       {activeTab === 'gst' && (
-        <section className="space-y-4">
+        <section className="sd-tab-panel space-y-4">
           {gstLoading ? (
-            <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-              <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
-            </div>
+            <PageSkeleton variant="table" />
           ) : (
             <>
               <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
@@ -1729,7 +1721,7 @@ export default function ExpensesPage() {
                       {t('expenses.gstHsnTableSub', { month: fmtMonthLabel(gstReport?.month || gstMonth) })}
                     </p>
                   </div>
-                  <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+                  <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700">
                     {t('expenses.gstCaBadge')}
                   </span>
                 </div>
@@ -1777,7 +1769,7 @@ export default function ExpensesPage() {
                             <td className="px-4 py-3 text-right text-slate-600">
                               {fmtINR(row.sgst)}
                             </td>
-                            <td className="px-5 py-3 text-right font-bold text-indigo-600">
+                            <td className="px-5 py-3 text-right font-bold text-slate-900">
                               {fmtINR(row.outputGst)}
                             </td>
                           </tr>

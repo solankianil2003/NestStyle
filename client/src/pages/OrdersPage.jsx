@@ -4,7 +4,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Loader2,
   PackageCheck,
   Plus,
   Printer,
@@ -15,6 +14,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
+import PageSkeleton from '../components/ui/PageSkeleton';
 import api, { extractApiError } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -367,14 +367,7 @@ export default function OrdersPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[340px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-          {t('orders.loading')}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="table" />;
   }
 
   return (
@@ -402,7 +395,7 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => openDailyModal('return')}
-              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/75 px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-amber-800 hover:bg-amber-100/80 transition-colors"
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-700 hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-800 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5 text-amber-600 shrink-0" />
               {t('orders.logReturnRto')}
@@ -410,7 +403,7 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => openDailyModal('dispatch')}
-              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-violet-600/20 hover:brightness-105 transition-all"
+              className="sd-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 transition-all"
             >
               <Plus className="h-4 w-4 shrink-0" />
               {t('orders.logDailyOrders')}
@@ -420,10 +413,10 @@ export default function OrdersPage() {
       </section>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-violet-200/75 bg-gradient-to-br from-violet-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-1 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs font-semibold text-slate-600">{t('orders.totalOrders')}</p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100/80 text-violet-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700">
               <Box className="h-4 w-4" />
             </div>
           </div>
@@ -443,30 +436,30 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-sky-200/75 bg-gradient-to-br from-sky-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-2 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs font-semibold text-slate-600">
               {t('orders.inTransitDispatched')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-100/80 text-sky-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-700">
               <Truck className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-sky-700 tabular-nums">
+          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
             {summary.inTransitPcs ?? summary.inTransitCount}{' '}
-            <span className="text-sm font-semibold text-sky-600/80">{t('common.pcs')}</span>
+            <span className="text-sm font-semibold text-slate-500">{t('common.pcs')}</span>
           </p>
           <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
             {t('orders.batchesCountSub', { count: summary.inTransitCount || 0 })}
           </p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-emerald-50/65 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-3 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs font-semibold text-slate-600">
               {t('orders.deliveredQty')}
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100/80 text-emerald-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700">
               <PackageCheck className="h-4 w-4" />
             </div>
           </div>
@@ -479,13 +472,13 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-rose-50/55 via-white to-white p-5">
+        <div className="sd-card-hover sd-stagger-4 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
               <span>{t('orders.returnsRtoPcs')}</span>
               <InfoTooltip text={t('tooltips.rto')} />
             </p>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-100/80 text-rose-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50 text-rose-700">
               <RotateCcw className="h-4 w-4" />
             </div>
           </div>
@@ -625,9 +618,9 @@ export default function OrdersPage() {
       ) : (
         <>
           {canEditWorkspace && selectedOrderIds.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 shadow-xs">
-              <div className="flex items-center gap-2 text-xs font-bold text-indigo-950 tabular-nums">
-                <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-lg bg-indigo-600 px-2 text-white">
+            <div className="sd-tab-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/75 px-4 py-3 shadow-xs">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-950 tabular-nums">
+                <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-lg bg-emerald-600 px-2 text-white">
                   {selectedOrderIds.length}
                 </span>
                 <span>{t('orders.bulkSelectedCount', { count: selectedOrderIds.length })}</span>
@@ -691,7 +684,7 @@ export default function OrdersPage() {
           <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-100 text-xs">
-                <thead className="border-b border-slate-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-sky-50/40 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                <thead className="border-b border-slate-200/80 bg-slate-50/90 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     {canEditWorkspace && (
                       <th className="w-10 pl-4 pr-2 py-3.5">
@@ -700,7 +693,7 @@ export default function OrdersPage() {
                           checked={allVisibleSelected}
                           onChange={toggleSelectAllVisible}
                           aria-label={t('orders.selectAllOrders')}
-                          className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 accent-emerald-600 cursor-pointer"
                         />
                       </th>
                     )}
@@ -734,7 +727,7 @@ export default function OrdersPage() {
                       <tr
                         key={order._id}
                         className={`transition-colors ${
-                          isSelected ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70'
+                          isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/70'
                         }`}
                       >
                         {canEditWorkspace && (
@@ -744,7 +737,7 @@ export default function OrdersPage() {
                               checked={isSelected}
                               onChange={() => toggleOrderSelect(order._id)}
                               aria-label={order.orderNumber}
-                              className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                              className="h-4 w-4 rounded border-slate-300 accent-emerald-600 cursor-pointer"
                             />
                           </td>
                         )}
@@ -843,7 +836,7 @@ export default function OrdersPage() {
                               type="button"
                               onClick={() => setPrintingOrder(order)}
                               title={t('orders.printSlipBtn')}
-                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                             >
                               <Printer className="h-3 w-3" /> {t('orders.printSlipBtn')}
                             </button>
@@ -959,7 +952,7 @@ export default function OrdersPage() {
                   key={order._id}
                   className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
                     isSelected
-                      ? 'border-indigo-300 bg-indigo-50/40'
+                      ? 'border-emerald-300 bg-emerald-50/40'
                       : 'border-slate-200 bg-white'
                   }`}
                 >
@@ -971,7 +964,7 @@ export default function OrdersPage() {
                           checked={isSelected}
                           onChange={() => toggleOrderSelect(order._id)}
                           aria-label={order.orderNumber}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600 cursor-pointer"
                         />
                       )}
                       <div>
@@ -1040,7 +1033,7 @@ export default function OrdersPage() {
                     <button
                       type="button"
                       onClick={() => setPrintingOrder(order)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Printer className="h-3 w-3" /> {t('orders.printSlipBtn')}
                     </button>
